@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { scryptSync } from "node:crypto";
+import { scryptSync, createHash } from "node:crypto";
 import { createStore } from "./store.js";
 import { installAccounts } from "./accounts.js";
 
@@ -93,5 +93,54 @@ test("a private tab cannot write to guest after another tab cleared its cookie",
   assert.equal(next, false);
   assert.equal(response.statusCode, 409);
   assert.equal(response.body.code, "workspace_changed");
+  db.close();
+});
+
+test("a stale account tab cannot sign out a different account's current session", () => {
+  const { db, middleware } = harness(),
+    token = "fixture-session-token";
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+  db.prepare("INSERT INTO accounts VALUES (?,?,?,?,?,?)").run(
+    "new-account",
+    "new@example.test",
+    "New",
+    "unused",
+    "unused",
+    "now",
+  );
+  db.prepare("INSERT INTO sessions VALUES (?,?,?,?)").run(
+    tokenHash,
+    "new-account",
+    Date.now() + 10000,
+    "now",
+  );
+  const response = {
+    status(n) {
+      this.statusCode = n;
+      return this;
+    },
+    json(body) {
+      this.body = body;
+      return this;
+    },
+  };
+  let next = false;
+  middleware(
+    {
+      headers: {
+        "x-bloom-workspace": "old-account",
+        cookie: `bloom_session=${token}`,
+      },
+      method: "POST",
+      path: "/api/account/logout",
+    },
+    response,
+    () => {
+      next = true;
+    },
+  );
+  assert.equal(next, false);
+  assert.equal(response.statusCode, 409);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM sessions").get().n, 1);
   db.close();
 });

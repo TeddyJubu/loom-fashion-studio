@@ -139,7 +139,6 @@ export function installAccounts(app, { db, ledger, store, dataDir }) {
         "/api/account/signup",
         "/api/account/login",
         "/api/account/recover",
-        "/api/account/logout",
       ].includes(req.path)
     )
       return res.status(409).json({
