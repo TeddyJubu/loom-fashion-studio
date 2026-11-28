@@ -27,6 +27,8 @@ function outputSchema(schema) {
         ]),
       );
   if (schema.items) result.items = outputSchema(schema.items);
+  if (schema.type === "array" && [0, 1].includes(schema.minItems))
+    result.minItems = schema.minItems;
   for (const key of ["anyOf", "allOf"])
     if (schema[key]) result[key] = schema[key].map(outputSchema);
   return result;

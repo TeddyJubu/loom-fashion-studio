@@ -43,12 +43,14 @@ test("structured Claude requests constrain JSON while counting the schema and re
   const h = harness();
   const schema = z.object({
     summary: z.string().max(3000),
-    sections: z.array(
-      z.object({
-        title: z.enum(["Overview", "Size specification"]),
-        kind: z.literal("draft"),
-      }),
-    ),
+    sections: z
+      .array(
+        z.object({
+          title: z.enum(["Overview", "Size specification"]),
+          kind: z.literal("draft"),
+        }),
+      )
+      .min(1),
   });
   assert.equal(
     await h.ask(content, 4500, 0.1, schema),
@@ -65,6 +67,10 @@ test("structured Claude requests constrain JSON while counting the schema and re
     "summary",
     "sections",
   ]);
+  assert.equal(
+    body.output_config.format.schema.properties.sections.minItems,
+    1,
+  );
   assert.deepEqual(
     body.output_config.format.schema.properties.sections.items.properties.title
       .enum,
