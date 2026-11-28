@@ -1,4 +1,36 @@
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { z } from "zod";
+
+// Use the supported JSON Schema subset without the old beta SDK helper, which
+// demotes enum/const constraints to descriptions. Zod still validates bounds
+// and cross-field rules after the response.
+function outputSchema(schema) {
+  const allowed = new Set([
+    "type",
+    "enum",
+    "const",
+    "required",
+    "additionalProperties",
+    "description",
+    "title",
+    "default",
+    "$ref",
+  ]);
+  const result = Object.fromEntries(
+    Object.entries(schema).filter(([key]) => allowed.has(key)),
+  );
+  for (const key of ["properties", "$defs"])
+    if (schema[key])
+      result[key] = Object.fromEntries(
+        Object.entries(schema[key]).map(([name, value]) => [
+          name,
+          outputSchema(value),
+        ]),
+      );
+  if (schema.items) result.items = outputSchema(schema.items);
+  for (const key of ["anyOf", "allOf"])
+    if (schema[key]) result[key] = schema[key].map(outputSchema);
+  return result;
+}
 
 const failure = (message, status = 502) =>
   Object.assign(new Error(message), { status, publicMessage: true });
@@ -10,10 +42,8 @@ export function createClaudeRequester({ client, model, reserve }) {
     if (busy) throw failure("Claude is busy. Try again in a moment.", 429);
     busy = true;
     try {
-      // The installed SDK's schema helper also removes unsupported JSON Schema
-      // constraints. Keep local Zod validation after the constrained response.
       const format = schema
-        ? { type: "json_schema", schema: betaZodOutputFormat(schema).schema }
+        ? { type: "json_schema", schema: outputSchema(z.toJSONSchema(schema)) }
         : null;
       const count = await client.messages.countTokens({
         model,

@@ -39,7 +39,15 @@ function harness() {
 
 test("structured Claude requests constrain JSON while counting the schema and retaining local bounds", async () => {
   const h = harness();
-  const schema = z.object({ summary: z.string().max(3000) });
+  const schema = z.object({
+    summary: z.string().max(3000),
+    sections: z.array(
+      z.object({
+        title: z.enum(["Overview", "Size specification"]),
+        kind: z.literal("draft"),
+      }),
+    ),
+  });
   assert.equal(
     await h.ask(content, 4500, 0.1, schema),
     '{"summary":"Review with factory"}',
@@ -51,7 +59,20 @@ test("structured Claude requests constrain JSON while counting the schema and re
     body.output_config.format.schema.properties.summary.type,
     "string",
   );
-  assert.deepEqual(body.output_config.format.schema.required, ["summary"]);
+  assert.deepEqual(body.output_config.format.schema.required, [
+    "summary",
+    "sections",
+  ]);
+  assert.deepEqual(
+    body.output_config.format.schema.properties.sections.items.properties.title
+      .enum,
+    ["Overview", "Size specification"],
+  );
+  assert.equal(
+    body.output_config.format.schema.properties.sections.items.properties.kind
+      .const,
+    "draft",
+  );
   assert.equal(options.headers["anthropic-version"], "2026-10-21");
   assert.equal(body.thinking.type, "disabled");
   assert.equal(h.counts[0].messages[0].content.length, content.length + 1);
