@@ -852,6 +852,27 @@ footer > span:last-child {
   gap: 15px 12px;
   margin: 22px 0;
 }
+.background-edit-option {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 13px;
+  margin: 16px 0;
+}
+.background-edit-option label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 7px;
+}
+.background-edit-option input {
+  width: auto;
+  margin: 0;
+}
+.background-edit-option small {
+  display: block;
+  line-height: 1.5;
+}
 .select-grid label {
   font-size: 10px;
 }

@@ -18,6 +18,8 @@ Use environment variables or a secret manager; do not commit keys. For local dev
 
 - Mockup, technical flat, fabric, graphic, campaign, e-commerce, avatar, and approximate multi-view contact sheets.
 - Prompt-only images: `fal-ai/flux/schnell`. Image-guided edits: `fal-ai/flux-kontext/dev`. One image reference per generation, 1–4 outputs.
+- Campaign / E-commerce references default to **Protect garment · background only**: BRIA background removal provides a subject mask, Schnell creates an empty scene, and Loom composites the original photograph's RGB pixels inside the mask. The subject, pose and original framing remain fixed; garment interiors are not regenerated. Turn protection off for creative garment/pose edits. Check mask edges, shadows and lighting; automated segmentation is not guaranteed to isolate every detail.
+- The browser keeps the studio's reference ID, mode, prompt and controls across reloads. Saved IDs resolve against the current workspace, so deleted references cannot be submitted.
 - Original concept library, uploads, persistent asset gallery, favorites, collections, search and filtering, generation history and errors.
 - Side-by-side comparison of the latest two outputs. Brush annotations become an image-guided reference, not a true masked-inpainting operation.
 - Claude Haiku 4.5 prompt refinement, fashion advice, and vision-assisted draft tech packs with ordered sections, fit, sample size, market and factory notes. Edit the exported copy, download JSON, or Print / PDF.
@@ -25,12 +27,12 @@ Use environment variables or a secret manager; do not commit keys. For local dev
 
 ## Budget
 
-Every paid operation reserves a conservative ceiling in a SQLite transaction before calling a provider. Default and maximum allowance: **$5 for this workspace**. Failed/uncertain requests retain reservations. No automatic retries. Image ceilings are $0.02 per Schnell image and $0.10 per Kontext image. Claude ceilings are $0.03 per assistant call and $0.10 per tech pack, with a 16k input-token limit and bounded outputs. This is a protective allowance, not a reconciled provider invoice; spending outside Loom is not tracked. Raising the code-enforced ceiling requires explicit owner permission.
+Every paid operation reserves a conservative ceiling in a SQLite transaction before calling a provider. Default and maximum allowance: **$5 for this workspace**. Failed/uncertain requests retain reservations. No automatic retries. Image ceilings are $0.02 per Schnell image and $0.10 per Kontext image or protected-background output (includes BRIA's fixed $0.018 removal and one <=1.05 MP Schnell background). Claude ceilings are $0.03 per assistant call and $0.10 per tech pack, with a 16k input-token limit and bounded outputs. This is a protective allowance, not a reconciled provider invoice; spending outside Loom is not tracked. Raising the code-enforced ceiling requires explicit owner permission.
 
 ## First-version boundaries
 
 - The hosting proxy controls access. All authorized session viewers share the same workspace; no separate email/password accounts, multi-tenancy, password reset, billing, Stripe/Shopify integration or commercial asset marketplace.
-- Multi-view is a generated **2D sheet**, not true 360° or 3D. Garment preservation and exact graphic placement are not guaranteed.
+- Multi-view is a generated **2D sheet**, not true 360° or 3D. Creative edits can change garment details. Protected-background edits preserve original subject pixels only where the segmentation mask is opaque; edges and scene lighting need review. Exact graphic placement is not guaranteed.
 - AI tech packs are **drafts**; never measured or approved manufacturing instructions. Verify every measurement, composition and construction detail with a sample and manufacturer.
 - The inspiration library contains four original vector studies, not paid assets or downloadable Procreate brushes.
 - Jobs run in the server process. Interrupted jobs are marked failed on restart rather than resubmitted and charged again.

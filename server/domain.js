@@ -9,15 +9,26 @@ export const modes = [
   "avatar",
   "multiview",
 ];
-export const generationSchema = z.object({
-  mode: z.enum(modes),
-  prompt: z.string().trim().min(8).max(2500),
-  aspect: z.enum(["portrait", "square", "landscape"]).default("portrait"),
-  count: z.number().int().min(1).max(4).default(1),
-  referenceId: z.string().max(100).optional(),
-  style: z.string().max(100).default("Studio"),
-  title: z.string().max(100).optional(),
-});
+export const generationSchema = z
+  .object({
+    mode: z.enum(modes),
+    prompt: z.string().trim().min(8).max(2500),
+    aspect: z.enum(["portrait", "square", "landscape"]).default("portrait"),
+    count: z.number().int().min(1).max(4).default(1),
+    referenceId: z.string().max(100).optional(),
+    style: z.string().max(100).default("Studio"),
+    title: z.string().max(100).optional(),
+    backgroundOnly: z.boolean().default(false),
+  })
+  .refine(
+    (body) =>
+      !body.backgroundOnly ||
+      (!!body.referenceId && ["campaign", "catalog"].includes(body.mode)),
+    {
+      message:
+        "Background-only editing needs a reference in Campaign or E-commerce.",
+    },
+  );
 export const directions = {
   mockup:
     "Fashion product mockup, single garment, professional studio product photography, fabric texture and realistic construction, neutral seamless background, no text or watermark.",

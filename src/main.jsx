@@ -266,6 +266,13 @@ function Logo() {
   );
 }
 function App() {
+  const [draft] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("loom-studio-draft")) || {};
+    } catch {
+      return {};
+    }
+  });
   const [state, setState] = useState({
     assets: [],
     jobs: [],
@@ -276,12 +283,19 @@ function App() {
     providers: {},
   });
   const [page, setPage] = useState(location.hash.slice(1) || "home"),
-    [mode, setMode] = useState("mockup"),
-    [prompt, setPrompt] = useState(""),
-    [style, setStyle] = useState("Quiet luxury"),
-    [aspect, setAspect] = useState("portrait"),
-    [count, setCount] = useState(1),
-    [reference, setReference] = useState(null),
+    [mode, setMode] = useState(MODES[draft.mode] ? draft.mode : "mockup"),
+    [prompt, setPrompt] = useState(
+      typeof draft.prompt === "string" ? draft.prompt : "",
+    ),
+    [style, setStyle] = useState(draft.style || "Quiet luxury"),
+    [aspect, setAspect] = useState(draft.aspect || "portrait"),
+    [count, setCount] = useState(
+      [1, 2, 3, 4].includes(draft.count) ? draft.count : 1,
+    ),
+    [referenceId, setReferenceId] = useState(draft.referenceId || null),
+    [backgroundOnly, setBackgroundOnly] = useState(
+      draft.backgroundOnly !== false,
+    ),
     [selected, setSelected] = useState(null),
     [busy, setBusy] = useState(""),
     [notice, setNotice] = useState(null),
@@ -306,6 +320,31 @@ function App() {
     [showHistory, setShowHistory] = useState(false),
     [compare, setCompare] = useState(false),
     [editPaint, setEditPaint] = useState(false);
+  // Resolve the saved ID against the server's current assets, not a stale copy.
+  const reference = state.assets.find((a) => a.id === referenceId) || null;
+  const protectGarment =
+    !!referenceId && ["campaign", "catalog"].includes(mode) && backgroundOnly;
+  function setReference(asset) {
+    setReferenceId(asset?.id || null);
+  }
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        "loom-studio-draft",
+        JSON.stringify({
+          mode,
+          prompt,
+          style,
+          aspect,
+          count,
+          referenceId,
+          backgroundOnly,
+        }),
+      );
+    } catch {
+      // Storage can be unavailable in private/restricted browser contexts.
+    }
+  }, [mode, prompt, style, aspect, count, referenceId, backgroundOnly]);
   const uploader = useRef(),
     canvas = useRef(),
     painting = useRef(false),
@@ -416,7 +455,8 @@ function App() {
           style,
           aspect,
           count,
-          referenceId: reference?.id,
+          referenceId: referenceId || undefined,
+          backgroundOnly: protectGarment,
         },
       });
       await refresh();
@@ -902,7 +942,11 @@ function App() {
                     <span>01 / THE IDEA</span>
                     <Sparkles size={16} />
                   </div>
-                  <label htmlFor="design-prompt">Describe your vision</label>
+                  <label htmlFor="design-prompt">
+                    {protectGarment
+                      ? "Describe the new background"
+                      : "Describe your vision"}
+                  </label>
                   <textarea
                     id="design-prompt"
                     rows="7"
@@ -934,7 +978,11 @@ function App() {
                       <img src={reference.url} alt="Selected reference" />
                       <div>
                         <strong>{reference.title}</strong>
-                        <small>Image-guided · Kontext</small>
+                        <small>
+                          {protectGarment
+                            ? "Original subject · new background"
+                            : "Image-guided · Kontext"}
+                        </small>
                       </div>
                       <button
                         className="icon-button"
@@ -953,6 +1001,35 @@ function App() {
                       <strong>Bring your own reference</strong>
                       <small>PNG, JPG or WebP · up to 8 MB</small>
                     </button>
+                  )}
+                  {referenceId && !reference && (
+                    <p className="info-note">
+                      Your saved reference is loading or no longer available.{" "}
+                      <button
+                        className="text-button"
+                        onClick={() => setReference(null)}
+                      >
+                        Clear selection
+                      </button>
+                    </p>
+                  )}
+                  {reference && ["campaign", "catalog"].includes(mode) && (
+                    <div className="background-edit-option">
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={backgroundOnly}
+                          onChange={(e) => setBackgroundOnly(e.target.checked)}
+                        />
+                        Protect garment · background only
+                      </label>
+                      <small>
+                        Describe only the new setting. Keeps the original
+                        subject, pose and framing; only the background changes.
+                        Review cutout edges and shadows. Turn off to change the
+                        garment or pose.
+                      </small>
+                    </div>
                   )}
                   <div className="select-grid">
                     <label>
@@ -979,11 +1056,21 @@ function App() {
                       Aspect ratio
                       <select
                         value={aspect}
+                        disabled={protectGarment}
                         onChange={(e) => setAspect(e.target.value)}
                       >
-                        <option value="portrait">Portrait · 3:4</option>
-                        <option value="square">Square · 1:1</option>
-                        <option value="landscape">Landscape · 4:3</option>
+                        {protectGarment && (
+                          <option value={aspect}>
+                            Original reference framing
+                          </option>
+                        )}
+                        {!protectGarment && (
+                          <>
+                            <option value="portrait">Portrait · 3:4</option>
+                            <option value="square">Square · 1:1</option>
+                            <option value="landscape">Landscape · 4:3</option>
+                          </>
+                        )}
                       </select>
                     </label>
                     <label>
@@ -1000,7 +1087,11 @@ function App() {
                     <label>
                       Engine
                       <div className="static-field">
-                        {reference ? "FLUX Kontext" : "FLUX Schnell"}
+                        {protectGarment
+                          ? "Protected background"
+                          : referenceId
+                            ? "FLUX Kontext"
+                            : "FLUX Schnell"}
                       </div>
                     </label>
                   </div>
@@ -1012,15 +1103,17 @@ function App() {
                   )}
                   <div className="generation-cost">
                     <span>Budget reservation</span>
-                    <strong>{money(count * (reference ? 0.1 : 0.02))}</strong>
+                    <strong>{money(count * (referenceId ? 0.1 : 0.02))}</strong>
                   </div>
                   <button
                     className="primary full"
                     disabled={
                       !!busy ||
+                      (!!referenceId && !reference) ||
                       prompt.trim().length < 8 ||
                       active.length >= 2 ||
-                      state.budget.reserved + count * (reference ? 0.1 : 0.02) >
+                      state.budget.reserved +
+                        count * (referenceId ? 0.1 : 0.02) >
                         state.budget.limit
                     }
                     onClick={generate}
@@ -1034,9 +1127,11 @@ function App() {
                     <ArrowRight size={16} />
                   </button>
                   <small className="model-note">
-                    {reference
-                      ? "Your reference guides the image. Fine details can change."
-                      : "Prompt-only generation · 1024 px long edge."}
+                    {protectGarment
+                      ? "The original subject is composited onto a new scene. Mask edges and scene lighting may need refinement."
+                      : reference
+                        ? "Your reference guides the image. Fine details can change."
+                        : "Prompt-only generation · 1024 px long edge."}
                     <br />
                     Reservations are conservative ceilings, not provider
                     invoices.
@@ -1788,6 +1883,10 @@ function App() {
                       <td>$0.10 / image</td>
                     </tr>
                     <tr>
+                      <td>Protected background · original subject</td>
+                      <td>$0.10 / image</td>
+                    </tr>
+                    <tr>
                       <td>Claude assistant / prompt refinement</td>
                       <td>$0.03 / request</td>
                     </tr>
@@ -1822,7 +1921,7 @@ function App() {
                   ],
                   [
                     "How do references work?",
-                    "Upload a PNG, JPEG or WebP, or select an image from your shelf. Image-guided generation uses FLUX Kontext. It aims to preserve the garment, but it can change details. Always check the result.",
+                    "Upload a PNG, JPEG or WebP, or select an image from your shelf. Campaign and E-commerce default to Protect garment: a new background with the original subject composited on top. Pose and framing stay fixed; inspect cutout edges and shadows. Turn protection off for creative Kontext edits, which can change garment details.",
                   ],
                   [
                     "Can I edit part of an image?",
@@ -2065,6 +2164,12 @@ function App() {
               <p className="muted">
                 {date(selected.createdAt)} · Saved in your workspace
               </p>
+              {selected.backgroundOnly && (
+                <p className="info-note">
+                  Background-only edit · original subject pixels retained inside
+                  the cutout. Pose and garment are not regenerated.
+                </p>
+              )}
               <label>
                 Design notes
                 <textarea rows={4} value={selected.prompt} readOnly />

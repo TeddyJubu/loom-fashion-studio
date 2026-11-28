@@ -53,3 +53,25 @@ test("provider Markdown does not leak into refined prompts or split asset title 
   assert.ok(title.endsWith("…"));
   assert.equal(assetTitle("A linen jacket"), "A linen jacket");
 });
+test("background-only requests require a compatible reference workflow", () => {
+  const base = {
+    mode: "campaign",
+    prompt: "Sunlit terracotta courtyard",
+    backgroundOnly: true,
+  };
+  assert.equal(generationSchema.safeParse(base).success, false);
+  assert.equal(
+    generationSchema.safeParse({ ...base, referenceId: "source" }).success,
+    true,
+  );
+  assert.equal(
+    generationSchema.safeParse({ ...base, mode: "cad", referenceId: "source" })
+      .success,
+    false,
+  );
+  assert.equal(
+    generationSchema.parse({ mode: "mockup", prompt: "A linen jacket" })
+      .backgroundOnly,
+    false,
+  );
+});

@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
+import { compositeProtectedSubject } from "./composite.js";
 import {
   generationSchema,
   directions,
@@ -238,6 +239,14 @@ function imageBlock(asset) {
     },
   };
 }
+async function providerImage(remote) {
+  if (!remote) throw new Error("Provider returned no image.");
+  const u = new URL(remote);
+  if (u.protocol !== "https:") throw new Error("Invalid provider image URL");
+  const response = await fetch(u, { signal: AbortSignal.timeout(60000) });
+  if (!response.ok) throw new Error("Could not save the generated image.");
+  return Buffer.from(await response.arrayBuffer());
+}
 let activeJobs = 0;
 app.post("/api/generate", (req, res) => {
   if (!process.env.FAL_KEY)
@@ -266,49 +275,105 @@ app.post("/api/generate", (req, res) => {
       const endpoint = reference
         ? "fal-ai/flux-kontext/dev"
         : "fal-ai/flux/schnell";
+      const original = reference
+        ? fs.readFileSync(
+            path.join(dataDir, "media", path.basename(reference.url)),
+          )
+        : null;
+      const referenceUrl = reference
+        ? `data:image/${path.extname(reference.url).slice(1)};base64,${original.toString("base64")}`
+        : null;
+      let cutout;
+      if (body.backgroundOnly) {
+        const removed = await runFal(
+          "fal-ai/bria/background/remove",
+          {
+            image_url: referenceUrl,
+          },
+          job.id,
+        );
+        cutout = await providerImage(removed.data.image?.url);
+      }
       const assetIds = [];
       for (let i = 0; i < body.count; i++) {
-        const input = reference
+        const input = body.backgroundOnly
           ? {
-              prompt,
-              image_url: `data:image/${path.extname(reference.url).slice(1)};base64,${fs.readFileSync(path.join(dataDir, "media", path.basename(reference.url))).toString("base64")}`,
-              num_images: 1,
-              aspect_ratio:
-                body.aspect === "portrait"
-                  ? "3:4"
-                  : body.aspect === "landscape"
-                    ? "4:3"
-                    : "1:1",
-              output_format: "png",
-            }
-          : {
-              prompt,
+              prompt: `Empty photography setting, background only. Scene brief: ${body.prompt}. Art direction: ${body.style}. Keep the foreground empty for a photographed subject to be composited later. No people, no models, no clothing, no mannequins, no text. Any garment or person mentioned in the brief is context only and must NOT appear.`,
               image_size:
-                body.aspect === "portrait"
-                  ? { width: 768, height: 1024 }
-                  : body.aspect === "landscape"
-                    ? { width: 1024, height: 768 }
-                    : { width: 1024, height: 1024 },
+                body.aspect === "landscape"
+                  ? { width: 1024, height: 768 }
+                  : body.aspect === "square"
+                    ? { width: 1024, height: 1024 }
+                    : { width: 768, height: 1024 },
               num_images: 1,
               num_inference_steps: 4,
               output_format: "png",
               enable_safety_checker: true,
-            };
-        const result = await runFal(endpoint, input, job.id);
+            }
+          : reference
+            ? {
+                prompt,
+                image_url: referenceUrl,
+                num_images: 1,
+                aspect_ratio:
+                  body.aspect === "portrait"
+                    ? "3:4"
+                    : body.aspect === "landscape"
+                      ? "4:3"
+                      : "1:1",
+                output_format: "png",
+              }
+            : {
+                prompt,
+                image_size:
+                  body.aspect === "portrait"
+                    ? { width: 768, height: 1024 }
+                    : body.aspect === "landscape"
+                      ? { width: 1024, height: 768 }
+                      : { width: 1024, height: 1024 },
+                num_images: 1,
+                num_inference_steps: 4,
+                output_format: "png",
+                enable_safety_checker: true,
+              };
+        const result = await runFal(
+          body.backgroundOnly ? "fal-ai/flux/schnell" : endpoint,
+          input,
+          job.id,
+        );
         const remote = result.data.images?.[0]?.url;
         if (!remote)
           throw new Error(
             "Provider returned no image. The prompt may have been filtered.",
           );
-        const u = new URL(remote);
-        if (u.protocol !== "https:")
-          throw new Error("Invalid provider image URL");
-        const response = await fetch(u, { signal: AbortSignal.timeout(60000) });
-        if (!response.ok)
-          throw new Error("Could not save the generated image.");
-        const buffer = Buffer.from(await response.arrayBuffer());
+        let buffer = await providerImage(remote);
         const id = randomUUID(),
           file = `${id}.png`;
+        let preservation;
+        if (body.backgroundOnly) {
+          const composed = await compositeProtectedSubject(
+            original,
+            cutout,
+            buffer,
+          );
+          buffer = composed.image;
+          fs.writeFileSync(
+            path.join(dataDir, "media", `${id}-mask.png`),
+            composed.mask,
+          );
+          fs.writeFileSync(
+            path.join(dataDir, "media", `${id}-background.png`),
+            composed.background,
+          );
+          preservation = {
+            method: "original-subject-pixels",
+            maskUrl: `/media/${id}-mask.png`,
+            backgroundUrl: `/media/${id}-background.png`,
+            width: composed.width,
+            height: composed.height,
+            protectedPixels: composed.protectedPixels,
+          };
+        }
         fs.writeFileSync(path.join(dataDir, "media", file), buffer);
         put("assets", {
           id,
@@ -319,7 +384,9 @@ app.post("/api/generate", (req, res) => {
           createdAt: new Date().toISOString(),
           favorite: false,
           referenceId: reference?.id,
-          provider: endpoint,
+          provider: body.backgroundOnly ? "BRIA + FLUX Schnell" : endpoint,
+          backgroundOnly: body.backgroundOnly,
+          preservation,
         });
         assetIds.push(id);
       }
