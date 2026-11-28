@@ -324,6 +324,11 @@ function App() {
   const reference = state.assets.find((a) => a.id === referenceId) || null;
   const protectGarment =
     !!referenceId && ["campaign", "catalog"].includes(mode) && backgroundOnly;
+  const startingPrompt = protectGarment
+    ? mode === "catalog"
+      ? "Empty off-white seamless studio backdrop, soft even lighting, clear floor, no people or products."
+      : "Empty sunlit terracotta courtyard, warm textured walls, stone paving, soft morning light, no people."
+    : MODES[mode].hint;
   function setReference(asset) {
     setReferenceId(asset?.id || null);
   }
@@ -950,7 +955,7 @@ function App() {
                   <textarea
                     id="design-prompt"
                     rows="7"
-                    placeholder={MODES[mode].hint}
+                    placeholder={startingPrompt}
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
                     maxLength={2500}
@@ -1195,7 +1200,7 @@ function App() {
                       </p>
                       <button
                         className="text-button"
-                        onClick={() => setPrompt(MODES[mode].hint)}
+                        onClick={() => setPrompt(startingPrompt)}
                       >
                         Try a starting prompt <ArrowRight size={14} />
                       </button>
