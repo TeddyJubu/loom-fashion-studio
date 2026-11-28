@@ -565,8 +565,10 @@ function App() {
       if (!c || !selected) return;
       const img = new window.Image();
       img.onload = () => {
-        c.width = img.naturalWidth;
-        c.height = img.naturalHeight;
+        // Even an incompressible RGBA PNG stays below the 8 MB upload cap.
+        const scale = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+        c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        c.height = Math.max(1, Math.round(img.naturalHeight * scale));
         c.getContext("2d").drawImage(img, 0, 0);
       };
       img.src = selected.url;
