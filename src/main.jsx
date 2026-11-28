@@ -463,14 +463,13 @@ function App({ account, initialState }) {
       const data = await api("/state");
       if (authTransition.current) return;
       if (data.account?.id !== account?.id) {
-        authTransition.current = true;
         setSessionChanged(true);
         return;
       }
+      setSessionChanged(false);
       setState(data);
     } catch (e) {
       if (e.code === "workspace_changed" || e.status === 401) {
-        authTransition.current = true;
         setSessionChanged(true);
         return;
       }
