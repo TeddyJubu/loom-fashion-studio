@@ -19,6 +19,8 @@ import {
   csvTable,
   addPackSource,
   removePackSource,
+  inventoryForSources,
+  recoverPackInventory,
 } from "../techpack.js";
 import { RESERVATIONS, imageReservation } from "../models.js";
 
@@ -198,7 +200,8 @@ export function TechPackBuilder({
       setBusy("");
     }
   };
-  const { ids, analysis, inventoryBeforeAnalysis, ...config } = draft;
+  const { ids, analysis: proposal, inventoryBeforeAnalysis, ...config } = draft;
+  const analysis = proposal && inventoryForSources(proposal, ids);
   const input = { ...config, assetIds: ids };
   const valid =
     selected.length > 0 &&
@@ -353,23 +356,10 @@ export function TechPackBuilder({
         {inventoryBeforeAnalysis && (
           <button
             className="text-button"
-            disabled={!!busy}
-            onClick={() =>
-              update({
-                garments: inventoryBeforeAnalysis.map((g) =>
-                  draft.ids.includes(g.assetId)
-                    ? g
-                    : {
-                        ...g,
-                        assetId: "",
-                        previousAssetId: g.assetId || g.previousAssetId,
-                      },
-                ),
-                inventoryBeforeAnalysis: null,
-              })
-            }
+            disabled={!!busy || !!analysis}
+            onClick={() => setDraft(recoverPackInventory)}
           >
-            Undo last analysis replacement
+            Review previous inventory
           </button>
         )}
         <fieldset disabled={!!busy}>

@@ -51,13 +51,34 @@ export const PACK_VISUALS = {
 export const packTextReservation = (count = 1) =>
   Number((RESERVATIONS.techpack * count).toFixed(2));
 
+export function inventoryForSources(garments, ids) {
+  return garments.map((g) => {
+    const assetId = ids.includes(g.assetId)
+      ? g.assetId
+      : ids.includes(g.previousAssetId)
+        ? g.previousAssetId
+        : "";
+    return {
+      ...g,
+      assetId,
+      previousAssetId: assetId ? undefined : g.assetId || g.previousAssetId,
+    };
+  });
+}
+export function recoverPackInventory(draft) {
+  if (draft.analysis || !draft.inventoryBeforeAnalysis) return draft;
+  return {
+    ...draft,
+    analysis: inventoryForSources(draft.inventoryBeforeAnalysis, draft.ids),
+  };
+}
+
 export function addPackSource(draft, asset, newId) {
   if (draft.ids.includes(asset.id) || draft.ids.length >= 4) return draft;
-  const garments = draft.garments.map((g) =>
-    !g.assetId && g.previousAssetId === asset.id
-      ? { ...g, assetId: asset.id, previousAssetId: undefined }
-      : g,
-  );
+  const garments = inventoryForSources(draft.garments, [
+    ...draft.ids,
+    asset.id,
+  ]);
   if (!garments.some((g) => g.assetId === asset.id) && garments.length < 8)
     garments.push({
       id: newId,
@@ -78,8 +99,9 @@ export function removePackSource(draft, id) {
   return {
     ...draft,
     ids: draft.ids.filter((v) => v !== id),
-    garments: draft.garments.map((g) =>
-      g.assetId === id ? { ...g, assetId: "", previousAssetId: id } : g,
+    garments: inventoryForSources(
+      draft.garments,
+      draft.ids.filter((v) => v !== id),
     ),
   };
 }

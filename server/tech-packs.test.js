@@ -18,6 +18,8 @@ import {
   packTextReservation,
   addPackSource,
   removePackSource,
+  inventoryForSources,
+  recoverPackInventory,
 } from "../techpack.js";
 import { generationSchema } from "./domain.js";
 import { imageRequest } from "./image-models.js";
@@ -167,6 +169,39 @@ test("removing and restoring primary views preserves reviewed inventory; extra v
       .garments.length,
     8,
   );
+});
+
+test("inventory recovery is a proposal, retains newer garment notes, and relinks restored views", () => {
+  const before = [
+    {
+      ...garment,
+      assetId: "",
+      previousAssetId: "a",
+      notes: "Original reviewed construction",
+    },
+  ];
+  const draft = {
+    ids: ["a", "b"],
+    garments: [
+      {
+        ...garment,
+        id: "new",
+        assetId: "b",
+        notes: "New garment with manual notes",
+      },
+    ],
+    inventoryBeforeAnalysis: before,
+    analysis: null,
+  };
+  const staged = recoverPackInventory(draft);
+  assert.deepEqual(staged.garments, draft.garments);
+  assert.equal(staged.analysis[0].assetId, "a");
+  assert.equal(staged.analysis[0].notes, before[0].notes);
+  assert.equal(recoverPackInventory(staged), staged);
+  const detached = inventoryForSources(staged.analysis, ["b"]);
+  assert.equal(detached[0].assetId, "");
+  assert.equal(detached[0].previousAssetId, "a");
+  assert.equal(inventoryForSources(detached, ["a", "b"])[0].assetId, "a");
 });
 
 test("pack inputs bound sources, duplicate pages, table dimensions and inventory ownership", () => {
