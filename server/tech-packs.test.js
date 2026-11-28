@@ -16,6 +16,8 @@ import {
   packDocument,
   csvTable,
   packTextReservation,
+  addPackSource,
+  removePackSource,
 } from "../techpack.js";
 import { generationSchema } from "./domain.js";
 import { imageRequest } from "./image-models.js";
@@ -114,6 +116,44 @@ const patchBody = (pack) => ({
   summary: pack.summary,
   garments: pack.garments,
   sections: pack.sections,
+});
+
+test("removing and restoring primary views preserves reviewed inventory; extra views respect the eight-item limit", () => {
+  const original = {
+    ids: ["a", "b"],
+    garments: [{ ...garment, notes: "Keep the hidden pocket specification" }],
+  };
+  const removed = removePackSource(original, "a");
+  assert.equal(removed.garments[0].notes, original.garments[0].notes);
+  assert.equal(removed.garments[0].assetId, "");
+  assert.equal(original.garments[0].assetId, "a");
+  const restored = addPackSource(
+    removed,
+    { id: "a", title: "Jacket front" },
+    "unused",
+  );
+  assert.equal(restored.garments.length, 1);
+  assert.equal(restored.garments[0].assetId, "a");
+  assert.equal(restored.garments[0].notes, original.garments[0].notes);
+  const full = {
+    ...original,
+    garments: Array.from({ length: 8 }, (_, i) => ({
+      ...garment,
+      id: `g${i}`,
+    })),
+  };
+  const extra = addPackSource(
+    full,
+    { id: "c", title: "Back view" },
+    "not-used",
+  );
+  assert.equal(extra.garments.length, 8);
+  assert.deepEqual(extra.ids, ["a", "b", "c"]);
+  assert.equal(
+    packInput.parse({ ...brief, assetIds: extra.ids, garments: extra.garments })
+      .garments.length,
+    8,
+  );
 });
 
 test("pack inputs bound sources, duplicate pages, table dimensions and inventory ownership", () => {

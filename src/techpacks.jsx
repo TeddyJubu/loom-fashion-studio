@@ -17,6 +17,8 @@ import {
   packDocument,
   packTextReservation,
   csvTable,
+  addPackSource,
+  removePackSource,
 } from "../techpack.js";
 import { RESERVATIONS, imageReservation } from "../models.js";
 
@@ -41,7 +43,17 @@ function loadDraft() {
 }
 function Inventory({ garments, sources, onChange }) {
   const edit = (i, key, value) =>
-    onChange(garments.map((g, j) => (i === j ? { ...g, [key]: value } : g)));
+    onChange(
+      garments.map((g, j) =>
+        i === j
+          ? {
+              ...g,
+              [key]: value,
+              ...(key === "assetId" ? { previousAssetId: undefined } : {}),
+            }
+          : g,
+      ),
+    );
   return (
     <div className="tp-inventory">
       <h3>Garment inventory</h3>
@@ -77,6 +89,7 @@ function Inventory({ garments, sources, onChange }) {
               value={g.assetId}
               onChange={(e) => edit(i, "assetId", e.target.value)}
             >
+              <option value="">Choose a primary view…</option>
               {sources.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.title}
@@ -157,27 +170,7 @@ export function TechPackBuilder({
     .filter(Boolean);
   const missing = selected.length !== draft.ids.length;
   const update = (patch) => setDraft((d) => ({ ...d, ...patch }));
-  const addSource = (a) =>
-    setDraft((d) =>
-      d.ids.includes(a.id) || d.ids.length >= 4
-        ? d
-        : {
-            ...d,
-            ids: [...d.ids, a.id],
-            garments: [
-              ...d.garments,
-              {
-                id: uid(),
-                assetId: a.id,
-                name: a.title.slice(0, 100),
-                category: "",
-                construction: "",
-                fabric: "",
-                notes: "",
-              },
-            ],
-          },
-    );
+  const addSource = (a) => setDraft((d) => addPackSource(d, a, uid()));
   useEffect(() => {
     if (initialSource) addSource(initialSource);
   }, [initialSource?.id]);
@@ -204,7 +197,7 @@ export function TechPackBuilder({
     !missing &&
     draft.title.trim() &&
     draft.pages.length > 0 &&
-    draft.garments.every((g) => g.name.trim());
+    draft.garments.every((g) => g.name.trim() && draft.ids.includes(g.assetId));
   const cost = packTextReservation(selected.length);
   const move = (i, delta) => {
     const pages = [...draft.pages];
@@ -234,12 +227,7 @@ export function TechPackBuilder({
               <button
                 className="text-button"
                 disabled={!!busy}
-                onClick={() =>
-                  update({
-                    ids: draft.ids.filter((id) => id !== a.id),
-                    garments: draft.garments.filter((g) => g.assetId !== a.id),
-                  })
-                }
+                onClick={() => setDraft((d) => removePackSource(d, a.id))}
               >
                 Remove source
               </button>
@@ -252,12 +240,11 @@ export function TechPackBuilder({
             <button
               className="text-button"
               onClick={() =>
-                update({
-                  ids: selected.map((a) => a.id),
-                  garments: draft.garments.filter((g) =>
-                    selected.some((a) => a.id === g.assetId),
-                  ),
-                })
+                setDraft((d) =>
+                  d.ids
+                    .filter((id) => !selected.some((a) => a.id === id))
+                    .reduce((next, id) => removePackSource(next, id), d),
+                )
               }
             >
               Clear missing sources
@@ -368,6 +355,13 @@ export function TechPackBuilder({
           </button>
         )}
         <fieldset disabled={!!busy}>
+          {draft.garments.some((g) => !draft.ids.includes(g.assetId)) && (
+            <p className="info-note">
+              Garment notes are retained after a source is removed. Choose a new
+              primary view for each unassigned garment, or add its original view
+              back.
+            </p>
+          )}
           <Inventory
             garments={draft.garments}
             sources={selected}

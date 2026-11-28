@@ -51,6 +51,43 @@ export const PACK_VISUALS = {
 export const packTextReservation = (count = 1) =>
   Number((RESERVATIONS.techpack * count).toFixed(2));
 
+export function addPackSource(draft, asset, newId) {
+  if (draft.ids.includes(asset.id) || draft.ids.length >= 4) return draft;
+  const garments = draft.garments.map((g) =>
+    !g.assetId && g.previousAssetId === asset.id
+      ? { ...g, assetId: asset.id, previousAssetId: undefined }
+      : g,
+  );
+  if (!garments.some((g) => g.assetId === asset.id) && garments.length < 8)
+    garments.push({
+      id: newId,
+      assetId: asset.id,
+      name: (asset.title || "Garment").slice(0, 100),
+      category: "",
+      construction: "",
+      fabric: "",
+      notes: "",
+    });
+  return {
+    ...draft,
+    ids: [...draft.ids, asset.id],
+    garments,
+    analysis: null,
+    inventoryBeforeAnalysis: null,
+  };
+}
+export function removePackSource(draft, id) {
+  return {
+    ...draft,
+    ids: draft.ids.filter((v) => v !== id),
+    garments: draft.garments.map((g) =>
+      g.assetId === id ? { ...g, assetId: "", previousAssetId: id } : g,
+    ),
+    analysis: null,
+    inventoryBeforeAnalysis: null,
+  };
+}
+
 export function defaultTable(title) {
   const columns = {
     "Size specification": [
@@ -99,6 +136,7 @@ export function packDocument(pack) {
     sections: pack.sections.map((s, i) => ({
       ...s,
       id: s.id || `section-${i}`,
+      garmentId: s.garmentId || "",
       images: s.images || [],
     })),
   };
