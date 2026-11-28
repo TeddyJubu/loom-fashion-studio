@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { studioStorage } from "./storage.js";
 import "./techpacks.css";
 import {
   Plus,
@@ -38,7 +39,7 @@ function download(text, type, name) {
 }
 function loadDraft() {
   try {
-    return JSON.parse(localStorage.getItem("bloom-techpack-draft-v2")) || {};
+    return JSON.parse(studioStorage.getItem("bloom-techpack-draft-v2")) || {};
   } catch {
     return {};
   }
@@ -150,6 +151,7 @@ export function TechPackBuilder({
   onSourceConsumed,
   assets,
   budget,
+  providers,
   api,
   onSaved,
   onError,
@@ -172,7 +174,8 @@ export function TechPackBuilder({
       ...d,
     };
   });
-  const [busy, setBusy] = useState("");
+  const [busy, setBusy] = useState(""),
+    [error, setError] = useState("");
   const selected = draft.ids
     .map((id) => assets.find((a) => a.id === id))
     .filter(Boolean);
@@ -191,15 +194,17 @@ export function TechPackBuilder({
   }, [initialSource?.id]);
   useEffect(() => {
     try {
-      localStorage.setItem("bloom-techpack-draft-v2", JSON.stringify(draft));
+      studioStorage.setItem("bloom-techpack-draft-v2", JSON.stringify(draft));
     } catch {}
   }, [draft]);
   const run = async (name, work) => {
     setBusy(name);
+    setError("");
     try {
       await work();
     } catch (e) {
       onError(e.message);
+      setError(e.message);
     } finally {
       await onRefresh();
       setBusy("");
@@ -290,7 +295,11 @@ export function TechPackBuilder({
         <button
           className="secondary full"
           disabled={
-            !!busy || !selected.length || missing || !affordable(budget, cost)
+            !!busy ||
+            !providers?.claude ||
+            !selected.length ||
+            missing ||
+            !affordable(budget, cost)
           }
           onClick={() =>
             run("analysis", async () => {
@@ -495,9 +504,18 @@ export function TechPackBuilder({
           <FileText size={16} />
           {busy === "local" ? "Creating…" : "Start editable pack · free"}
         </button>
+        {error && (
+          <p className="form-status error" role="alert">
+            {error}
+            <br />
+            Your selections are kept. You can also start a free editable pack.
+          </p>
+        )}
         <button
           className="secondary full"
-          disabled={!!busy || !valid || !affordable(budget, cost)}
+          disabled={
+            !!busy || !providers?.claude || !valid || !affordable(budget, cost)
+          }
           onClick={() =>
             run("draft", async () =>
               onSaved(await api("/techpacks", { method: "POST", body: input })),
@@ -676,10 +694,12 @@ export function TechPackDocument({
   assets,
   jobs,
   budget,
+  providers,
   profile,
   api,
   onSaved,
   onClose,
+  onShare,
   onError,
   onRefresh,
 }) {
@@ -696,6 +716,16 @@ export function TechPackDocument({
     [advice, setAdvice] = useState(null);
   const cost = imageReservation({ referenceId: visualSource, resolution });
   const changed = latestPack && (latestPack.version || 0) > doc.version;
+  useEffect(() => {
+    const beforeUnload = (e) => {
+      if (dirty) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", beforeUnload);
+    return () => window.removeEventListener("beforeunload", beforeUnload);
+  }, [dirty]);
   useEffect(() => {
     const escape = (e) => {
       if (e.key === "Escape") {
@@ -788,6 +818,15 @@ export function TechPackDocument({
             {dirty ? " · unsaved" : ""}
           </h2>
           <div className="inline-actions">
+            {onShare && (
+              <button
+                className="secondary"
+                disabled={!!busy || dirty || changed}
+                onClick={onShare}
+              >
+                Share snapshot
+              </button>
+            )}
             <button
               className="secondary"
               disabled={!!busy || !dirty}
@@ -1195,6 +1234,7 @@ export function TechPackDocument({
                       className="secondary"
                       disabled={
                         !!busy ||
+                        !providers?.fal ||
                         dirty ||
                         changed ||
                         pending(s.id) ||
@@ -1310,6 +1350,7 @@ export function TechPackDocument({
             className="secondary"
             disabled={
               question.trim().length < 3 ||
+              !providers?.claude ||
               dirty ||
               changed ||
               !affordable(budget, RESERVATIONS.assistant)

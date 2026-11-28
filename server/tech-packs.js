@@ -109,7 +109,13 @@ export function parseModelJSON(answer, schema) {
           .replace(/\s*```$/, ""),
       ),
     );
-  } catch {
+  } catch (error) {
+    console.warn(
+      "Claude output validation failed",
+      error instanceof z.ZodError
+        ? error.issues.map((i) => ({ code: i.code, path: i.path.join(".") }))
+        : "invalid JSON",
+    );
     throw fail(
       "The model returned an invalid draft. No automatic retry was made; reservation retained.",
       502,
@@ -171,6 +177,11 @@ export function installTechPacks(
   app,
   { all, get, put, source, imageBlock, askClaude },
 ) {
+  const structured = async (content, tokens, reservation, schema) =>
+    parseModelJSON(
+      await askClaude(content, tokens, reservation, schema),
+      schema,
+    );
   const find = (id) => {
     const p = get("packs", id);
     if (!p) throw fail("Tech pack not found.", 404);
@@ -239,8 +250,10 @@ export function installTechPacks(
       type: "text",
       text: `Analyze the garment inventory in these images in order: ${JSON.stringify(assets.map((a) => ({ assetId: a.id, title: a.title })))}. Multiple views of the same garment should be one inventory item. Return JSON only: {"garments":[{"assetId":"one supplied ID","name":"short name","category":"category","construction":"visible details; mark inferred details PROPOSED","fabric":"appearance only, composition UNKNOWN","notes":"uncertainties / information needed"}]}. At most eight garments. No verified composition, weights or measurements can be inferred from images.`,
     });
-    const result = parseModelJSON(
-      await askClaude(content, 2200, packTextReservation(ids.length)),
+    const result = await structured(
+      content,
+      2200,
+      packTextReservation(ids.length),
       z.object({
         garments: z
           .array(garment.omit({ id: true }))
@@ -266,14 +279,16 @@ export function installTechPacks(
       type: "text",
       text: `Create a fashion production DRAFT. Sources in order: ${JSON.stringify(assets.map((a) => ({ id: a.id, title: a.title, brief: a.prompt })))}. Reviewed garment inventory and configuration: ${JSON.stringify(b)}. Brand: ${profile?.brand || "Bloom"}. Brand notes: ${profile?.notes || ""}. Include exactly these sections in order: ${b.pages.join(", ")}. Return JSON only: {"summary":"string","sections":[{"title":"selected section name","content":"concise specification notes","table":{"columns":["column"],"rows":[["cell"]]}}]}. Table is optional except Size specification and Bill of materials. Maximum eight columns, thirty rows per table, 300 characters per cell. Use separate cells, not Markdown tables. Size columns: Garment, Point of measure, Sample size, Target (cm), Tolerance (cm), Status. BOM columns: Garment, Component, Material / finish, Quantity, Supplier, Status. Unknown physical measurements, tolerances, composition, weight, costs and suppliers must be TBD, never invented as verified. Mark inferred details PROPOSED / VERIFY WITH SAMPLE. Discuss ALL inventory garments. Illustration sections contain directions only; images are generated separately only when the user explicitly requests one. Maximum 1800 words.`,
     });
-    const draft = parseModelJSON(
-      await askClaude(content, 4500, packTextReservation(assets.length)),
+    const draft = await structured(
+      content,
+      6500,
+      packTextReservation(assets.length),
       z.object({
         summary: text(3000),
         sections: z
           .array(
             z.object({
-              title: z.enum(PACK_PAGES),
+              title: z.enum(b.pages),
               content: text(5000),
               table: tableSchema.optional(),
             }),
@@ -358,7 +373,7 @@ export function installTechPacks(
       throw fail(
         "This section is too large for the assistant. Shorten its notes or table first.",
       );
-    const answer = await askClaude(
+    const answer = await structured(
       [
         {
           type: "text",
@@ -367,15 +382,11 @@ export function installTechPacks(
       ],
       1600,
       RESERVATIONS.assistant,
+      z.object({
+        answer: text(6000).min(1),
+        suggestedContent: text(5000).optional(),
+      }),
     );
-    res.json(
-      parseModelJSON(
-        answer,
-        z.object({
-          answer: text(6000).min(1),
-          suggestedContent: text(5000).optional(),
-        }),
-      ),
-    );
+    res.json(answer);
   });
 }

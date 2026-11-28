@@ -13,6 +13,7 @@ import {
   referenceEntries,
 } from "../models.js";
 import { splitRotationFrames } from "./rotation.js";
+import { workspaceMediaUrls } from "./media.js";
 import { packDocument } from "../techpack.js";
 import {
   installTechPacks,
@@ -22,6 +23,10 @@ import {
 import { imageRequest, referenceImageSize } from "./image-models.js";
 import { falFailure } from "./fal-errors.js";
 import { compositeProtectedSubject } from "./composite.js";
+import { createStore } from "./store.js";
+import { installAccounts } from "./accounts.js";
+import { createClaudeRequester } from "./claude.js";
+import { installWorkspace } from "./workspace.js";
 import {
   generationSchema,
   reserveBudget,
@@ -42,48 +47,51 @@ db.exec(`PRAGMA journal_mode=WAL;
 db.exec(
   "CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY,body TEXT NOT NULL)",
 );
-const all = (table) =>
-  db
-    .prepare(
-      `SELECT body FROM ${table} ORDER BY json_extract(body,'$.createdAt') DESC, rowid DESC`,
-    )
+const store = createStore(db);
+const { all, get, put, owner, withOwner, raw } = store;
+const ledger = process.env.USAGE_DB
+  ? new DatabaseSync(path.resolve(process.env.USAGE_DB))
+  : db;
+ledger.exec(
+  "PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS usage(id INTEGER PRIMARY KEY,amount REAL NOT NULL,created_at TEXT NOT NULL)",
+);
+if (
+  !ledger
+    .prepare("PRAGMA table_info(usage)")
     .all()
-    .map((r) => JSON.parse(r.body));
-const get = (table, id) => {
-  const row = db.prepare(`SELECT body FROM ${table} WHERE id=?`).get(id);
-  return row ? JSON.parse(row.body) : null;
-};
-const put = (table, body) => {
-  db.prepare(
-    `INSERT INTO ${table}(id,body) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body`,
-  ).run(body.id, JSON.stringify(body));
-  return body;
-};
+    .some((column) => column.name === "owner_id")
+)
+  ledger.exec(
+    "ALTER TABLE usage ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'guest'",
+  );
 const savedProfile = get("settings", "profile");
 if (savedProfile?.brand === "Loom studio")
   put("settings", { ...savedProfile, brand: "Bloom studio" });
 // A saved document keeps its source even if the gallery entry is removed.
-for (const pack of all("packs").filter((p) => !p.assetUrl)) {
-  const asset = get("assets", pack.assetId);
-  const file = ["png", "jpeg", "webp"]
-    .map((ext) => `${path.basename(pack.assetId)}.${ext}`)
-    .find((name) => fs.existsSync(path.join(dataDir, "media", name)));
-  if (asset || file)
-    put("packs", { ...pack, assetUrl: asset?.url || `/media/${file}` });
-}
-for (const job of all("jobs").filter((j) =>
+for (const pack of raw("packs").filter((p) => !p.assetUrl))
+  withOwner(pack.ownerId || "guest", () => {
+    const asset = get("assets", pack.assetId);
+    const file = ["png", "jpeg", "webp"]
+      .map((ext) => `${path.basename(pack.assetId)}.${ext}`)
+      .find((name) => fs.existsSync(path.join(dataDir, "media", name)));
+    if (asset || file)
+      put("packs", { ...pack, assetUrl: asset?.url || `/media/${file}` });
+  });
+for (const job of raw("jobs").filter((j) =>
   ["queued", "running"].includes(j.status),
 ))
-  put("jobs", {
-    ...get("jobs", job.id),
-    status: "failed",
-    error:
-      "Server restarted during generation. The reserved budget is retained; check provider history before retrying.",
-  });
-const budget = Number(process.env.API_BUDGET_USD || 5);
-if (!Number.isFinite(budget) || budget < 0 || budget > 5)
+  withOwner(job.ownerId || "guest", () =>
+    put("jobs", {
+      ...get("jobs", job.id),
+      status: "failed",
+      error:
+        "Server restarted during generation. The reserved budget is retained; check provider history before retrying.",
+    }),
+  );
+const budget = Number(process.env.API_BUDGET_USD || 8);
+if (!Number.isFinite(budget) || budget < 0 || budget > 8)
   throw new Error(
-    "API_BUDGET_USD must be between 0 and 5. Raising the cap requires explicit owner permission and a code change.",
+    "API_BUDGET_USD must be between 0 and 8. Raising the approved $8 total cap requires explicit owner permission and a code change.",
   );
 const app = express();
 // Deliberately submit exactly once. The fal SDK retries queue POSTs even when
@@ -136,6 +144,23 @@ app.use("/api", (req, res, next) => {
     return res
       .status(403)
       .json({ error: "Cross-site requests are not allowed." });
+  if (req.method !== "GET" && req.headers.origin) {
+    try {
+      if (new URL(req.headers.origin).host !== req.headers.host)
+        return res
+          .status(403)
+          .json({ error: "Cross-origin requests are not allowed." });
+    } catch {
+      return res.status(403).json({ error: "Invalid request origin." });
+    }
+  }
+  next();
+});
+installAccounts(app, { db, ledger, store, dataDir });
+app.use("/media", (req, res, next) => {
+  if (!workspaceMediaUrls(all("assets"), all("packs")).has(`/media${req.path}`))
+    return res.sendStatus(404);
+  res.setHeader("Cache-Control", "private, no-store");
   next();
 });
 app.use(
@@ -146,6 +171,7 @@ app.use(
 );
 app.get("/api/state", (req, res) =>
   res.json({
+    account: req.account,
     reports: all("reports"),
     assets: all("assets")
       .filter((a) => !a.deleted)
@@ -162,6 +188,9 @@ app.get("/api/state", (req, res) =>
       ),
     jobs: all("jobs"),
     collections: all("collections"),
+    orders: all("orders"),
+    feedback: all("feedback"),
+    shares: all("shares").map(({ snapshot, assetIds, ...share }) => share),
     packs: all("packs").map(packDocument),
     profile: get("settings", "profile") || {
       id: "profile",
@@ -171,7 +200,7 @@ app.get("/api/state", (req, res) =>
     },
     budget: {
       limit: budget,
-      reserved: db
+      reserved: ledger
         .prepare("SELECT COALESCE(SUM(amount),0) AS total FROM usage")
         .get().total,
     },
@@ -188,8 +217,23 @@ app.post("/api/profile", (req, res) => {
       name: z.string().max(100),
       brand: z.string().max(100),
       notes: z.string().max(1500),
+      business: z.string().max(200).default(""),
+      bio: z.string().max(700).default(""),
+      website: z
+        .string()
+        .max(300)
+        .refine(
+          (value) => !value || /^https:\/\//i.test(value),
+          "Use an https:// website.",
+        )
+        .default(""),
+      logoAssetId: z.string().nullable().default(null),
     })
     .parse(req.body);
+  if (body.logoAssetId && !get("assets", body.logoAssetId))
+    return res
+      .status(400)
+      .json({ error: "Choose an image from your workspace." });
   res.json(put("settings", { ...body, id: "profile" }));
 });
 app.post("/api/collections", (req, res) => {
@@ -425,14 +469,12 @@ app.post("/api/generate", async (req, res) => {
           ["queued", "running"].includes(j.status),
       )
     )
-      return res
-        .status(429)
-        .json({
-          error:
-            "An illustration for this section is already running. Do not resubmit it.",
-        });
+      return res.status(429).json({
+        error:
+          "An illustration for this section is already running. Do not resubmit it.",
+      });
   }
-  reserveBudget(db, body.count * imageReservation(body), budget);
+  reserveBudget(ledger, body.count * imageReservation(body), budget, owner());
   const job = put("jobs", {
     id: randomUUID(),
     ...body,
@@ -562,47 +604,11 @@ app.post("/api/generate", async (req, res) => {
 const anthropic = process.env.ANTHROPIC_API_KEY
   ? new Anthropic({ maxRetries: 0, timeout: 90000 })
   : null;
-let claudeBusy = false;
-async function askClaude(content, maxTokens, reserve) {
-  if (!anthropic)
-    throw Object.assign(new Error("Claude is not configured on the server."), {
-      status: 503,
-    });
-  if (claudeBusy)
-    throw Object.assign(new Error("Claude is busy. Try again in a moment."), {
-      status: 429,
-    });
-  claudeBusy = true;
-  try {
-    const model = MODELS.text;
-    const count = await anthropic.messages.countTokens({
-      model,
-      messages: [{ role: "user", content }],
-    });
-    if (count.input_tokens > 16000)
-      throw Object.assign(
-        new Error(
-          "Reference is too large. Choose a smaller image or shorter prompt.",
-        ),
-        { status: 400 },
-      );
-    reserveBudget(db, reserve, budget);
-    const result = await anthropic.messages.create({
-      model,
-      max_tokens: maxTokens,
-      thinking: { type: "disabled" },
-      messages: [{ role: "user", content }],
-    });
-    if (result.stop_reason === "max_tokens")
-      throw new Error("Claude response was too long. Try fewer pages.");
-    return result.content
-      .filter((b) => b.type === "text")
-      .map((b) => b.text)
-      .join("\n");
-  } finally {
-    claudeBusy = false;
-  }
-}
+const askClaude = createClaudeRequester({
+  client: anthropic,
+  model: MODELS.text,
+  reserve: (amount) => reserveBudget(ledger, amount, budget, owner()),
+});
 app.post("/api/assistant", async (req, res) => {
   const body = z
     .object({
@@ -626,6 +632,7 @@ app.post("/api/assistant", async (req, res) => {
   });
 });
 installTechPacks(app, { all, get, put, source, imageBlock, askClaude });
+installWorkspace(app, { db, ledger, store, dataDir });
 app.use(express.static(path.resolve("dist")));
 app.get("/{*path}", (req, res) =>
   res.sendFile(path.resolve("dist/index.html")),

@@ -1,0 +1,1952 @@
+import React, { useState, useEffect, useRef } from "react";
+import {
+  Search,
+  Download,
+  Heart,
+  Plus,
+  X,
+  Share2,
+  ArrowUp,
+  ArrowDown,
+  Check,
+  LoaderCircle,
+  Trash2,
+  Lock,
+  BookOpen,
+} from "lucide-react";
+import { LIBRARY_CATEGORIES } from "../library.js";
+import { getPrivacy, savePrivacy } from "./storage.js";
+
+const money = (n) => `$${Number(n || 0).toFixed(2)}`;
+const date = (value) => new Date(value).toLocaleDateString();
+function saveBlob(blob, name) {
+  const url = URL.createObjectURL(blob),
+    a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+async function download(url, name) {
+  const response = await fetch(`/api${url}`);
+  if (!response.ok)
+    throw new Error((await response.json()).error || "Download failed.");
+  saveBlob(await response.blob(), name);
+}
+const saveJSON = (value, name) =>
+  saveBlob(
+    new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }),
+    name,
+  );
+function useAction() {
+  const [busy, setBusy] = useState(false),
+    [message, setMessage] = useState(null);
+  async function run(fn, success) {
+    if (busy) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const result = await fn();
+      if (success) setMessage({ text: success });
+      return result;
+    } catch (error) {
+      setMessage({ error: true, text: error.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { busy, message, run };
+}
+function Status({ task }) {
+  return (
+    task.message && (
+      <p
+        className={task.message.error ? "form-status error" : "form-status"}
+        role="status"
+      >
+        {task.message.text}
+      </p>
+    )
+  );
+}
+function Intro({ title, description, children }) {
+  return (
+    <div className="page-intro">
+      <div>
+        <h1>{title}</h1>
+        <p>{description}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
+const post = (api, url, body) => api(url, { method: "POST", body });
+
+export function LibraryPage({ api, onUse, onSaved }) {
+  const [data, setData] = useState({ items: [], owned: [], favorites: [] }),
+    [query, setQuery] = useState(""),
+    [category, setCategory] = useState("all"),
+    [shelf, setShelf] = useState("all"),
+    [downloadFormat, setDownloadFormat] = useState("png");
+  const task = useAction();
+  const load = async () => setData(await api("/library"));
+  useEffect(() => {
+    task.run(load);
+  }, []);
+  const items = data.items.filter(
+    (i) =>
+      (category === "all" || i.category === category) &&
+      i.title.toLowerCase().includes(query.toLowerCase()) &&
+      (shelf === "all" ||
+        (shelf === "favorites" ? data.favorites : data.owned).includes(i.id)),
+  );
+  return (
+    <>
+      <Intro
+        title="A starting point, not a blank page."
+        description="Original, free-to-remix vector references and brush shape sources. No AI call needed."
+      />
+      <div className="filter-bar workspace-filters">
+        <label className="search-field">
+          <Search size={16} />
+          <input
+            aria-label="Search library"
+            placeholder="Search the library"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+        <select
+          aria-label="Library shelf"
+          value={shelf}
+          onChange={(e) => setShelf(e.target.value)}
+        >
+          <option value="all">All resources</option>
+          <option value="favorites">Favorites</option>
+          <option value="owned">My resources</option>
+        </select>
+        {category !== "brushes" && (
+          <select
+            aria-label="Image download format"
+            value={downloadFormat}
+            onChange={(e) => setDownloadFormat(e.target.value)}
+          >
+            <option value="png">PNG images</option>
+            <option value="svg">SVG vectors</option>
+          </select>
+        )}
+      </div>
+      <div className="mode-tabs compact-tabs">
+        <button
+          className={category === "all" ? "active" : ""}
+          onClick={() => setCategory("all")}
+        >
+          All
+        </button>
+        {Object.entries(LIBRARY_CATEGORIES).map(([id, title]) => (
+          <button
+            key={id}
+            className={category === id ? "active" : ""}
+            onClick={() => setCategory(id)}
+          >
+            {title}
+          </button>
+        ))}
+      </div>
+      <Status task={task} />
+      <div className="resource-grid">
+        {items.map((i) => (
+          <article className="resource-card" key={i.id}>
+            <div className="resource-preview">
+              <img
+                src={`/api/library/${i.id}/image`}
+                alt={i.title}
+                loading="lazy"
+              />
+              <button
+                className="icon-button resource-favorite"
+                aria-label={`${data.favorites.includes(i.id) ? "Unfavorite" : "Favorite"} ${i.title}`}
+                disabled={task.busy}
+                onClick={() =>
+                  task.run(async () => {
+                    await post(api, "/library/favorites", {
+                      id: i.id,
+                      favorite: !data.favorites.includes(i.id),
+                    });
+                    await load();
+                  })
+                }
+              >
+                <Heart
+                  size={17}
+                  fill={data.favorites.includes(i.id) ? "currentColor" : "none"}
+                />
+              </button>
+            </div>
+            <div className="resource-info">
+              <small>
+                {LIBRARY_CATEGORIES[i.category]} · {i.format}
+              </small>
+              <h3>{i.title}</h3>
+              <p>{i.description}</p>
+              <div className="inline-actions">
+                <button
+                  className="primary"
+                  disabled={task.busy}
+                  onClick={() =>
+                    task.run(async () => {
+                      const a = await post(api, `/library/${i.id}/use`, {});
+                      await onUse(a, i);
+                    })
+                  }
+                >
+                  Use reference
+                </button>
+                <button
+                  className="secondary"
+                  disabled={task.busy}
+                  onClick={() =>
+                    task.run(async () => {
+                      await post(api, `/library/${i.id}/acquire`, {});
+                      await download(
+                        `/library/${i.id}/download?format=${downloadFormat}`,
+                        `${i.id}.${i.category === "brushes" ? "zip" : downloadFormat}`,
+                      );
+                      await load();
+                      await onSaved();
+                    })
+                  }
+                >
+                  <Download size={15} />{" "}
+                  {data.owned.includes(i.id) ? "Download again" : "Get free"}
+                </button>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+      {!items.length && !task.busy && (
+        <div className="empty-state">
+          <BookOpen />
+          <h2>No matching resources.</h2>
+          <p>Try another search or shelf.</p>
+          <button
+            className="secondary"
+            onClick={() => {
+              setQuery("");
+              setCategory("all");
+              setShelf("all");
+            }}
+          >
+            Clear filters
+          </button>
+        </div>
+      )}
+      <p className="info-note">
+        All sample artwork is CC0. Illustrations are not photographs or
+        production CAD. Brush downloads contain PNG shape sources, not native
+        Procreate brushsets.
+      </p>
+    </>
+  );
+}
+
+export function ShareDialog({ target, api, onClose, onRefresh }) {
+  const [link, setLink] = useState(""),
+    task = useAction();
+  useEffect(() => {
+    const key = (e) => {
+      if (e.key === "Escape" && !task.busy) onClose();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [task.busy]);
+  return (
+    <div className="modal-backdrop">
+      <section
+        className="modal small-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="share-heading"
+      >
+        <div className="modal-heading">
+          <h2 id="share-heading">Share a read-only copy</h2>
+          <button
+            className="icon-button"
+            aria-label="Close share dialog"
+            onClick={onClose}
+          >
+            <X />
+          </button>
+        </div>
+        <p>
+          Anyone with the link and access to this app can view the snapshot for
+          seven days. You can revoke it in My work → Links. Factory brief and
+          account details are excluded.
+        </p>
+        {link ? (
+          <>
+            <label className="stack-label">
+              Share link
+              <input
+                aria-label="Share link"
+                value={link}
+                readOnly
+                onFocus={(e) => e.target.select()}
+              />
+            </label>
+            <button
+              className="primary"
+              onClick={() =>
+                task.run(async () => {
+                  await navigator.clipboard.writeText(link);
+                }, "Link copied.")
+              }
+            >
+              Copy link
+            </button>
+          </>
+        ) : (
+          <button
+            className="primary"
+            disabled={task.busy}
+            onClick={() =>
+              task.run(async () => {
+                const result = await post(api, "/shares", target);
+                setLink(location.origin + result.path);
+                await onRefresh();
+              })
+            }
+          >
+            {task.busy ? (
+              <LoaderCircle className="spin" />
+            ) : (
+              <Share2 size={16} />
+            )}{" "}
+            Create link
+          </button>
+        )}
+        <Status task={task} />
+      </section>
+    </div>
+  );
+}
+
+export function SharedView({ token, api }) {
+  const [data, setData] = useState(null),
+    task = useAction();
+  useEffect(() => {
+    task.run(async () =>
+      setData(await api(`/shares/${encodeURIComponent(token)}`)),
+    );
+  }, [token]);
+  return (
+    <main className="shared-page">
+      <a className="text-button" href="/#home">
+        Bloom · Open studio
+      </a>
+      <Status task={task} />
+      {data && (
+        <>
+          <p className="eyebrow">
+            READ-ONLY SNAPSHOT · EXPIRES {date(data.expiresAt)}
+          </p>
+          <h1>{data.title}</h1>
+          <p>{data.summary}</p>
+          {data.type === "pack" && (
+            <p className="info-note">
+              Draft only. Verify every measurement, material and construction
+              detail against a physical sample before manufacturing.
+            </p>
+          )}
+          <div className="shared-images">
+            {data.images.map((a) => (
+              <figure key={a.id}>
+                <img src={a.url} alt={a.title} />
+                <figcaption>{a.title}</figcaption>
+              </figure>
+            ))}
+          </div>
+          {data.sections?.map((s, i) => (
+            <section className="panel" key={i}>
+              <h2>{s.title}</h2>
+              <p className="preserve-lines">{s.content}</p>
+              {s.table && (
+                <div className="table-scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        {s.table.columns.map((c, j) => (
+                          <th key={j}>{c}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {s.table.rows.map((row, j) => (
+                        <tr key={j}>
+                          {row.map((v, k) => (
+                            <td key={k}>{v}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {s.images.map(
+                (a, j) =>
+                  a.url && (
+                    <figure key={j}>
+                      <img
+                        className="shared-section-image"
+                        src={a.url}
+                        alt={a.caption || s.title}
+                      />
+                      <figcaption>{a.caption}</figcaption>
+                    </figure>
+                  ),
+              )}
+            </section>
+          ))}
+        </>
+      )}
+    </main>
+  );
+}
+
+export function WorkspaceGallery({
+  state,
+  api,
+  onRefresh,
+  renderAsset,
+  onUpload,
+  onCreate,
+  onOpenPack,
+  tab,
+  setTab,
+  query,
+  onQueryChange,
+  onShare,
+}) {
+  const [kind, setKind] = useState("all"),
+    [collection, setCollection] = useState("all"),
+    [favorites, setFavorites] = useState(false),
+    [selecting, setSelecting] = useState(false),
+    [selected, setSelected] = useState([]),
+    [name, setName] = useState(""),
+    [editing, setEditing] = useState(null);
+  const task = useAction();
+  useEffect(() => setSelected([]), [kind, collection, favorites, tab, query]);
+  useEffect(
+    () =>
+      setSelected((ids) =>
+        ids.filter((id) => state.assets.some((a) => a.id === id)),
+      ),
+    [state.assets],
+  );
+  const images = state.assets.filter(
+    (a) =>
+      (tab !== "uploads" || a.mode === "upload") &&
+      (tab !== "generations" || a.mode !== "upload") &&
+      (kind === "all" ||
+        a.mode === kind ||
+        (kind === "avatar" && a.kind === "avatar")) &&
+      (collection === "all" || a.collectionId === collection) &&
+      (!favorites || a.favorite) &&
+      `${a.title} ${a.prompt || ""}`
+        .toLowerCase()
+        .includes(query.toLowerCase()),
+  );
+  const collections = [...state.collections].sort(
+    (a, b) => (a.position ?? 100000) - (b.position ?? 100000),
+  );
+  const matchingCollections = collections.filter((c) =>
+    c.name.toLowerCase().includes(query.toLowerCase()),
+  );
+  const matchingPacks = state.packs.filter((p) =>
+    p.title.toLowerCase().includes(query.toLowerCase()),
+  );
+  const bulk = (action, collectionId) =>
+    task.run(async () => {
+      if (
+        action === "archive" &&
+        !confirm(
+          `Archive ${selected.length} selected images? Saved packs keep their images.`,
+        )
+      )
+        return;
+      await post(api, "/assets/bulk", { ids: selected, action, collectionId });
+      setSelected([]);
+      await onRefresh();
+    });
+  const reorder = (index, offset) =>
+    task.run(async () => {
+      const list = collections.map((c) => c.id);
+      [list[index], list[index + offset]] = [list[index + offset], list[index]];
+      await post(api, "/collections/reorder", { ids: list });
+      await onRefresh();
+    });
+  return (
+    <>
+      <Intro
+        title="My work"
+        description="Your images, collections and production drafts."
+      >
+        <div className="inline-actions">
+          <button className="secondary" onClick={onUpload}>
+            Upload
+          </button>
+          <button className="primary" onClick={onCreate}>
+            <Plus size={16} /> Create
+          </button>
+        </div>
+      </Intro>
+      <div className="workspace-filters">
+        <label className="search-field">
+          <Search size={16} />
+          <input
+            aria-label="Search my work"
+            placeholder="Search your work"
+            value={query}
+            onChange={(e) => onQueryChange(e.target.value)}
+          />
+        </label>
+      </div>
+      <div className="mode-tabs compact-tabs">
+        {[
+          ["all-assets", "All images"],
+          ["generations", "Generations"],
+          ["uploads", "Uploads"],
+          ["collections", "Collections"],
+          ["techpacks", "Tech packs"],
+          ["shares", "Links"],
+        ].map(([id, title]) => (
+          <button
+            key={id}
+            className={tab === id ? "active" : ""}
+            onClick={() => setTab(id)}
+          >
+            {title}
+          </button>
+        ))}
+      </div>
+      <Status task={task} />
+      {tab === "collections" ? (
+        <>
+          <form
+            className="inline-actions collection-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              task.run(
+                async () => {
+                  if (editing)
+                    await api(`/collections/${editing}`, {
+                      method: "PATCH",
+                      body: { name },
+                    });
+                  else await post(api, "/collections", { name });
+                  setName("");
+                  setEditing(null);
+                  onQueryChange("");
+                  await onRefresh();
+                },
+                editing ? "Collection renamed." : "Collection created.",
+              );
+            }}
+          >
+            <input
+              aria-label="Collection name"
+              placeholder="Collection name"
+              maxLength={80}
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <button className="primary" disabled={task.busy}>
+              {editing ? "Save name" : "New collection"}
+            </button>
+            {editing && (
+              <button
+                className="secondary"
+                type="button"
+                onClick={() => {
+                  setEditing(null);
+                  setName("");
+                }}
+              >
+                Cancel
+              </button>
+            )}
+          </form>
+          <div className="collection-grid">
+            {matchingCollections.map((c) => (
+              <article className="panel collection-tile" key={c.id}>
+                <button
+                  className="collection-open"
+                  onClick={() => {
+                    setCollection(c.id);
+                    onQueryChange("");
+                    setTab("all-assets");
+                  }}
+                >
+                  <h2>{c.name}</h2>
+                  <p>
+                    {state.assets.filter((a) => a.collectionId === c.id).length}{" "}
+                    images
+                  </p>
+                </button>
+                <div className="inline-actions">
+                  <button
+                    className="secondary"
+                    onClick={() => {
+                      setEditing(c.id);
+                      setName(c.name);
+                    }}
+                  >
+                    Rename
+                  </button>
+                  <button
+                    className="icon-button"
+                    aria-label={`Share ${c.name}`}
+                    onClick={() => onShare({ type: "collection", id: c.id })}
+                  >
+                    <Share2 size={16} />
+                  </button>
+                  <button
+                    className="icon-button"
+                    disabled={collections.indexOf(c) === 0 || task.busy}
+                    aria-label={`Move ${c.name} up`}
+                    onClick={() => reorder(collections.indexOf(c), -1)}
+                  >
+                    <ArrowUp size={16} />
+                  </button>
+                  <button
+                    className="icon-button"
+                    disabled={
+                      collections.indexOf(c) === collections.length - 1 ||
+                      task.busy
+                    }
+                    aria-label={`Move ${c.name} down`}
+                    onClick={() => reorder(collections.indexOf(c), 1)}
+                  >
+                    <ArrowDown size={16} />
+                  </button>
+                  <button
+                    className="icon-button"
+                    aria-label={`Delete ${c.name}`}
+                    disabled={task.busy}
+                    onClick={() =>
+                      task.run(async () => {
+                        if (
+                          !confirm(
+                            "Delete this collection? Its images will remain in My work.",
+                          )
+                        )
+                          return;
+                        await api(`/collections/${c.id}`, {
+                          method: "DELETE",
+                        });
+                        if (collection === c.id) setCollection("all");
+                        await onRefresh();
+                      })
+                    }
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              </article>
+            ))}
+            {!matchingCollections.length && (
+              <div className="empty-state">
+                <p>
+                  {query
+                    ? "No collections match this search."
+                    : "No collections yet. Create one above."}
+                </p>
+                {query && (
+                  <button
+                    className="secondary"
+                    onClick={() => onQueryChange("")}
+                  >
+                    Clear search
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </>
+      ) : tab === "techpacks" ? (
+        <div className="collection-grid">
+          {matchingPacks.map((p) => (
+            <article className="panel" key={p.id}>
+              <button className="collection-open" onClick={() => onOpenPack(p)}>
+                <h2>{p.title}</h2>
+                <p>
+                  {p.sections.length} sections · {date(p.createdAt)}
+                </p>
+              </button>
+              <button
+                className="text-button"
+                onClick={() => onShare({ type: "pack", id: p.id })}
+              >
+                <Share2 size={15} /> Share snapshot
+              </button>
+            </article>
+          ))}
+          {!matchingPacks.length && (
+            <div className="empty-state">
+              <p>
+                {query
+                  ? "No tech packs match this search."
+                  : "No packs yet. Start one in Tech packs."}
+              </p>
+              {query && (
+                <button className="secondary" onClick={() => onQueryChange("")}>
+                  Clear search
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      ) : tab === "shares" ? (
+        <section className="panel">
+          <h2>Shared snapshots</h2>
+          <p>
+            Links expire after seven days. Create a new snapshot to share later
+            edits.
+          </p>
+          {state.shares?.length ? (
+            state.shares.map((s) => (
+              <article className="list-row" key={s.id}>
+                <span>
+                  <strong>{s.title}</strong>
+                  <small>
+                    {s.revoked
+                      ? "Revoked"
+                      : s.expiresAt < Date.now()
+                        ? "Expired"
+                        : `Active until ${date(s.expiresAt)}`}
+                  </small>
+                </span>
+                <button
+                  className="secondary"
+                  disabled={s.revoked || task.busy}
+                  onClick={() =>
+                    task.run(async () => {
+                      await post(api, `/shares/${s.id}/revoke`, {});
+                      await onRefresh();
+                    })
+                  }
+                >
+                  Revoke
+                </button>
+              </article>
+            ))
+          ) : (
+            <p className="muted">
+              No shared links. Open an image, collection or pack to share a
+              snapshot.
+            </p>
+          )}
+        </section>
+      ) : (
+        <>
+          <div className="filter-bar workspace-filters">
+            <select
+              aria-label="Image type"
+              value={kind}
+              onChange={(e) => setKind(e.target.value)}
+            >
+              <option value="all">All types</option>
+              {[
+                ["mockup", "Mockups"],
+                ["cad", "CAD"],
+                ["fabric", "Fabrics"],
+                ["graphic", "Graphics"],
+                ["campaign", "Campaign"],
+                ["catalog", "Catalog"],
+                ["avatar", "Avatars"],
+                ["multiview", "Multi-view"],
+                ["upload", "Uploads"],
+              ].map(([id, text]) => (
+                <option key={id} value={id}>
+                  {text}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filter collection"
+              value={collection}
+              onChange={(e) => setCollection(e.target.value)}
+            >
+              <option value="all">All collections</option>
+              {collections.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <button
+              className={favorites ? "secondary active" : "secondary"}
+              aria-pressed={favorites}
+              onClick={() => setFavorites(!favorites)}
+            >
+              <Heart size={15} /> Favorites
+            </button>
+            <button
+              className="secondary"
+              onClick={() => {
+                setSelecting(!selecting);
+                setSelected([]);
+              }}
+            >
+              {selecting ? "Done selecting" : "Select"}
+            </button>
+            <span className="muted">{images.length} images</span>
+          </div>
+          {selecting && (
+            <section
+              className="bulk-toolbar"
+              aria-label="Selected image actions"
+            >
+              <strong>{selected.length} selected</strong>
+              <button
+                className="text-button"
+                onClick={() =>
+                  setSelected(
+                    selected.length
+                      ? []
+                      : images.slice(0, 100).map((a) => a.id),
+                  )
+                }
+              >
+                {selected.length
+                  ? "Clear selection"
+                  : "Select shown (up to 100)"}
+              </button>
+              <button
+                className="secondary"
+                disabled={!selected.length || task.busy}
+                onClick={() => bulk("favorite")}
+              >
+                Favorite
+              </button>
+              <button
+                className="secondary"
+                disabled={!selected.length || task.busy}
+                onClick={() => bulk("unfavorite")}
+              >
+                Unfavorite
+              </button>
+              <select
+                aria-label="Move selected images"
+                value=""
+                disabled={!selected.length || task.busy}
+                onChange={(e) =>
+                  bulk(
+                    "move",
+                    e.target.value === "none" ? null : e.target.value,
+                  )
+                }
+              >
+                <option value="" disabled>
+                  Move to collection…
+                </option>
+                <option value="none">Unfile</option>
+                {collections.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                className="secondary"
+                disabled={!selected.length || selected.length > 20 || task.busy}
+                title="Up to 20 images / 64 MB"
+                onClick={() =>
+                  task.run(() =>
+                    download(
+                      `/assets/download?ids=${selected.join(",")}`,
+                      "bloom-images.zip",
+                    ),
+                  )
+                }
+              >
+                Download ZIP
+              </button>
+              <button
+                className="secondary"
+                disabled={!selected.length || task.busy}
+                onClick={() => bulk("archive")}
+              >
+                Archive
+              </button>
+            </section>
+          )}
+          <div className="asset-grid">
+            {images.map((a) => (
+              <div className="selectable-asset" key={a.id}>
+                {selecting && (
+                  <label className="asset-checkbox">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${a.title}`}
+                      checked={selected.includes(a.id)}
+                      onChange={(e) =>
+                        setSelected(
+                          e.target.checked
+                            ? [...selected, a.id]
+                            : selected.filter((id) => id !== a.id),
+                        )
+                      }
+                    />
+                  </label>
+                )}
+                {renderAsset(a)}
+              </div>
+            ))}
+          </div>
+          {!images.length && (
+            <div className="empty-state">
+              <h2>No images here yet.</h2>
+              <p>Clear a filter, upload an image or start a design.</p>
+              <button
+                className="secondary"
+                onClick={() => {
+                  setKind("all");
+                  setCollection("all");
+                  setFavorites(false);
+                  onQueryChange("");
+                }}
+              >
+                Clear filters
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+export function RecoveryCode({ value, onDone }) {
+  const [saved, setSaved] = useState(false);
+  const panel = useRef(),
+    proceeding = useRef(false);
+  useEffect(() => {
+    panel.current?.querySelector("button")?.focus();
+    const beforeUnload = (e) => {
+      if (!saved && !proceeding.current) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", beforeUnload);
+    return () => window.removeEventListener("beforeunload", beforeUnload);
+  }, [saved]);
+  return (
+    <section
+      className="panel recovery-panel"
+      ref={panel}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          return;
+        }
+        if (e.key !== "Tab") return;
+        const buttons = [...panel.current.querySelectorAll("button")],
+          first = buttons[0],
+          last = buttons.at(-1);
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }}
+    >
+      <Lock />
+      <h2>Save your recovery code</h2>
+      <p>
+        This is shown once. Keep it somewhere private; email recovery is not
+        connected. Each use replaces the code.
+      </p>
+      <code className="recovery-code">{value}</code>
+      <div className="inline-actions">
+        <button
+          className="secondary"
+          onClick={() => {
+            saveBlob(
+              new Blob(
+                [
+                  `Bloom recovery code\n${value}\nKeep this private. A new code replaces it after recovery.\n`,
+                ],
+                { type: "text/plain" },
+              ),
+              "bloom-recovery-code.txt",
+            );
+            setSaved(true);
+          }}
+        >
+          Download code
+        </button>
+        <button
+          className="primary"
+          onClick={() => {
+            proceeding.current = true;
+            onDone();
+          }}
+        >
+          {saved ? "Continue" : "I've saved the code"}
+        </button>
+      </div>
+    </section>
+  );
+}
+const enterStudio = () => {
+  location.hash = "home";
+  location.reload();
+};
+export function AccountPage({
+  account,
+  api,
+  onTransition = () => {},
+  onRecoveryCode,
+}) {
+  const [mode, setMode] = useState("login"),
+    [form, setForm] = useState({
+      name: "",
+      email: "",
+      password: "",
+      recoveryCode: "",
+    }),
+    [code, setCode] = useState(""),
+    task = useAction();
+  const field = (key, label, type = "text") => (
+    <label className="stack-label">
+      {label}
+      <input
+        type={type}
+        value={form[key]}
+        autoComplete={
+          key === "password"
+            ? mode === "login"
+              ? "current-password"
+              : "new-password"
+            : key === "email"
+              ? "email"
+              : "off"
+        }
+        minLength={key === "password" ? 12 : undefined}
+        maxLength={key === "password" ? 200 : key === "name" ? 100 : 254}
+        required
+        onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+      />
+    </label>
+  );
+  return (
+    <>
+      <Intro
+        title={account ? "Your account" : "Your own space to create."}
+        description={
+          account
+            ? `Signed in as ${account.email}`
+            : "Sign in for a private workspace. The shared guest studio stays separate."
+        }
+      />
+      {code ? (
+        <RecoveryCode value={code} onDone={enterStudio} />
+      ) : account ? (
+        <section className="panel">
+          <p>
+            <Lock size={16} /> Your new work is private to this account unless
+            you create a share link. The original guest studio remains shared.
+          </p>
+          <button
+            className="secondary"
+            disabled={task.busy}
+            onClick={() =>
+              task.run(async () => {
+                await post(api, "/account/logout", {});
+                enterStudio();
+              })
+            }
+          >
+            Sign out
+          </button>
+          <Status task={task} />
+        </section>
+      ) : (
+        <form
+          className="panel auth-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            task.run(async () => {
+              onTransition(true);
+              try {
+                const result = await post(
+                  api,
+                  `/account/${mode === "signup" ? "signup" : mode === "recover" ? "recover" : "login"}`,
+                  form,
+                );
+                if (result.recoveryCode)
+                  (onRecoveryCode || setCode)(result.recoveryCode);
+                else enterStudio();
+              } catch (error) {
+                onTransition(false);
+                throw error;
+              }
+            });
+          }}
+        >
+          <div className="mode-tabs">
+            <button
+              type="button"
+              className={mode === "login" ? "active" : ""}
+              onClick={() => setMode("login")}
+            >
+              Sign in
+            </button>
+            <button
+              type="button"
+              className={mode === "signup" ? "active" : ""}
+              onClick={() => setMode("signup")}
+            >
+              Create account
+            </button>
+          </div>
+          {mode === "signup" && field("name", "Your name")}
+          {field("email", "Email", "email")}
+          {mode === "recover" && field("recoveryCode", "Saved recovery code")}
+          {field(
+            "password",
+            mode === "recover" ? "New password" : "Password",
+            "password",
+          )}
+          <small className="muted">
+            At least 12 characters. Your email is a sign-in identifier, not
+            verified. Google sign-in and recovery emails are not connected.
+          </small>
+          <Status task={task} />
+          <button className="primary" disabled={task.busy}>
+            {task.busy
+              ? "Please wait…"
+              : mode === "signup"
+                ? "Create private account"
+                : mode === "recover"
+                  ? "Reset password"
+                  : "Sign in"}
+          </button>
+          <button
+            className="text-button"
+            type="button"
+            onClick={() => setMode(mode === "recover" ? "login" : "recover")}
+          >
+            {mode === "recover" ? "Back to sign in" : "Recover with saved code"}
+          </button>
+        </form>
+      )}
+    </>
+  );
+}
+
+export function AccountSettings({ account, state, api, onRefresh, onAccount }) {
+  const logoInput = useRef();
+  const p = state.profile,
+    [form, setForm] = useState({
+      name: p.name || "",
+      brand: p.brand || "",
+      notes: p.notes || "",
+      business: p.business || "",
+      bio: p.bio || "",
+      website: p.website || "",
+      logoAssetId: p.logoAssetId || null,
+    }),
+    [security, setSecurity] = useState({
+      currentPassword: "",
+      password: "",
+      confirm: "",
+    }),
+    [code, setCode] = useState(""),
+    [sessions, setSessions] = useState([]),
+    task = useAction();
+  useEffect(() => {
+    if (account)
+      task.run(async () => setSessions(await api("/account/sessions")));
+  }, []);
+  const edit = (key, value) => setForm({ ...form, [key]: value });
+  const logo = state.assets.find((a) => a.id === form.logoAssetId);
+  return (
+    <>
+      <Intro
+        title="Settings"
+        description={
+          account
+            ? `Private studio · ${account.email}`
+            : "Shared guest studio. Create an account to keep new work private."
+        }
+      />
+      {!account && (
+        <button className="primary account-invitation" onClick={onAccount}>
+          Sign in or create an account
+        </button>
+      )}
+      <Status task={task} />
+      <form
+        className="panel profile-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          task.run(async () => {
+            await post(api, "/profile", form);
+            await onRefresh();
+          }, "Profile saved.");
+        }}
+      >
+        <h2>Profile & brand</h2>
+        <div className="select-grid">
+          {[
+            ["name", "Your name", 100],
+            ["brand", "Brand name", 100],
+            ["business", "Business name", 200],
+            ["website", "Website (https://)", 300],
+          ].map(([key, label, length]) => (
+            <label key={key}>
+              {label}
+              <input
+                value={form[key]}
+                maxLength={length}
+                onChange={(e) => edit(key, e.target.value)}
+              />
+            </label>
+          ))}
+        </div>
+        <label className="stack-label">
+          Bio
+          <textarea
+            value={form.bio}
+            maxLength={700}
+            rows={2}
+            onChange={(e) => edit("bio", e.target.value)}
+          />
+        </label>
+        <label className="stack-label">
+          Brand notes
+          <textarea
+            value={form.notes}
+            maxLength={1500}
+            rows={3}
+            onChange={(e) => edit("notes", e.target.value)}
+            placeholder="Aesthetic, materials and direction for your tech packs."
+          />
+        </label>
+        <div className="logo-control">
+          {logo && <img src={logo.url} alt="Brand logo" />}
+          <label>
+            Brand logo
+            <select
+              value={form.logoAssetId || ""}
+              onChange={(e) => edit("logoAssetId", e.target.value || null)}
+            >
+              <option value="">No logo</option>
+              {state.assets.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          <input
+            ref={logoInput}
+            type="file"
+            hidden
+            accept="image/png,image/jpeg,image/webp"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (!file) return;
+              task.run(async () => {
+                if (
+                  !["image/png", "image/jpeg", "image/webp"].includes(
+                    file.type,
+                  ) ||
+                  file.size > 8 * 1024 * 1024
+                )
+                  throw new Error("Choose a PNG, JPEG or WebP under 8 MB.");
+                const data = await new Promise((resolve, reject) => {
+                  const reader = new FileReader();
+                  reader.onload = () => resolve(reader.result);
+                  reader.onerror = reject;
+                  reader.readAsDataURL(file);
+                });
+                const asset = await post(api, "/uploads", {
+                  name: file.name,
+                  data,
+                  kind: "base",
+                });
+                setForm((f) => ({ ...f, logoAssetId: asset.id }));
+                await onRefresh();
+              }, "Logo uploaded. Save your profile to apply it.");
+            }}
+          />
+          <button
+            className="secondary"
+            type="button"
+            disabled={task.busy}
+            onClick={() => logoInput.current.click()}
+          >
+            Upload logo image
+          </button>
+        </div>
+        <button className="primary" disabled={task.busy}>
+          Save profile
+        </button>
+      </form>
+      {account && (
+        <>
+          <section className="panel security-panel">
+            <h2>Security</h2>
+            <p>
+              {sessions.length} active session{sessions.length === 1 ? "" : "s"}
+              . Changing your password signs out other sessions.
+            </p>
+            <label className="stack-label">
+              Current password
+              <input
+                type="password"
+                autoComplete="current-password"
+                value={security.currentPassword}
+                onChange={(e) =>
+                  setSecurity({ ...security, currentPassword: e.target.value })
+                }
+              />
+            </label>
+            <label className="stack-label">
+              New password
+              <input
+                type="password"
+                autoComplete="new-password"
+                minLength={12}
+                maxLength={200}
+                value={security.password}
+                onChange={(e) =>
+                  setSecurity({ ...security, password: e.target.value })
+                }
+              />
+            </label>
+            <div className="inline-actions">
+              <button
+                className="primary"
+                disabled={
+                  task.busy ||
+                  !security.currentPassword ||
+                  security.password.length < 12
+                }
+                onClick={() =>
+                  task.run(async () => {
+                    await post(api, "/account/security", {
+                      currentPassword: security.currentPassword,
+                      password: security.password,
+                    });
+                    setSecurity({
+                      ...security,
+                      currentPassword: "",
+                      password: "",
+                    });
+                    setSessions(await api("/account/sessions"));
+                  }, "Password changed; other sessions signed out.")
+                }
+              >
+                Change password
+              </button>
+              <button
+                className="secondary"
+                disabled={task.busy || !security.currentPassword}
+                onClick={() =>
+                  task.run(async () => {
+                    await post(api, "/account/security", {
+                      currentPassword: security.currentPassword,
+                      revokeOthers: true,
+                    });
+                    setSessions(await api("/account/sessions"));
+                  }, "Other sessions signed out.")
+                }
+              >
+                Sign out other sessions
+              </button>
+              <button
+                className="secondary"
+                disabled={task.busy || !security.currentPassword}
+                onClick={() =>
+                  task.run(async () => {
+                    const result = await post(api, "/account/security", {
+                      currentPassword: security.currentPassword,
+                      rotateRecovery: true,
+                    });
+                    setCode(result.recoveryCode);
+                  })
+                }
+              >
+                New recovery code
+              </button>
+            </div>
+            {code && <RecoveryCode value={code} onDone={() => setCode("")} />}
+          </section>
+          <section className="panel">
+            <h2>Your data</h2>
+            <p>
+              Export private workspace metadata as JSON. Download selected image
+              files from My work.
+            </p>
+            <button
+              className="secondary"
+              disabled={task.busy}
+              onClick={() =>
+                task.run(() =>
+                  download("/account/export", "bloom-account.json"),
+                )
+              }
+            >
+              <Download size={15} /> Export account data
+            </button>
+            <details className="danger-zone">
+              <summary>Delete account and private workspace</summary>
+              <p>
+                This removes your private account, saved work and share links.
+                Shared guest work is untouched. API reservation amounts remain
+                to enforce the shared spending cap. Export your work first.
+              </p>
+              <label className="stack-label">
+                Type DELETE
+                <input
+                  value={security.confirm}
+                  onChange={(e) =>
+                    setSecurity({ ...security, confirm: e.target.value })
+                  }
+                />
+              </label>
+              <p>Enter your current password in Security above.</p>
+              <button
+                className="secondary danger"
+                disabled={
+                  task.busy ||
+                  security.confirm !== "DELETE" ||
+                  !security.currentPassword
+                }
+                onClick={() =>
+                  task.run(async () => {
+                    if (
+                      !confirm(
+                        "Permanently delete your account and private work?",
+                      )
+                    )
+                      return;
+                    await api("/account", {
+                      method: "DELETE",
+                      body: {
+                        currentPassword: security.currentPassword,
+                        confirm: security.confirm,
+                      },
+                    });
+                    enterStudio();
+                  })
+                }
+              >
+                Permanently delete account
+              </button>
+            </details>
+          </section>
+        </>
+      )}
+      <section className="panel">
+        <h2>Connected tools</h2>
+        <div className="list-row">
+          <span>MAI 2.7 Flash & Edit</span>
+          <strong>{state.providers.fal ? "Connected" : "Not connected"}</strong>
+        </div>
+        <div className="list-row">
+          <span>Claude Haiku 5.5</span>
+          <strong>
+            {state.providers.claude ? "Connected" : "Not connected"}
+          </strong>
+        </div>
+        <p className="muted">
+          Provider keys stay on the server. All studios share the owner's API
+          spending cap.
+        </p>
+      </section>
+    </>
+  );
+}
+
+export function PlansPage({ state, api }) {
+  const [data, setData] = useState(null),
+    [period, setPeriod] = useState("monthly"),
+    task = useAction();
+  const load = async () => {
+    const value = await api("/billing");
+    setData(value);
+    setPeriod(value.preference.period);
+  };
+  useEffect(() => {
+    task.run(load);
+  }, []);
+  return (
+    <>
+      <Intro
+        title="Plans & usage"
+        description="Plan preferences only. No checkout, subscriptions or real-money top-ups."
+      />
+      <Status task={task} />
+      <div className="mode-tabs">
+        <button
+          className={period === "monthly" ? "active" : ""}
+          onClick={() => setPeriod("monthly")}
+        >
+          Monthly
+        </button>
+        <button
+          className={period === "yearly" ? "active" : ""}
+          onClick={() => setPeriod("yearly")}
+        >
+          Yearly
+        </button>
+      </div>
+      <div className="plan-grid">
+        {[
+          [
+            "explore",
+            "Explore",
+            "Free preview",
+            "Design tools, original resources, collections and editable tech packs.",
+          ],
+          [
+            "maker",
+            "Maker",
+            "Pricing not set",
+            "A preference for a future individual plan; no extra allowance granted.",
+          ],
+          [
+            "studio",
+            "Studio",
+            "Pricing not set",
+            "A preference for a future team plan; no seats or credits granted.",
+          ],
+        ].map(([id, title, price, description]) => (
+          <article className="panel plan-card" key={id}>
+            <h2>{title}</h2>
+            <h3>{price}</h3>
+            <p>{description}</p>
+            <small>
+              {period === "monthly" ? "Monthly" : "Yearly"} preference · preview
+              only
+            </small>
+            <button
+              className="secondary"
+              disabled={task.busy}
+              onClick={() =>
+                task.run(async () => {
+                  await post(api, "/plans/preference", { plan: id, period });
+                  await load();
+                }, "Preference saved. No subscription started and no payment taken.")
+              }
+            >
+              {data?.preference.plan === id &&
+              data?.preference.period === period ? (
+                <>
+                  <Check size={15} /> Saved preference
+                </>
+              ) : (
+                "Save preference"
+              )}
+            </button>
+          </article>
+        ))}
+      </div>
+      <section className="panel">
+        <h2>Shared API allowance</h2>
+        <p className="big-number">
+          {money(Math.max(0, state.budget.limit - state.budget.reserved))}{" "}
+          remaining
+        </p>
+        <p>
+          {money(state.budget.reserved)} reserved of the owner's{" "}
+          {money(state.budget.limit)} total cap across all studios. This is not
+          a wallet, purchased credits or a provider invoice.
+        </p>
+        <p>
+          No automatic retries. Failed or uncertain calls retain their
+          reservation. Top-ups do not change this cap.
+        </p>
+        <details>
+          <summary>Reservation history for this studio</summary>
+          {data?.usage.length ? (
+            data.usage.map((v, i) => (
+              <div className="list-row" key={i}>
+                <span>{date(v.createdAt)}</span>
+                <strong>{money(v.amount)}</strong>
+              </div>
+            ))
+          ) : (
+            <p>No provider reservations for this studio.</p>
+          )}
+        </details>
+      </section>
+      <section className="panel">
+        <h2>Wallet, invoices & resource orders</h2>
+        <p>
+          Payments are not connected. No payment methods, paid orders or
+          invoices exist. Free resource receipts below are not tax invoices.
+        </p>
+        {data?.orders.map((o) => (
+          <div className="list-row" key={o.id}>
+            <span>
+              <strong>{o.title}</strong>
+              <small>Free resource · {date(o.createdAt)}</small>
+            </span>
+            <button
+              className="text-button"
+              onClick={() => saveJSON(o, `bloom-resource-${o.id}.json`)}
+            >
+              Download receipt
+            </button>
+          </div>
+        ))}
+        <div className="inline-actions">
+          <button
+            className="secondary"
+            disabled={task.busy}
+            onClick={() =>
+              task.run(
+                () =>
+                  post(api, "/feedback", {
+                    type: "topup",
+                    subject: "Top-up interest",
+                    message:
+                      "Please share information about future additional API allowance. No purchase or budget change is authorized.",
+                  }),
+                "Interest saved locally. No credits added, payment taken or budget changed.",
+              )
+            }
+          >
+            Register top-up interest
+          </button>
+        </div>
+      </section>
+    </>
+  );
+}
+
+const GUIDES = [
+  [
+    "Your first design",
+    [
+      "Open Create and choose a mode.",
+      "Describe your garment, fabric or artwork. Use Library for a free reference.",
+      "Check the reservation and click Generate. Find the result in My work.",
+    ],
+  ],
+  [
+    "Edit without losing your source",
+    [
+      "Open an image and choose a reference or annotation action.",
+      "For scene changes, keep Protect garment on to preserve opaque subject pixels.",
+      "Use Versions to compare; generative edits can still change details.",
+    ],
+  ],
+  [
+    "A factory conversation, not a final specification",
+    [
+      "Select one to four views in Tech packs and review garment inventory.",
+      "Start a free document, or explicitly request Claude analysis/drafting.",
+      "Edit specification/BOM tables; verify every proposed value against a sample.",
+      "Save, export JSON/CSV or Print / PDF. Share a read-only snapshot from My work.",
+    ],
+  ],
+  [
+    "Organize and share",
+    [
+      "Create a collection in My work.",
+      "Click Select, choose images and move, favorite, archive or download them.",
+      "Share an image, collection or pack. Manage expiry/revocation in Links.",
+    ],
+  ],
+];
+export function MorePage({ state, api, onRefresh, onNavigate }) {
+  const [tab, setTab] = useState("guides"),
+    [form, setForm] = useState({ type: "feedback", subject: "", message: "" }),
+    [privacy, setPrivacy] = useState(getPrivacy),
+    task = useAction();
+  return (
+    <>
+      <Intro
+        title="Help & more"
+        description="Guides, updates, feedback and your privacy choices."
+      />
+      <div className="mode-tabs compact-tabs">
+        {[
+          ["guides", "Guides"],
+          ["updates", "What's new"],
+          ["feedback", "Contact & feedback"],
+          ["privacy", "Privacy"],
+          ["terms", "Terms"],
+        ].map(([id, title]) => (
+          <button
+            key={id}
+            className={tab === id ? "active" : ""}
+            onClick={() => setTab(id)}
+          >
+            {title}
+          </button>
+        ))}
+      </div>
+      <Status task={task} />
+      {tab === "guides" && (
+        <>
+          <div className="guide-grid">
+            {GUIDES.map(([title, steps]) => (
+              <section className="panel" key={title}>
+                <h2>{title}</h2>
+                <ol>
+                  {steps.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ol>
+              </section>
+            ))}
+          </div>
+          <section className="panel">
+            <h2>Need more?</h2>
+            <p>
+              Ask Bloom for fashion advice, or open the detailed FAQ. Assistant
+              requests use the displayed API allowance.
+            </p>
+            <div className="inline-actions">
+              <button className="secondary" onClick={() => onNavigate("help")}>
+                Open FAQ
+              </button>
+              <a
+                className="text-button"
+                href="https://github.com/TeddyJubu/loom-fashion-studio"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Project on GitHub
+              </a>
+              <a
+                className="text-button"
+                href="https://docs.devin.ai"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Hosting help
+              </a>
+            </div>
+          </section>
+        </>
+      )}
+      {tab === "updates" && (
+        <section className="panel">
+          <h2>Bloom, a calmer studio</h2>
+          <p>
+            Original reference downloads, collection/bulk tools, expiring shared
+            snapshots, private accounts, brand profiles, security and recovery.
+            Plans are preview preferences, not paid subscriptions.
+          </p>
+          <h3>Illustrated tech packs</h3>
+          <p>
+            Editable inventory, structured specifications and BOM, explicit AI
+            illustrations, advice, version checks and JSON/CSV/PDF exports.
+          </p>
+          <h3>Design workspace</h3>
+          <p>
+            MAI image generation/editing, role-based references, local graphic
+            placement, Campaign/Catalog controls and four-angle turntables.
+          </p>
+        </section>
+      )}
+      {tab === "feedback" && (
+        <>
+          <form
+            className="panel feedback-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              task.run(async () => {
+                await post(api, "/feedback", form);
+                setForm({ ...form, subject: "", message: "" });
+                await onRefresh();
+              }, "Saved to this studio. Nothing was sent externally.");
+            }}
+          >
+            <h2>Contact & feedback</h2>
+            <p>
+              Save a note here, then export it or open a GitHub issue draft to
+              send it. No external support delivery is configured.
+            </p>
+            <label className="stack-label">
+              Topic
+              <select
+                value={form.type}
+                onChange={(e) => setForm({ ...form, type: e.target.value })}
+              >
+                <option value="feedback">Product feedback</option>
+                <option value="contact">Contact / help request</option>
+              </select>
+            </label>
+            <label className="stack-label">
+              Subject
+              <input
+                required
+                minLength={3}
+                maxLength={120}
+                value={form.subject}
+                onChange={(e) => setForm({ ...form, subject: e.target.value })}
+              />
+            </label>
+            <label className="stack-label">
+              Message
+              <textarea
+                required
+                minLength={5}
+                maxLength={3000}
+                rows={5}
+                value={form.message}
+                onChange={(e) => setForm({ ...form, message: e.target.value })}
+              />
+            </label>
+            <button className="primary" disabled={task.busy}>
+              Save note
+            </button>
+          </form>
+          <section className="panel">
+            <h2>Your saved notes</h2>
+            {state.feedback?.map((note) => (
+              <article className="saved-note" key={note.id}>
+                <h3>{note.subject}</h3>
+                <p className="preserve-lines">{note.message}</p>
+                <small>{date(note.createdAt)} · Saved locally</small>
+                <div className="inline-actions">
+                  <button
+                    className="text-button"
+                    onClick={() => saveJSON(note, "bloom-feedback.json")}
+                  >
+                    Export note
+                  </button>
+                  <a
+                    className="text-button"
+                    href={`https://github.com/TeddyJubu/loom-fashion-studio/issues/new?title=${encodeURIComponent(note.subject)}&body=${encodeURIComponent(note.message)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Open issue draft
+                  </a>
+                </div>
+              </article>
+            ))}
+            {!state.feedback?.length && <p>No notes saved yet.</p>}
+          </section>
+        </>
+      )}
+      {tab === "privacy" && (
+        <>
+          <section className="panel">
+            <h2>Privacy in this preview</h2>
+            <p>
+              Private account records and media are scoped to your account. The
+              guest studio is intentionally shared among people with app access.
+              Signing up does not transfer or claim guest data. Share links
+              expose only chosen snapshots until expiry or revocation.
+            </p>
+            <p>
+              Prompts and selected images are sent to fal.ai or Anthropic only
+              when you explicitly request their features. Those providers have
+              their own terms and retention. API keys remain server-side. This
+              preview does not load analytics or advertising trackers.
+            </p>
+            <p>
+              A necessary HTTP-only session cookie keeps you signed in for up to
+              seven days. Your email is not verified and no recovery email is
+              sent; keep your offline recovery code. Account export/deletion is
+              in Settings. Deletion removes live private records and media;
+              underlying hosting backups and provider records are outside this
+              app's deletion controls. Spending totals remain without an active
+              account to preserve the cap.
+            </p>
+          </section>
+          <section className="panel">
+            <h2>On this device</h2>
+            <label className="choice-row">
+              <input
+                type="checkbox"
+                checked={privacy.drafts}
+                onChange={(e) =>
+                  setPrivacy({ ...privacy, drafts: e.target.checked })
+                }
+              />{" "}
+              Remember unfinished drafts
+            </label>
+            <label className="choice-row">
+              <input
+                type="checkbox"
+                checked={privacy.theme}
+                onChange={(e) =>
+                  setPrivacy({ ...privacy, theme: e.target.checked })
+                }
+              />{" "}
+              Remember theme preference
+            </label>
+            <button
+              className="primary"
+              onClick={() =>
+                task.run(
+                  async () => savePrivacy(privacy),
+                  "Privacy choices saved. Disabled drafts and theme preferences have been cleared.",
+                )
+              }
+            >
+              Save privacy choices
+            </button>
+            <p className="muted">
+              These choices apply to this account on this browser, not to saved
+              workspace documents. The sign-in cookie is necessary, not optional
+              tracking.
+            </p>
+          </section>
+        </>
+      )}
+      {tab === "terms" && (
+        <section className="panel prose">
+          <h2>Preview terms</h2>
+          <p>
+            Bloom is an experimental fashion-design workspace. You retain your
+            input rights; only upload material you are allowed to use. AI
+            results may be inaccurate, inconsistent or subject to provider
+            restrictions. You are responsible for checking third-party rights
+            before commercial use.
+          </p>
+          <p>
+            Original Bloom library sample artwork is CC0. The library's vector
+            references are not measured CAD. Brush downloads are PNG shape
+            sources requiring manual setup, not proprietary Procreate brushsets.
+          </p>
+          <p>
+            Tech packs are proposals, not manufacturing approval. Validate all
+            measurements, grades, materials, safety and costs with a sample and
+            factory. Share links are read-only snapshots, not controlled
+            external delivery.
+          </p>
+          <p>
+            Plan selections express preferences only. No subscription, credit
+            purchase, payment method or tax invoice is created. API reservations
+            enforce the owner's shared testing allowance and are not a customer
+            bill. Access depends on the hosting session being available.
+          </p>
+          <p>
+            For questions, use Contact & feedback above. Review these preview
+            terms before relying on this app for production.
+          </p>
+        </section>
+      )}
+    </>
+  );
+}

@@ -476,16 +476,56 @@ export function CompositionEditor({
     textY: 75,
     ...initial,
   });
-  const [ready, setReady] = useState(false);
+  const [loaded, setLoaded] = useState(null),
+    [dirty, setDirty] = useState(false),
+    [loadError, setLoadError] = useState(null),
+    [loadAttempt, setLoadAttempt] = useState(0),
+    [renderedKey, setRenderedKey] = useState("");
+  const imageKey = JSON.stringify([source.url, recipe.graphicId]);
+  const renderKey = JSON.stringify([imageKey, recipe]);
+  const ready = loaded?.key === imageKey;
+  const rendered = ready && renderedKey === renderKey;
   const canvas = useRef(),
-    images = useRef({}),
     drag = useRef(false);
   function update(field, value) {
+    setDirty(true);
     setRecipe((r) => ({ ...r, [field]: value }));
   }
+  const close = () => {
+    if (
+      !busy &&
+      (!dirty ||
+        confirm(
+          "Close without saving your composition? You can download a PNG first.",
+        ))
+    )
+      onClose();
+  };
   useEffect(() => {
+    const beforeUnload = (e) => {
+      if (dirty) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    const escape = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        close();
+      }
+    };
+    window.addEventListener("beforeunload", beforeUnload);
+    window.addEventListener("keydown", escape, true);
+    return () => {
+      window.removeEventListener("beforeunload", beforeUnload);
+      window.removeEventListener("keydown", escape, true);
+    };
+  }, [dirty, busy, onClose]);
+  useEffect(() => {
+    if (ready) return;
     let live = true;
-    setReady(false);
+    setLoadError(null);
     Promise.all([
       loadImage(source.url),
       recipe.graphicId
@@ -494,19 +534,20 @@ export function CompositionEditor({
     ])
       .then(([base, graphic]) => {
         if (!live) return;
-        images.current = { base, graphic };
-        setReady(true);
+        setLoaded({ key: imageKey, base, graphic });
       })
-      .catch((e) => live && onError(e.message));
+      .catch(
+        (e) => live && setLoadError({ key: imageKey, message: e.message }),
+      );
     return () => {
       live = false;
     };
-  }, [source.url, recipe.graphicId]);
+  }, [imageKey, loadAttempt]);
   useEffect(() => {
     if (!ready) return;
     const c = canvas.current,
       ctx = c.getContext("2d"),
-      { base, graphic } = images.current;
+      { base, graphic } = loaded;
     const factor = Math.min(
       1,
       2048 / Math.max(base.naturalWidth, base.naturalHeight),
@@ -534,8 +575,10 @@ export function CompositionEditor({
         c.width * 0.95,
       );
     }
-  }, [ready, recipe]);
+    setRenderedKey(renderKey);
+  }, [ready, recipe, loaded]);
   async function save() {
+    if (!rendered) return;
     try {
       await onSave({
         name: `${source.title} — composition`.slice(0, 100),
@@ -558,7 +601,7 @@ export function CompositionEditor({
     ["fontSize", "Text size", 8, 200],
   ];
   return (
-    <div className="modal-backdrop composition-backdrop" onClick={onClose}>
+    <div className="modal-backdrop composition-backdrop" onClick={close}>
       <section
         className="workflow-modal composition-modal"
         role="dialog"
@@ -570,7 +613,7 @@ export function CompositionEditor({
           <h2>Place your artwork</h2>
           <button
             className="icon-button"
-            onClick={onClose}
+            onClick={close}
             aria-label="Close placement editor"
           >
             <X size={20} />
@@ -578,8 +621,29 @@ export function CompositionEditor({
         </div>
         <div className="composition-layout">
           <div>
+            {!ready && (
+              <div
+                className="empty"
+                role={loadError?.key === imageKey ? "alert" : "status"}
+              >
+                <p>
+                  {loadError?.key === imageKey
+                    ? "This artwork could not be loaded. Retry to update the preview."
+                    : "Loading artwork…"}
+                </p>
+                {loadError?.key === imageKey && (
+                  <button
+                    className="secondary"
+                    onClick={() => setLoadAttempt((n) => n + 1)}
+                  >
+                    Retry artwork
+                  </button>
+                )}
+              </div>
+            )}
             <canvas
               ref={canvas}
+              hidden={!ready}
               aria-label="Composition preview"
               onPointerDown={(e) => {
                 drag.current = true;
@@ -587,6 +651,7 @@ export function CompositionEditor({
               }}
               onPointerMove={(e) => {
                 if (!drag.current) return;
+                setDirty(true);
                 const rect = e.currentTarget.getBoundingClientRect();
                 setRecipe((r) => ({
                   ...r,
@@ -657,11 +722,23 @@ export function CompositionEditor({
             <button
               className="primary"
               disabled={
-                !ready || busy || (!recipe.graphicId && !recipe.text.trim())
+                !rendered || busy || (!recipe.graphicId && !recipe.text.trim())
               }
               onClick={save}
             >
               Save composition
+            </button>
+            <button
+              className="secondary"
+              disabled={!rendered}
+              onClick={() => {
+                const a = document.createElement("a");
+                a.href = canvas.current.toDataURL("image/png");
+                a.download = "bloom-composition.png";
+                a.click();
+              }}
+            >
+              Download PNG
             </button>
             <small>
               Local composition · no AI charge. For AI integration, use the

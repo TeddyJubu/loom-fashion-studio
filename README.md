@@ -25,7 +25,7 @@ Use environment variables or a secret manager; do not commit keys. For local dev
 - Campaign/Catalog support explicit Change outfit and Change avatar actions with validated role inputs; Catalog also has On model. Save uploaded/generated images as reusable avatar references. AI appearance and garment fidelity are best-effort, not identity locks. Protected background edits accept only one source, no swaps/on-model action.
 - Multi-view requires a garment reference and generates an explicit 2×2 angle sheet, saved as four independent frames for a drag/click/keyboard turntable. The original sheet remains available. Result links require workspace access; image issue notes are saved in Help for the workspace owner, not sent to a provider/helpdesk.
 - Claude Haiku 5.5 (`claude-haiku-5-5`) prompt refinement, fashion advice, and vision-assisted draft tech packs. See the tech-pack workflow below.
-- Shared brand profile, theme preference, provider status, transparent usage and help.
+- Private account workspaces alongside the explicitly shared guest studio, brand profiles/logos, scoped device preferences, security/recovery, sharing, plans preview and help.
 
 ## Tech packs
 
@@ -40,18 +40,34 @@ Paid actions show conservative reservations before submission: analysis and draf
 
 ## Budget
 
-Every paid operation reserves a conservative ceiling in a SQLite transaction before calling a provider. Default and maximum allowance: **$5 for this workspace**. Failed/uncertain requests retain reservations. No automatic retries. Image ceilings are $0.04 per MAI Flash generation, $0.15 per MAI edit, and $0.25 per protected-background output (includes BRIA's fixed $0.018 removal and a source-proportioned MAI edit). MAI bills by text/image tokens, not a flat image fee; these ceilings cover bounded input/output sizes and prompts, not a provider invoice. Claude ceilings are $0.03 per assistant call and $0.10 per source image per tech-pack analysis or draft, with a 16k input-token limit and bounded outputs. Spending outside Bloom is not tracked. Raising the code-enforced ceiling requires explicit owner permission. Existing workspace data and reservations survive the rename: keep the same `DATA_DIR`; the browser migrates the old theme/draft keys without clearing them.
+Every paid operation reserves a conservative ceiling in a SQLite transaction before calling a provider. Default and maximum allowance: **$8 total across all studios**, explicitly approved by the owner. Failed/uncertain requests retain reservations. No automatic retries. Image ceilings are $0.04 per MAI Flash generation, $0.15 per MAI edit, and $0.25 per protected-background output (includes BRIA's fixed $0.018 removal and a source-proportioned MAI edit). MAI bills by text/image tokens, not a flat image fee; these ceilings cover bounded input/output sizes and prompts, not a provider invoice. Claude ceilings are $0.03 per assistant call and $0.10 per source image per tech-pack analysis or draft, with a 16k input-token limit and bounded outputs. Spending outside Bloom is not tracked. Raising the code-enforced ceiling requires explicit owner permission. Existing workspace data and reservations survive the rename: keep the same `DATA_DIR`; the browser migrates the old theme/draft keys without clearing them.
 
 Image figures above are the 1K single-reference baseline. 2K reserves 4× for output area; creative edits additionally multiply by the number of references. The form shows the full batch reservation before submission. Local graphic/text composition and image issue notes do not reserve provider spend.
 
-## First-version boundaries
+## Library, accounts and workspace tools
 
-- The hosting proxy controls access. All authorized session viewers share the same workspace; no separate email/password accounts, multi-tenancy, password reset, billing, Stripe/Shopify integration or commercial asset marketplace.
-- Rotation uses **four discrete generated 2D angles**, not a 3D mesh or continuous rotation. Creative edits can change garment details. Protected-background edits preserve original subject pixels only where the segmentation mask is opaque; edges and scene lighting need review. Local composition fixes graphic coordinates in its exported PNG; subsequent AI edits can change them.
-- AI tech packs are **drafts**; never measured or approved manufacturing instructions. Verify every measurement, composition and construction detail with a sample and manufacturer.
-- The inspiration library contains four original vector studies, not paid assets or downloadable Procreate brushes.
-- Jobs run in the server process. Interrupted jobs are marked failed on restart rather than resubmitted and charged again.
-- Media and archived source metadata remain after gallery deletion so existing drafts and editable compositions retain their images/layers. Archived images are hidden from the gallery and rejected as new AI references, but saved compositions can still reopen and save their retained layers. This is not a secure-erasure or user-account deletion workflow.
+- The Library has 24 original CC0 vector references across CAD, mockup, fabric, graphic, catalog, editorial, avatar and brush-shape shelves. Search, favorite, download PNG/SVG, acquire free resource receipts or import a reference without a paid call. Brush ZIPs contain PNG shape sources for manual import, not native Procreate brushsets.
+- My work supports type/search/favorite/collection filters, selection, atomic bulk filing/favorites/archive, ZIP downloads (20 images / 64 MB), collection rename/delete/reorder, and saved packs.
+- Share an image, collection or pack as a seven-day read-only snapshot. Revoke it in My work → Links. Snapshot media is authorized by its random link, while normal private media requires the owner's session. Pack shares exclude factory brief, account profile and provider prompts.
+- Email/password accounts create separate private workspaces. The original shared guest studio is preserved and explicitly labeled; registration never claims or transfers it. Passwords use salted scrypt. Random HTTP-only SameSite sessions are stored hashed, expire in seven days and can be revoked. Recovery uses a single-use offline code shown once. Google OAuth, verified email and outbound recovery mail are not configured.
+- Settings includes business/bio/website, brand logo, password/security, JSON account export and explicit private account deletion. Deletion revokes links/sessions and removes private records/media, but retains anonymized API reservation amounts. Hosting backups and external-provider retention are outside this deletion workflow.
+- Plans are non-payment preferences, with monthly/yearly comparisons, reservation history, free resource receipts and top-up interest. No purchase, wallet balance, subscription, paid entitlement or tax invoice is fabricated. Payments are not connected.
+- Help & more includes tutorials, updates, local feedback/contact notes with export/GitHub issue draft handoff, plain-language preview terms/privacy, and device-level draft/theme storage choices. Contact notes are not automatically delivered externally.
+
+## Deployment and isolated QA
+
+Use Node 24+. Keep `DATA_DIR` outside the release checkout and set `COOKIE_SECURE=1` behind HTTPS. Back up SQLite/media before deploying account migrations. Media is no longer an unauthenticated static directory: archived sources remain readable by their owner and through valid chosen share links.
+
+By default, reservations live in `DATA_DIR/studio.sqlite`. For a separate QA data directory with real provider calls, set `USAGE_DB` to the **same absolute SQLite ledger path as the live app**. Do not copy or reset the ledger: every studio and QA process must share the owner's one total cap. Use a lower `API_BUDGET_USD` if desired; the code rejects values above the approved ceiling. Free QA uses empty provider keys and an isolated ledger instead. Build only in an isolated/release checkout, never over the live checkout's `dist`.
+
+## Current boundaries
+
+- Hosting access is still required. The guest studio is shared intentionally; new account workspaces are private. This is not a hosted enterprise identity service.
+- Rotation is four discrete AI-generated 2D angles, not real 3D. Creative edits can change details; protected-background edits depend on segmentation edges and lighting.
+- Tech packs and vector references are proposals, never measured or approved production instructions.
+- No real payments, Google OAuth, recovery email delivery, commercial brush marketplace or native Procreate brushsets.
+- Jobs run in process. Interrupted jobs fail on restart rather than being automatically resubmitted and charged again.
+- Gallery archive retains files for saved packs/compositions; it is distinct from private account deletion.
 
 ## Checks
 

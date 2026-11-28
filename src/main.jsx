@@ -26,6 +26,7 @@ import {
   Search,
   Trash2,
   Clock,
+  Wallet,
   Menu,
   Sun,
   Moon,
@@ -38,7 +39,20 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import "./style.css";
+import "./workspace.css";
 import { TechPackBuilder, TechPackDocument } from "./techpacks.jsx";
+import { studioStorage, setStorageScope, getStorageScope } from "./storage.js";
+import {
+  LibraryPage,
+  WorkspaceGallery,
+  AccountPage,
+  AccountSettings,
+  PlansPage,
+  MorePage,
+  ShareDialog,
+  SharedView,
+  RecoveryCode,
+} from "./workspace.jsx";
 import { RESERVATIONS, imageReservation } from "../models.js";
 import { SHOT_PROMPTS, promptForProtection } from "./studio-prompts.js";
 import {
@@ -143,7 +157,11 @@ const TEMPLATES = [
 async function api(url, options = {}) {
   const r = await fetch("/api" + url, {
     ...options,
-    headers: { "Content-Type": "application/json", ...options.headers },
+    headers: {
+      "Content-Type": "application/json",
+      ...(getStorageScope() ? { "X-Bloom-Workspace": getStorageScope() } : {}),
+      ...options.headers,
+    },
     body: options.body ? JSON.stringify(options.body) : undefined,
   });
   let b;
@@ -152,7 +170,11 @@ async function api(url, options = {}) {
   } catch {
     throw new Error("The studio server is unavailable. Please try again.");
   }
-  if (!r.ok) throw new Error(b.error || "Request failed");
+  if (!r.ok)
+    throw Object.assign(new Error(b.error || "Request failed"), {
+      status: r.status,
+      code: b.code,
+    });
   return b;
 }
 const date = (d) =>
@@ -269,28 +291,30 @@ function Logo() {
     </div>
   );
 }
-function App() {
+function App({ account, initialState }) {
   const [draft] = useState(() => {
     try {
       return (
         JSON.parse(
-          localStorage.getItem("bloom-studio-draft") ||
-            localStorage.getItem("loom-studio-draft"),
+          studioStorage.getItem("bloom-studio-draft") ||
+            studioStorage.getItem("loom-studio-draft"),
         ) || {}
       );
     } catch {
       return {};
     }
   });
-  const [state, setState] = useState({
-    assets: [],
-    jobs: [],
-    collections: [],
-    packs: [],
-    profile: { name: "Syeed", brand: "Bloom studio" },
-    budget: { limit: 5, reserved: 0 },
-    providers: {},
-  });
+  const [state, setState] = useState(
+    initialState || {
+      assets: [],
+      jobs: [],
+      collections: [],
+      packs: [],
+      profile: { name: "Syeed", brand: "Bloom studio" },
+      budget: { limit: 8, reserved: 0 },
+      providers: {},
+    },
+  );
   const [page, setPage] = useState(location.hash.slice(1) || "home"),
     [mode, setMode] = useState(MODES[draft.mode] ? draft.mode : "mockup"),
     [prompt, setPrompt] = useState(
@@ -323,11 +347,14 @@ function App() {
     [collection, setCollection] = useState("all"),
     [mobileNav, setMobileNav] = useState(false),
     [theme, setTheme] = useState(
-      localStorage.getItem("bloom-theme") ||
-        localStorage.getItem("loom-theme") ||
+      studioStorage.getItem("bloom-theme") ||
+        studioStorage.getItem("loom-theme") ||
         "light",
     );
   const [packSource, setPackSource] = useState(null),
+    [shareTarget, setShareTarget] = useState(null),
+    [accountRecoveryCode, setAccountRecoveryCode] = useState(""),
+    [sessionChanged, setSessionChanged] = useState(false),
     [openPack, setOpenPack] = useState(null),
     [assistant, setAssistant] = useState(false),
     [question, setQuestion] = useState(""),
@@ -383,7 +410,7 @@ function App() {
   }
   useEffect(() => {
     try {
-      localStorage.setItem(
+      studioStorage.setItem(
         "bloom-studio-draft",
         JSON.stringify({
           mode,
@@ -429,10 +456,23 @@ function App() {
     painting = useRef(false),
     last = useRef(null),
     [paintColor, setPaintColor] = useState("#e43e3e");
+  const authTransition = useRef(false);
   async function refresh() {
+    if (authTransition.current) return;
     try {
-      setState(await api("/state"));
+      const data = await api("/state");
+      if (authTransition.current) return;
+      if (data.account?.id !== account?.id) {
+        setSessionChanged(true);
+        return;
+      }
+      setSessionChanged(false);
+      setState(data);
     } catch (e) {
+      if (e.code === "workspace_changed" || e.status === 401) {
+        setSessionChanged(true);
+        return;
+      }
       setNotice({ error: true, text: e.message });
     }
   }
@@ -448,7 +488,7 @@ function App() {
   }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    localStorage.setItem("bloom-theme", theme);
+    studioStorage.setItem("bloom-theme", theme);
   }, [theme]);
   useEffect(() => {
     if (notice) {
@@ -708,13 +748,11 @@ function App() {
     </article>
   );
   const nav = [
-    ["home", "Overview", LayoutGrid],
-    ["studio", "Design studio", Shirt],
-    ["campaign", "Campaign", Image],
-    ["catalog", "E-commerce", Layers],
+    ["home", "Home", LayoutGrid],
+    ["studio", "Create", Shirt],
     ["techpack", "Tech packs", FileText],
-    ["library", "Inspiration library", BookOpen],
-    ["area", "My workspace", FolderOpen],
+    ["library", "Library", BookOpen],
+    ["area", "My work", FolderOpen],
   ];
   return (
     <>
@@ -733,10 +771,22 @@ function App() {
           <Logo />
         </button>
         <div className="workspace-label">
-          <span className="workspace-avatar">S</span>
+          <span className="workspace-avatar">
+            {state.assets.find((a) => a.id === state.profile.logoAssetId) ? (
+              <img
+                src={
+                  state.assets.find((a) => a.id === state.profile.logoAssetId)
+                    .url
+                }
+                alt="Brand logo"
+              />
+            ) : (
+              state.profile.brand?.[0] || "B"
+            )}
+          </span>
           <div>
             <strong>{state.profile.brand || "Bloom studio"}</strong>
-            <small>Independent workspace</small>
+            <small>{account ? "Private studio" : "Shared guest studio"}</small>
           </div>
           <ChevronRight size={14} />
         </div>
@@ -784,13 +834,16 @@ function App() {
               View usage <ArrowUpRight size={13} />
             </button>
           </div>
+          <button onClick={() => go("plans")}>
+            <Wallet size={17} /> Plans & usage
+          </button>
           <button onClick={() => go("settings")}>
             <Settings size={17} />
             Studio settings
           </button>
-          <button onClick={() => go("help")}>
+          <button onClick={() => go("more")}>
             <CircleHelp size={17} />
-            Help & getting started
+            Help & more
           </button>
           <a
             href="https://app.devin.ai/sessions/aefde5bc8d6c46de937b3c299c8cc6fc"
@@ -823,6 +876,9 @@ function App() {
                       area: "My workspace",
                       usage: "Usage",
                       settings: "Settings",
+                      account: "Account",
+                      plans: "Plans & usage",
+                      more: "Help & more",
                       help: "Help",
                     }[page] || "Overview"}
               </strong>
@@ -833,7 +889,7 @@ function App() {
               Quick start
             </button>
             <span className="provider-status">
-              <i /> Your independent studio
+              <i /> {account ? "Private studio" : "Shared guest studio"}
             </span>
             <button
               className="icon-button"
@@ -844,8 +900,10 @@ function App() {
             </button>
             <button
               className="avatar"
-              aria-label="Open settings"
-              onClick={() => go("settings")}
+              aria-label={
+                account ? "Open account" : "Sign in or create account"
+              }
+              onClick={() => go("account")}
             >
               {state.profile.name?.[0] || "S"}
             </button>
@@ -1122,7 +1180,11 @@ function App() {
                     />
                     <button
                       className="text-button"
-                      disabled={!!busy || prompt.trim().length < 3}
+                      disabled={
+                        !state.providers.claude ||
+                        !!busy ||
+                        prompt.trim().length < 3
+                      }
                       onClick={enhance}
                     >
                       {busy === "enhance" ? (
@@ -1134,6 +1196,11 @@ function App() {
                     </button>
                     <span>{prompt.length}/2500</span>
                   </div>
+                  {!state.providers.claude && (
+                    <p className="info-note">
+                      Writing tools are currently unavailable.
+                    </p>
+                  )}
                   <ShotControls
                     mode={mode}
                     operation={operation}
@@ -1340,6 +1407,7 @@ function App() {
                   <button
                     className="primary full"
                     disabled={
+                      !state.providers.fal ||
                       !!busy ||
                       (!!referenceId && !reference) ||
                       prompt.trim().length < 8 ||
@@ -1358,6 +1426,12 @@ function App() {
                     <ArrowRight size={16} />
                   </button>
                   {formError && <p className="info-note">{formError}</p>}
+                  {!state.providers.fal && (
+                    <p className="info-note" role="status">
+                      Image generation is unavailable. You can still upload,
+                      compose and organize images.
+                    </p>
+                  )}
                   <small className="model-note">
                     {protectGarment
                       ? "The original subject is composited onto a new scene. Mask edges and scene lighting may need refinement."
@@ -1480,265 +1554,31 @@ function App() {
             </div>
           )}
           {page === "library" && (
-            <>
-              <div className="page-intro">
-                <div>
-                  <p className="eyebrow">MAKE IT YOUR OWN</p>
-                  <h1>A spark for your next idea.</h1>
-                  <p>
-                    Original prompt studies. Choose a direction, then change
-                    everything.
-                  </p>
-                </div>
-              </div>
-              <div className="mode-tabs">
-                {Object.entries(MODES).map(([id, m]) => (
-                  <button
-                    className={filter === id ? "active" : ""}
-                    key={id}
-                    onClick={() => setFilter(id)}
-                  >
-                    {m.name}
-                  </button>
-                ))}
-              </div>
-              <div className="inspiration-grid library-grid">
-                {(filter === "all"
-                  ? TEMPLATES
-                  : TEMPLATES.filter((t) => t.mode === filter)
-                ).map((t) => (
-                  <button
-                    className="inspiration-card"
-                    key={t.id}
-                    onClick={() => studio(t.mode, t.prompt)}
-                  >
-                    <div
-                      className="inspiration-art"
-                      style={{ background: t.color }}
-                    >
-                      <Art type={t.art} />
-                      <span>
-                        <ArrowUpRight size={18} />
-                      </span>
-                    </div>
-                    <small>ORIGINAL CONCEPT · {t.kind.toUpperCase()}</small>
-                    <h3>{t.title}</h3>
-                    <p>
-                      Use this starting prompt <ArrowRight size={14} />
-                    </p>
-                  </button>
-                ))}
-              </div>
-              {filter !== "all" &&
-                !TEMPLATES.some((t) => t.mode === filter) && (
-                  <div className="empty-state">
-                    <BookOpen size={30} />
-                    <h2>
-                      Start a new {MODES[filter]?.name.toLowerCase()} study
-                    </h2>
-                    <p>
-                      No curated assets in this category yet. Make the first one
-                      yourself.
-                    </p>
-                    <button
-                      className="primary"
-                      onClick={() => studio(filter, MODES[filter]?.hint)}
-                    >
-                      Open the workbench <ArrowRight size={16} />
-                    </button>
-                  </div>
-                )}
-              <p className="info-note">
-                These are original vector concept illustrations, not
-                AI-generated results or commercial asset packs. Procreate brush
-                sales are not included.
-              </p>
-            </>
+            <LibraryPage
+              api={api}
+              onSaved={refresh}
+              onUse={async (asset, item) => {
+                await refresh();
+                setBackgroundOnly(false);
+                studio(item.mode, item.prompt, asset);
+              }}
+            />
           )}
           {page === "area" && (
-            <>
-              <div className="page-intro">
-                <div>
-                  <p className="eyebrow">YOUR IDEAS, ALL TOGETHER</p>
-                  <h1>Room for the work in progress.</h1>
-                  <p>
-                    Your generations, references, collections and production
-                    drafts.
-                  </p>
-                </div>
-                <div className="inline-actions">
-                  <button
-                    className="secondary"
-                    onClick={() => uploader.current.click()}
-                  >
-                    <Upload size={16} /> Upload
-                  </button>
-                  <button className="primary" onClick={() => studio()}>
-                    <Plus size={16} /> New design
-                  </button>
-                </div>
-              </div>
-              <div className="mode-tabs">
-                {[
-                  "all-assets",
-                  "generations",
-                  "collections",
-                  "techpacks",
-                  "uploads",
-                ].map((t) => (
-                  <button
-                    key={t}
-                    className={tab === t ? "active" : ""}
-                    onClick={() => {
-                      setTab(t);
-                      setCollection("all");
-                    }}
-                  >
-                    {
-                      {
-                        "all-assets": "All pieces",
-                        generations: "Generations",
-                        collections: "Collections",
-                        techpacks: "Tech packs",
-                        uploads: "Uploads",
-                      }[t]
-                    }{" "}
-                    <span>
-                      {t === "collections"
-                        ? state.collections.length
-                        : t === "techpacks"
-                          ? state.packs.length
-                          : state.assets.filter((a) =>
-                              t === "all-assets"
-                                ? true
-                                : t === "uploads"
-                                  ? a.mode === "upload"
-                                  : a.mode !== "upload",
-                            ).length}
-                    </span>
-                  </button>
-                ))}
-              </div>
-              {tab === "collections" ? (
-                <>
-                  <div className="section-heading">
-                    <h2>Keep a collection in mind.</h2>
-                    <button
-                      className="secondary"
-                      onClick={() => {
-                        const name = window.prompt("Collection name");
-                        if (name?.trim())
-                          act("collection", async () => {
-                            await api("/collections", {
-                              method: "POST",
-                              body: { name },
-                            });
-                            await refresh();
-                          });
-                      }}
-                    >
-                      <Plus size={16} /> New collection
-                    </button>
-                  </div>
-                  <div className="collection-grid">
-                    {state.collections.map((c) => (
-                      <button
-                        key={c.id}
-                        className="collection-card"
-                        onClick={() => {
-                          setCollection(c.id);
-                          setTab("all-assets");
-                        }}
-                      >
-                        <FolderOpen size={30} />
-                        <h3>{c.name}</h3>
-                        <p>
-                          {
-                            state.assets.filter((a) => a.collectionId === c.id)
-                              .length
-                          }{" "}
-                          pieces
-                        </p>
-                      </button>
-                    ))}
-                  </div>
-                  {!state.collections.length && (
-                    <div className="empty-state">
-                      <FolderOpen size={30} />
-                      <h2>Every collection starts with one idea.</h2>
-                      <p>
-                        Create a collection, then add pieces from an image’s
-                        detail view.
-                      </p>
-                    </div>
-                  )}
-                </>
-              ) : tab === "techpacks" ? (
-                <PackList
-                  packs={state.packs}
-                  open={setOpenPack}
-                  create={() => go("techpack")}
-                />
-              ) : (
-                <>
-                  <div className="filter-bar">
-                    <label className="search-field">
-                      <Search size={17} />
-                      <input
-                        aria-label="Search your assets"
-                        placeholder="Find a design…"
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                      />
-                    </label>
-                    <select
-                      aria-label="Filter assets"
-                      value={filter}
-                      onChange={(e) => setFilter(e.target.value)}
-                    >
-                      <option value="all">All types</option>
-                      <option value="favorites">Favorites</option>
-                      {Object.entries(MODES).map(([id, m]) => (
-                        <option key={id} value={id}>
-                          {m.name}
-                        </option>
-                      ))}
-                    </select>
-                    {collection !== "all" && (
-                      <button
-                        className="secondary"
-                        onClick={() => setCollection("all")}
-                      >
-                        {
-                          state.collections.find((c) => c.id === collection)
-                            ?.name
-                        }
-                        <X size={14} />
-                      </button>
-                    )}
-                  </div>
-                  <div className="asset-grid">{shown.map(assetCard)}</div>
-                  {!shown.length && (
-                    <div className="empty-state">
-                      <Shirt size={32} />
-                      <h2>
-                        {query
-                          ? "No pieces match that search."
-                          : "Your next collection is waiting."}
-                      </h2>
-                      <p>
-                        {query
-                          ? "Try a different phrase or type."
-                          : "Generate your first design or bring a reference to the studio."}
-                      </p>
-                      <button className="primary" onClick={() => studio()}>
-                        Create a design <ArrowRight size={16} />
-                      </button>
-                    </div>
-                  )}
-                </>
-              )}
-            </>
+            <WorkspaceGallery
+              state={state}
+              api={api}
+              onRefresh={refresh}
+              renderAsset={assetCard}
+              onUpload={() => uploader.current.click()}
+              onCreate={() => studio()}
+              onOpenPack={setOpenPack}
+              tab={tab}
+              setTab={setTab}
+              query={query}
+              onQueryChange={setQuery}
+              onShare={setShareTarget}
+            />
           )}
           {page === "techpack" && (
             <>
@@ -1766,6 +1606,7 @@ function App() {
                 onSourceConsumed={() => setPackSource(null)}
                 assets={state.assets}
                 budget={state.budget}
+                providers={state.providers}
                 api={api}
                 onRefresh={refresh}
                 onUpload={() => uploader.current.click()}
@@ -1778,62 +1619,35 @@ function App() {
             </>
           )}
           {page === "settings" && (
-            <>
-              <div className="page-intro">
-                <div>
-                  <p className="eyebrow">MAKE YOURSELF AT HOME</p>
-                  <h1>Your studio, your signature.</h1>
-                  <p>
-                    This is a shared workspace behind Devin session access, not
-                    a separate account system.
-                  </p>
-                </div>
-              </div>
-              <SettingsForm
-                profile={state.profile}
-                busy={busy}
-                onSave={(body) =>
-                  act("profile", async () => {
-                    await api("/profile", { method: "POST", body });
-                    await refresh();
-                    setNotice({ text: "Studio profile saved." });
-                  })
-                }
-              />
-              <section className="panel settings-panel">
-                <h2>Connected tools</h2>
-                <div className="connection">
-                  <span>
-                    <strong>fal.ai</strong>
-                    <small>Microsoft MAI 2.7 Flash + Edit</small>
-                  </span>
-                  <span
-                    className={
-                      state.providers.fal ? "connected" : "disconnected"
-                    }
-                  >
-                    {state.providers.fal ? "Connected" : "Not configured"}
-                  </span>
-                </div>
-                <div className="connection">
-                  <span>
-                    <strong>Claude</strong>
-                    <small>Haiku 5.5 · prompts, advice & tech packs</small>
-                  </span>
-                  <span
-                    className={
-                      state.providers.claude ? "connected" : "disconnected"
-                    }
-                  >
-                    {state.providers.claude ? "Connected" : "Not configured"}
-                  </span>
-                </div>
-                <p className="muted">
-                  API keys stay on the server. No keys are stored in your
-                  browser.
-                </p>
-              </section>
-            </>
+            <AccountSettings
+              key={account?.id || "guest"}
+              account={account}
+              state={state}
+              api={api}
+              onRefresh={refresh}
+              onUpload={() => uploader.current.click()}
+              onAccount={() => go("account")}
+              onRecoveryCode={setAccountRecoveryCode}
+            />
+          )}
+          {page === "account" && (
+            <AccountPage
+              account={account}
+              api={api}
+              onTransition={(value) => {
+                authTransition.current = value;
+              }}
+              onRecoveryCode={setAccountRecoveryCode}
+            />
+          )}
+          {page === "plans" && <PlansPage state={state} api={api} />}
+          {page === "more" && (
+            <MorePage
+              state={state}
+              api={api}
+              onRefresh={refresh}
+              onNavigate={go}
+            />
           )}
           {page === "usage" && (
             <>
@@ -1956,11 +1770,11 @@ function App() {
                   ],
                   [
                     "What is included in this first version?",
-                    "Design modes, image references, prompt refinement, campaign and e-commerce concepts, asset search, favorites, collections, uploads, image annotations, version comparison, a fashion assistant and draft tech packs. Billing, commerce, proprietary brush packs, independent email/password accounts and real 3D are not included.",
+                    "Image generation/editing, references, local graphic placement, collections and bulk tools, original downloadable resources, illustrated editable tech packs, private accounts, security/recovery, brand settings and read-only sharing. Plans are non-payment preferences. Google sign-in, native Procreate brushsets and real 3D are not connected.",
                   ],
                   [
                     "Who can see my workspace?",
-                    "People authorized to access this Devin session can use the shared workspace. There is no separate multi-tenant account or billing system. Keep the session available while using the preview.",
+                    "Signed-in accounts have separate private workspaces. The original guest studio remains intentionally shared. Share links expose chosen snapshots until expiry or revocation. Hosting access is still required; keep the session available while using the preview.",
                   ],
                 ].map(([q, a]) => (
                   <details key={q}>
@@ -2079,12 +1893,16 @@ function App() {
             <button
               className="primary"
               aria-label="Send question"
-              disabled={!!busy || question.trim().length < 3}
+              disabled={
+                !state.providers.claude || !!busy || question.trim().length < 3
+              }
             >
               <Send size={17} />
             </button>
           </form>
           <small className="model-note">
+            {!state.providers.claude &&
+              "Writing tools are currently unavailable. "}
             $0.03 reserved per request. Advice is not a production guarantee.
           </small>
         </aside>
@@ -2108,6 +1926,32 @@ function App() {
                 <X size={19} />
               </button>
             </div>
+            {state.jobs.some((j) =>
+              ["completed", "failed"].includes(j.status),
+            ) && (
+              <div className="inline-actions">
+                <button
+                  className="text-button danger"
+                  disabled={!!busy}
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        "Clear finished generation history? Saved designs, tech packs and spending totals stay unchanged. In-progress jobs are kept.",
+                      )
+                    )
+                      act("clear-history", async () => {
+                        await api("/history", { method: "DELETE" });
+                        await refresh();
+                        setNotice({
+                          text: "Finished history cleared. Your saved work and spending totals are unchanged.",
+                        });
+                      });
+                  }}
+                >
+                  <Trash2 size={14} /> Clear finished history
+                </button>
+              </div>
+            )}
             {state.jobs.length ? (
               state.jobs.map((j) => (
                 <div className="job-row" key={j.id}>
@@ -2430,6 +2274,15 @@ function App() {
                     >
                       <Shirt size={16} /> E-commerce shot
                     </button>
+                    <button
+                      className="secondary"
+                      onClick={() => {
+                        setShareTarget({ type: "asset", id: selected.id });
+                        setSelected(null);
+                      }}
+                    >
+                      <ArrowUpRight size={16} /> Share snapshot
+                    </button>
                     <a
                       className="secondary button-link"
                       href={selected.url}
@@ -2498,7 +2351,7 @@ function App() {
           onClose={() => {
             setTutorial(false);
             try {
-              localStorage.setItem("bloom-tour-seen", "yes");
+              studioStorage.setItem("bloom-tour-seen", "yes");
             } catch {}
           }}
           onStart={() => {
@@ -2546,16 +2399,60 @@ function App() {
           assets={state.assets}
           jobs={state.jobs}
           budget={state.budget}
+          providers={state.providers}
           profile={state.profile}
           api={api}
           onRefresh={refresh}
           onClose={() => setOpenPack(null)}
+          onShare={() => setShareTarget({ type: "pack", id: openPack.id })}
           onSaved={async (pack) => {
             setOpenPack(pack);
             await refresh();
           }}
           onError={(text) => setNotice({ error: true, text })}
         />
+      )}
+      {shareTarget && (
+        <ShareDialog
+          target={shareTarget}
+          api={api}
+          onClose={() => setShareTarget(null)}
+          onRefresh={refresh}
+        />
+      )}
+      {accountRecoveryCode && (
+        <div
+          className="recovery-gate"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Save account recovery code"
+        >
+          <RecoveryCode
+            value={accountRecoveryCode}
+            onDone={() => {
+              location.hash = "home";
+              location.reload();
+            }}
+          />
+        </div>
+      )}
+      {sessionChanged && (
+        <section className="session-notice no-print" role="alert">
+          <strong>Your session changed.</strong>
+          <p>
+            This tab keeps your current work, but cannot save to another
+            workspace. Export unsaved edits before reloading.
+          </p>
+          <button
+            className="primary"
+            onClick={() => {
+              location.hash = "account";
+              location.reload();
+            }}
+          >
+            Reload studio
+          </button>
+        </section>
       )}
     </>
   );
@@ -2645,4 +2542,37 @@ function PackList({ packs, open, create }) {
     </div>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+function Boot() {
+  const [initialState, setInitialState] = useState(null),
+    [error, setError] = useState(""),
+    [hash, setHash] = useState(location.hash);
+  useEffect(() => {
+    const listener = () => setHash(location.hash);
+    window.addEventListener("hashchange", listener);
+    return () => window.removeEventListener("hashchange", listener);
+  }, []);
+  useEffect(() => {
+    api("/state")
+      .then((data) => {
+        setStorageScope(data.account?.id);
+        setInitialState(data);
+      })
+      .catch((e) => setError(e.message));
+  }, []);
+  if (hash.startsWith("#share="))
+    return <SharedView key={hash} token={hash.slice(7)} api={api} />;
+  if (!initialState)
+    return (
+      <div className="boot-screen">
+        <h1>Bloom</h1>
+        <p>{error || "Opening your studio…"}</p>
+        {error && (
+          <button className="primary" onClick={() => location.reload()}>
+            Try again
+          </button>
+        )}
+      </div>
+    );
+  return <App account={initialState.account} initialState={initialState} />;
+}
+createRoot(document.getElementById("root")).render(<Boot />);
