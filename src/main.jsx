@@ -354,6 +354,7 @@ function App({ account, initialState }) {
   const [packSource, setPackSource] = useState(null),
     [shareTarget, setShareTarget] = useState(null),
     [accountRecoveryCode, setAccountRecoveryCode] = useState(""),
+    [sessionChanged, setSessionChanged] = useState(false),
     [openPack, setOpenPack] = useState(null),
     [assistant, setAssistant] = useState(false),
     [question, setQuestion] = useState(""),
@@ -462,13 +463,15 @@ function App({ account, initialState }) {
       const data = await api("/state");
       if (authTransition.current) return;
       if (data.account?.id !== account?.id) {
-        location.reload();
+        authTransition.current = true;
+        setSessionChanged(true);
         return;
       }
       setState(data);
     } catch (e) {
       if (e.code === "workspace_changed" || e.status === 401) {
-        location.reload();
+        authTransition.current = true;
+        setSessionChanged(true);
         return;
       }
       setNotice({ error: true, text: e.message });
@@ -2387,6 +2390,24 @@ function App({ account, initialState }) {
             }}
           />
         </div>
+      )}
+      {sessionChanged && (
+        <section className="session-notice no-print" role="alert">
+          <strong>Your session changed.</strong>
+          <p>
+            This tab keeps your current work, but cannot save to another
+            workspace. Export unsaved edits before reloading.
+          </p>
+          <button
+            className="primary"
+            onClick={() => {
+              location.hash = "account";
+              location.reload();
+            }}
+          >
+            Reload studio
+          </button>
+        </section>
       )}
     </>
   );

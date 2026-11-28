@@ -260,6 +260,23 @@
   width: min(100%, 600px);
   box-shadow: 0 20px 80px #0002;
 }
+.session-notice {
+  position: fixed;
+  z-index: 180;
+  right: 16px;
+  bottom: 16px;
+  width: min(430px, calc(100vw - 32px));
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 35px #0003;
+  border-radius: 12px;
+  padding: 18px;
+}
+.session-notice p {
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 8px 0 12px;
+}
 .recovery-panel {
   max-width: 640px;
   margin: 20px auto;

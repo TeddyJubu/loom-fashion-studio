@@ -707,6 +707,16 @@ export function TechPackDocument({
   const cost = imageReservation({ referenceId: visualSource, resolution });
   const changed = latestPack && (latestPack.version || 0) > doc.version;
   useEffect(() => {
+    const beforeUnload = (e) => {
+      if (dirty) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", beforeUnload);
+    return () => window.removeEventListener("beforeunload", beforeUnload);
+  }, [dirty]);
+  useEffect(() => {
     const escape = (e) => {
       if (e.key === "Escape") {
         e.preventDefault();
