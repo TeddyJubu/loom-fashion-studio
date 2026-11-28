@@ -13,6 +13,7 @@ import {
   referenceEntries,
 } from "../models.js";
 import { splitRotationFrames } from "./rotation.js";
+import { workspaceMediaUrls } from "./media.js";
 import { packDocument } from "../techpack.js";
 import {
   installTechPacks,
@@ -156,8 +157,8 @@ app.use("/api", (req, res, next) => {
 });
 installAccounts(app, { db, ledger, store, dataDir });
 app.use("/media", (req, res, next) => {
-  const asset = get("assets", path.parse(req.path).name);
-  if (!asset || asset.url !== `/media${req.path}`) return res.sendStatus(404);
+  if (!workspaceMediaUrls(all("assets"), all("packs")).has(`/media${req.path}`))
+    return res.sendStatus(404);
   res.setHeader("Cache-Control", "private, no-store");
   next();
 });
