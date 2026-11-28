@@ -1893,11 +1893,12 @@ td:last-child {
 }
 .asset-modal {
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   max-width: 1050px;
   overflow: hidden;
 }
 .asset-preview {
+  min-width: 0;
   background: var(--bg);
   display: flex;
   align-items: center;
@@ -1918,6 +1919,8 @@ td:last-child {
   cursor: crosshair;
 }
 .asset-detail {
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: 28px;
   max-height: 90vh;
   overflow: auto;
