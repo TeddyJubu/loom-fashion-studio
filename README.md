@@ -40,7 +40,7 @@ Image figures above are the 1K single-reference baseline. 2K reserves 4× for ou
 - AI tech packs are **drafts**; never measured or approved manufacturing instructions. Verify every measurement, composition and construction detail with a sample and manufacturer.
 - The inspiration library contains four original vector studies, not paid assets or downloadable Procreate brushes.
 - Jobs run in the server process. Interrupted jobs are marked failed on restart rather than resubmitted and charged again.
-- Media remains on disk after gallery deletion so existing draft exports do not lose their image references. This is not a secure-erasure or user-account deletion workflow.
+- Media and archived source metadata remain after gallery deletion so existing drafts and editable compositions retain their images/layers. Archived images are hidden from the gallery and rejected as new AI references, but saved compositions can still reopen and save their retained layers. This is not a secure-erasure or user-account deletion workflow.
 
 ## Checks
 

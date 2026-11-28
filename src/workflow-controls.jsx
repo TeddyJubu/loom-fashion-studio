@@ -538,7 +538,7 @@ export function CompositionEditor({
   async function save() {
     try {
       await onSave({
-        name: `${source.title} — composition`,
+        name: `${source.title} — composition`.slice(0, 100),
         data: canvas.current.toDataURL("image/png"),
         parentId: source.id,
         kind: source.kind || "garment",

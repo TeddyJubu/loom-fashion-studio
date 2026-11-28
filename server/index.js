@@ -141,7 +141,19 @@ app.use(
 app.get("/api/state", (req, res) =>
   res.json({
     reports: all("reports"),
-    assets: all("assets"),
+    assets: all("assets")
+      .filter((a) => !a.deleted)
+      .map((a) =>
+        a.placement
+          ? {
+              ...a,
+              compositionSources: {
+                base: layerSnapshot(a.referenceId),
+                graphic: layerSnapshot(a.placement.graphicId),
+              },
+            }
+          : a,
+      ),
     jobs: all("jobs"),
     collections: all("collections"),
     packs: all("packs"),
@@ -204,7 +216,8 @@ app.patch("/api/assets/:id", (req, res) => {
   res.json(put("assets", { ...asset, ...patch }));
 });
 app.delete("/api/assets/:id", (req, res) => {
-  db.prepare("DELETE FROM assets WHERE id=?").run(req.params.id);
+  const asset = get("assets", req.params.id);
+  if (asset) put("assets", { ...asset, deleted: true });
   res.json({ ok: true });
 });
 app.post("/api/uploads", async (req, res) => {
@@ -232,8 +245,8 @@ app.post("/api/uploads", async (req, res) => {
         .optional(),
     })
     .parse(req.body);
-  if (body.parentId) source(body.parentId);
-  if (body.placement?.graphicId) source(body.placement.graphicId);
+  if (body.parentId) source(body.parentId, true);
+  if (body.placement?.graphicId) source(body.placement.graphicId, true);
   const match = body.data.match(
     /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/,
   );
@@ -300,9 +313,15 @@ app.post("/api/reports", (req, res) => {
     }),
   );
 });
-function source(id) {
+function layerSnapshot(id) {
+  const asset = id ? get("assets", id) : null;
+  if (!asset) return undefined;
+  const { title, url, kind, mode } = asset;
+  return { id, title, url, kind, mode };
+}
+function source(id, allowArchived = false) {
   const asset = get("assets", id);
-  if (!asset)
+  if (!asset || (asset.deleted && !allowArchived))
     throw Object.assign(
       new Error("Reference not found. Upload or select an owned image."),
       { status: 400 },

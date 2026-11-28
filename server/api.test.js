@@ -190,4 +190,83 @@ test("workspace API preserves documents and rejects unusable references without 
       assert.equal((await state()).budget.reserved, 0);
     },
   );
+  await t.test(
+    "archived composition layers stay editable but cannot be reused as active owned references",
+    async () => {
+      const data = `data:image/png;base64,${image.toString("base64")}`;
+      const baseLayer = await (
+        await request("/api/uploads", "POST", {
+          name: "Composition base",
+          data,
+        })
+      ).json();
+      const graphic = await (
+        await request("/api/uploads", "POST", {
+          name: "Graphic layer",
+          kind: "graphic",
+          data,
+        })
+      ).json();
+      const body = {
+        name: "Layered design",
+        data,
+        parentId: baseLayer.id,
+        placement: {
+          graphicId: graphic.id,
+          text: "BLOOM",
+          x: 35,
+          y: 45,
+          scale: 20,
+          rotation: 15,
+          fontSize: 32,
+          color: "#111111",
+        },
+      };
+      const composed = await (
+        await request("/api/uploads", "POST", body)
+      ).json();
+      await request(`/api/assets/${baseLayer.id}`, "DELETE");
+      await request(`/api/assets/${graphic.id}`, "DELETE");
+      const workspace = await state();
+      assert.ok(
+        !workspace.assets.some((a) =>
+          [baseLayer.id, graphic.id].includes(a.id),
+        ),
+      );
+      const retained = workspace.assets.find((a) => a.id === composed.id);
+      assert.equal(retained.compositionSources.base.url, baseLayer.url);
+      assert.equal(retained.compositionSources.graphic.url, graphic.url);
+      assert.equal(retained.placement.rotation, 15);
+      assert.equal((await request(baseLayer.url)).status, 200);
+      assert.equal((await request(graphic.url)).status, 200);
+      assert.equal(
+        (
+          await request("/api/uploads", "POST", {
+            ...body,
+            placement: { ...body.placement, rotation: 30 },
+          })
+        ).status,
+        200,
+      );
+      assert.equal(
+        (
+          await request("/api/reports", "POST", {
+            assetId: baseLayer.id,
+            message: "Archived IDs are not active references",
+          })
+        ).status,
+        400,
+      );
+      assert.equal(
+        (
+          await request("/api/uploads", "POST", {
+            ...body,
+            parentId: "not-owned",
+          })
+        ).status,
+        400,
+      );
+      assert.equal((await state()).budget.reserved, 0);
+    },
+  );
 });

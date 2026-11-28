@@ -358,6 +358,11 @@ function App() {
     (id) => id && !state.assets.some((a) => a.id === id),
   );
   const effectiveOnModel = mode === "catalog" && onModel;
+  const compositionAssets = [...state.assets];
+  for (const layer of Object.values(composer?.compositionSources || {})) {
+    if (layer && !compositionAssets.some((a) => a.id === layer.id))
+      compositionAssets.push(layer);
+  }
   const protectGarment =
     !!referenceId &&
     ["campaign", "catalog"].includes(mode) &&
@@ -2775,16 +2780,16 @@ function App() {
           key={composer.id}
           source={
             (composer.placement &&
-              state.assets.find((a) => a.id === composer.referenceId)) ||
+              compositionAssets.find((a) => a.id === composer.referenceId)) ||
             composer
           }
           initial={
             composer.placement &&
-            state.assets.some((a) => a.id === composer.referenceId)
+            compositionAssets.some((a) => a.id === composer.referenceId)
               ? composer.placement
               : { graphicId: references.graphic || "" }
           }
-          assets={state.assets}
+          assets={compositionAssets}
           onClose={() => setComposer(null)}
           busy={!!busy}
           onError={(text) => setNotice({ error: true, text })}
