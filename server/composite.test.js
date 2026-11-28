@@ -67,6 +67,11 @@ test("invalid segmentation cannot silently become a creative edit", async () => 
     compositeProtectedSubject(original, opaque, original),
     /isolate a subject/,
   );
+  const uniformBlend = await sharp(original).ensureAlpha(0.5).png().toBuffer();
+  await assert.rejects(
+    compositeProtectedSubject(original, uniformBlend, original),
+    /isolate a subject/,
+  );
 });
 
 test("original transparent pixels cannot become opaque when the remover covers them", async () => {

@@ -30,12 +30,14 @@ export async function compositeProtectedSubject(original, cutout, background) {
   const output = Buffer.alloc(width * height * 3);
   let protectedPixels = 0;
   let subjectCoverage = 0;
+  let backgroundPixels = 0;
   for (let p = 0; p < alpha.length; p++) {
     // Near-opaque mask interiors remain exact; blend only the subject edge.
     const mask = alpha[p] >= 250 ? 255 : alpha[p] <= 5 ? 0 : alpha[p];
     const a = Math.round((mask * rgba[p * 4 + 3]) / 255);
     alpha[p] = a;
     subjectCoverage += a / 255;
+    if (a === 0) backgroundPixels++;
     if (a === 255) protectedPixels++;
     for (let c = 0; c < 3; c++) {
       const offset = p * 3 + c;
@@ -46,7 +48,7 @@ export async function compositeProtectedSubject(original, cutout, background) {
     }
   }
   const pixels = width * height;
-  if (subjectCoverage < pixels * 0.01 || subjectCoverage > pixels * 0.995)
+  if (subjectCoverage < pixels * 0.01 || backgroundPixels < pixels * 0.005)
     throw new Error(
       "Could not isolate a subject reliably. Try a clearer photo.",
     );
