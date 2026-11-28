@@ -47,7 +47,8 @@ export function createStore(db) {
     const row = db
       .prepare(`SELECT body FROM ${check(table)} WHERE id=?`)
       .get(key(id));
-    return row ? JSON.parse(row.body) : null;
+    const body = row ? JSON.parse(row.body) : null;
+    return body && (body.ownerId || "guest") === owner() ? body : null;
   };
   const put = (table, value) => {
     if (owner() !== "guest" && !ownerExists(owner()))
@@ -55,6 +56,13 @@ export function createStore(db) {
         new Error("This account no longer exists. Sign in again."),
         { status: 401 },
       );
+    const existing = db
+      .prepare(`SELECT body FROM ${check(table)} WHERE id=?`)
+      .get(key(value.id));
+    if (existing && (JSON.parse(existing.body).ownerId || "guest") !== owner())
+      throw Object.assign(new Error("Record not found in this workspace."), {
+        status: 404,
+      });
     const body = { ...value, ownerId: owner() };
     db.prepare(
       `INSERT INTO ${check(table)}(id,body) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body`,
@@ -62,7 +70,11 @@ export function createStore(db) {
     return body;
   };
   const del = (table, id) =>
-    db.prepare(`DELETE FROM ${check(table)} WHERE id=?`).run(key(id));
+    db
+      .prepare(
+        `DELETE FROM ${check(table)} WHERE id=? AND COALESCE(json_extract(body,'$.ownerId'),'guest')=?`,
+      )
+      .run(key(id), owner());
   const transaction = (fn) => {
     db.exec("BEGIN IMMEDIATE");
     try {
