@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import "./style.css";
 import { RESERVATIONS, imageReservation } from "../models.js";
+import { SHOT_PROMPTS, promptForProtection } from "./studio-prompts.js";
 
 const MODES = {
   mockup: {
@@ -1050,7 +1051,13 @@ function App() {
                         <input
                           type="checkbox"
                           checked={backgroundOnly}
-                          onChange={(e) => setBackgroundOnly(e.target.checked)}
+                          onChange={(e) => {
+                            const enabled = e.target.checked;
+                            setBackgroundOnly(enabled);
+                            setPrompt((p) =>
+                              promptForProtection(mode, p, enabled),
+                            );
+                          }}
                         />
                         Protect garment · background only
                       </label>
@@ -2285,9 +2292,9 @@ function App() {
                       onClick={() => {
                         studio(
                           "campaign",
-                          backgroundOnly
-                            ? "Empty sunlit editorial studio, warm textured backdrop, open foreground, no people or products."
-                            : "Create an editorial photograph using this garment.",
+                          SHOT_PROMPTS.campaign[
+                            backgroundOnly ? "protected" : "creative"
+                          ],
                           selected,
                         );
                         setSelected(null);
@@ -2300,9 +2307,9 @@ function App() {
                       onClick={() => {
                         studio(
                           "catalog",
-                          backgroundOnly
-                            ? "Empty off-white seamless studio backdrop, soft even lighting, clear floor, no people or products."
-                            : "Create a clean e-commerce product photograph of this garment.",
+                          SHOT_PROMPTS.catalog[
+                            backgroundOnly ? "protected" : "creative"
+                          ],
                           selected,
                         );
                         setSelected(null);
