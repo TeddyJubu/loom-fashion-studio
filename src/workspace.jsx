@@ -437,7 +437,9 @@ export function WorkspaceGallery({
     (a) =>
       (tab !== "uploads" || a.mode === "upload") &&
       (tab !== "generations" || a.mode !== "upload") &&
-      (kind === "all" || a.mode === kind) &&
+      (kind === "all" ||
+        a.mode === kind ||
+        (kind === "avatar" && a.kind === "avatar")) &&
       (collection === "all" || a.collectionId === collection) &&
       (!favorites || a.favorite) &&
       `${a.title} ${a.prompt || ""}`
