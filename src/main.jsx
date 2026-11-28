@@ -2400,10 +2400,10 @@ function App() {
                 AI-ASSISTED DRAFT · All specifications must be verified against
                 a physical sample before production.
               </p>
-              {state.assets.find((a) => a.id === openPack.assetId) && (
+              {(openPack.assetUrl || state.assets.find((a) => a.id === openPack.assetId)?.url) && (
                 <img
                   className="pack-garment"
-                  src={state.assets.find((a) => a.id === openPack.assetId).url}
+                  src={openPack.assetUrl || state.assets.find((a) => a.id === openPack.assetId)?.url}
                   alt="Source garment"
                 />
               )}

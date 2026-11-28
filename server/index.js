@@ -45,6 +45,13 @@ const put = (table, body) => {
 const savedProfile = get("settings", "profile");
 if (savedProfile?.brand === "Loom studio")
   put("settings", { ...savedProfile, brand: "Bloom studio" });
+// A saved document keeps its source even if the gallery entry is removed.
+for (const pack of all("packs").filter((p) => !p.assetUrl)) {
+  const asset = get("assets", pack.assetId);
+  const file = ["png", "jpeg", "webp"].map((ext) => `${path.basename(pack.assetId)}.${ext}`)
+    .find((name) => fs.existsSync(path.join(dataDir, "media", name)));
+  if (asset || file) put("packs", { ...pack, assetUrl: asset?.url || `/media/${file}` });
+}
 for (const job of all("jobs").filter((j) =>
   ["queued", "running"].includes(j.status),
 ))
@@ -511,6 +518,7 @@ app.post("/api/techpacks", async (req, res) => {
       ...parsed,
       title: body.title,
       assetId: asset.id,
+      assetUrl: asset.url,
       provider: MODELS.text,
       createdAt: new Date().toISOString(),
       config: body,
