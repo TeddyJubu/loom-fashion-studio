@@ -35,6 +35,12 @@ export const generationSchema = z
     operation: z
       .enum(["create", "change-outfit", "change-avatar"])
       .default("create"),
+    techpack: z
+      .object({
+        packId: z.string().min(1).max(100),
+        sectionId: z.string().min(1).max(100),
+      })
+      .optional(),
   })
   .refine(
     (body) =>

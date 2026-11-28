@@ -87,6 +87,48 @@ test("workspace API preserves documents and rejects unusable references without 
   }
   assert.ok(ready, "server started");
   await t.test(
+    "manual tech-pack edits survive SQLite reload without reserving any provider budget",
+    async () => {
+      const response = await request("/api/techpacks/local", "POST", {
+        assetIds: ["middle", "new"],
+        title: "Two-view jacket",
+        pages: ["Overview", "Size specification", "Bill of materials"],
+        garments: [{ id: "g1", assetId: "middle", name: "Jacket" }],
+        fit: "Regular",
+        market: "EU",
+        sampleSize: "M",
+        notes: "Verify sleeve seam",
+      });
+      assert.equal(response.status, 201);
+      const pack = await response.json();
+      const sections = pack.sections.map((s) =>
+        s.title === "Size specification"
+          ? { ...s, table: { columns: ["POM", "cm"], rows: [["Chest", "54"]] } }
+          : s,
+      );
+      const saved = await request(`/api/techpacks/${pack.id}`, "PATCH", {
+        expectedVersion: pack.version,
+        title: pack.title,
+        summary: pack.summary,
+        garments: pack.garments,
+        sections,
+      });
+      assert.equal(saved.status, 200);
+      const persisted = (await state()).packs.find((p) => p.id === pack.id);
+      assert.equal(persisted.version, 2);
+      assert.equal(persisted.sections[1].table.rows[0][1], "54");
+      const disk = new DatabaseSync(path.join(dir, "studio.sqlite"));
+      assert.equal(
+        JSON.parse(
+          disk.prepare("SELECT body FROM packs WHERE id=?").get(pack.id).body,
+        ).version,
+        2,
+      );
+      disk.close();
+      assert.equal((await state()).budget.reserved, 0);
+    },
+  );
+  await t.test(
     "favoriting and filing an old image cannot change latest-pair order",
     async () => {
       await request("/api/assets/old", "PATCH", { favorite: true });
@@ -99,11 +141,18 @@ test("workspace API preserves documents and rejects unusable references without 
   await t.test(
     "legacy packs retain their garment image after gallery deletion",
     async () => {
-      assert.equal((await state()).packs[0].assetUrl, "/media/old.png");
+      assert.equal(
+        (await state()).packs.find((p) => p.id === "legacy").assetUrl,
+        "/media/old.png",
+      );
       await request("/api/assets/old", "DELETE");
       const current = await state();
       assert.ok(!current.assets.some((a) => a.id === "old"));
-      assert.equal((await request(current.packs[0].assetUrl)).status, 200);
+      assert.equal(
+        (await request(current.packs.find((p) => p.id === "legacy").assetUrl))
+          .status,
+        200,
+      );
     },
   );
   await t.test(

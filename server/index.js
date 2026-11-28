@@ -13,6 +13,12 @@ import {
   referenceEntries,
 } from "../models.js";
 import { splitRotationFrames } from "./rotation.js";
+import { packDocument } from "../techpack.js";
+import {
+  installTechPacks,
+  illustrationTarget,
+  attachIllustration,
+} from "./tech-packs.js";
 import { imageRequest, referenceImageSize } from "./image-models.js";
 import { falFailure } from "./fal-errors.js";
 import { compositeProtectedSubject } from "./composite.js";
@@ -156,7 +162,7 @@ app.get("/api/state", (req, res) =>
       ),
     jobs: all("jobs"),
     collections: all("collections"),
-    packs: all("packs"),
+    packs: all("packs").map(packDocument),
     profile: get("settings", "profile") || {
       id: "profile",
       name: "Syeed",
@@ -328,15 +334,24 @@ function source(id, allowArchived = false) {
     );
   return asset;
 }
-function imageBlock(asset) {
+async function imageBlock(asset) {
   const file = path.join(dataDir, "media", path.basename(asset.url));
-  const ext = path.extname(file).slice(1);
+  const bytes = await sharp(file, { limitInputPixels: 16000000 })
+    .rotate()
+    .resize({
+      width: 1024,
+      height: 1024,
+      fit: "inside",
+      withoutEnlargement: true,
+    })
+    .png()
+    .toBuffer();
   return {
     type: "image",
     source: {
       type: "base64",
-      media_type: `image/${ext === "jpg" ? "jpeg" : ext}`,
-      data: fs.readFileSync(file).toString("base64"),
+      media_type: "image/png",
+      data: bytes.toString("base64"),
     },
   };
 }
@@ -359,6 +374,9 @@ app.post("/api/generate", async (req, res) => {
       .status(429)
       .json({ error: "Two generations are running. Wait for one to finish." });
   const body = generationSchema.parse(req.body);
+  let packTarget = body.techpack
+    ? illustrationTarget(get("packs", body.techpack.packId), body)
+    : null;
   const references = referenceEntries(body).map((r) => ({
     ...r,
     asset: source(r.id),
@@ -397,6 +415,23 @@ app.post("/api/generate", async (req, res) => {
     return res
       .status(429)
       .json({ error: "Two generations are running. Wait for one to finish." });
+  if (body.techpack) {
+    packTarget = illustrationTarget(get("packs", body.techpack.packId), body);
+    if (
+      all("jobs").some(
+        (j) =>
+          j.techpack?.packId === body.techpack.packId &&
+          j.techpack?.sectionId === body.techpack.sectionId &&
+          ["queued", "running"].includes(j.status),
+      )
+    )
+      return res
+        .status(429)
+        .json({
+          error:
+            "An illustration for this section is already running. Do not resubmit it.",
+        });
+  }
   reserveBudget(db, body.count * imageReservation(body), budget);
   const job = put("jobs", {
     id: randomUUID(),
@@ -426,6 +461,7 @@ app.post("/api/generate", async (req, res) => {
           body,
           referenceUrls,
           protectedSize,
+          packTarget?.direction,
         );
         const result = await runFal(endpoint, input, job.id);
         const remote = result.data.images?.[0]?.url;
@@ -471,7 +507,7 @@ app.post("/api/generate", async (req, res) => {
           }
         }
         fs.writeFileSync(path.join(dataDir, "media", file), buffer);
-        put("assets", {
+        const savedAsset = put("assets", {
           id,
           title: body.title || assetTitle(body.prompt),
           mode: body.mode,
@@ -497,7 +533,17 @@ app.post("/api/generate", async (req, res) => {
                   : "garment",
           jobId: job.id,
           frames,
+          packId: body.techpack?.packId,
         });
+        if (body.techpack)
+          put(
+            "packs",
+            attachIllustration(
+              get("packs", body.techpack.packId),
+              body.techpack.sectionId,
+              savedAsset,
+            ),
+          );
         assetIds.push(id);
       }
       put("jobs", { ...get("jobs", job.id), status: "completed", assetIds });
@@ -579,72 +625,7 @@ app.post("/api/assistant", async (req, res) => {
     model: MODELS.text,
   });
 });
-const packSchema = z.object({
-  title: z.string(),
-  summary: z.string(),
-  sections: z.array(z.object({ title: z.string(), content: z.string() })),
-});
-app.post("/api/techpacks", async (req, res) => {
-  const body = z
-    .object({
-      assetId: z.string(),
-      title: z.string().min(1).max(100),
-      pages: z
-        .array(
-          z.enum([
-            "Overview",
-            "Construction",
-            "Colorways",
-            "Fabric",
-            "Size specification",
-            "Bill of materials",
-            "Graphic placement",
-          ]),
-        )
-        .min(1)
-        .max(7),
-      fit: z.string().max(100),
-      market: z.string().max(100),
-      sampleSize: z.string().max(20),
-      notes: z.string().max(2000),
-    })
-    .parse(req.body);
-  const asset = source(body.assetId);
-  const profile = get("settings", "profile");
-  const content = [
-    imageBlock(asset),
-    {
-      type: "text",
-      text: `Create a draft fashion tech pack from this image and brief: ${asset.prompt}. Brand: ${profile?.brand || "Bloom"}. Brand notes: ${profile?.notes || ""}. Title: ${body.title}. Fit: ${body.fit}. Market: ${body.market}. Sample size: ${body.sampleSize}. Factory notes: ${body.notes}. Include ONLY these ordered sections: ${body.pages.join(", ")}. Output valid JSON only, no markdown, schema {"title":string,"summary":string,"sections":[{"title":string,"content":string}]}. Each content should contain useful concise specification lines. Explicitly mark ALL inferred construction, composition, sizes and measurements as PROPOSED / VERIFY WITH SAMPLE. Never invent verified physical measurements. The image alone cannot establish production specs. Maximum 1700 words.`,
-    },
-  ];
-  const answer = await askClaude(content, 3500, RESERVATIONS.techpack);
-  let parsed;
-  try {
-    parsed = packSchema.parse(
-      JSON.parse(answer.replace(/^```(?:json)?\s*/, "").replace(/\s*```$/, "")),
-    );
-  } catch {
-    throw Object.assign(
-      new Error(
-        "Claude returned an invalid draft. No pack was saved; reservation retained.",
-      ),
-      { status: 502 },
-    );
-  }
-  res.json(
-    put("packs", {
-      id: randomUUID(),
-      ...parsed,
-      title: body.title,
-      assetId: asset.id,
-      assetUrl: asset.url,
-      provider: MODELS.text,
-      createdAt: new Date().toISOString(),
-      config: body,
-    }),
-  );
-});
+installTechPacks(app, { all, get, put, source, imageBlock, askClaude });
 app.use(express.static(path.resolve("dist")));
 app.get("/{*path}", (req, res) =>
   res.sendFile(path.resolve("dist/index.html")),
@@ -657,7 +638,7 @@ app.use((err, req, res, next) => {
   console.error("Request failed:", err.status || err.name);
   res.status(err.status || 500).json({
     error:
-      err.status && err.status < 500
+      err.publicMessage || (err.status && err.status < 500)
         ? err.message
         : "The request could not be completed. Check provider access and try again.",
   });

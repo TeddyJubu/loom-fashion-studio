@@ -38,6 +38,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import "./style.css";
+import { TechPackBuilder, TechPackDocument } from "./techpacks.jsx";
 import { RESERVATIONS, imageReservation } from "../models.js";
 import { SHOT_PROMPTS, promptForProtection } from "./studio-prompts.js";
 import {
@@ -138,15 +139,6 @@ const TEMPLATES = [
     prompt: MODES.graphic.hint,
     art: "print",
   },
-];
-const PAGE_OPTIONS = [
-  "Overview",
-  "Construction",
-  "Colorways",
-  "Fabric",
-  "Size specification",
-  "Bill of materials",
-  "Graphic placement",
 ];
 async function api(url, options = {}) {
   const r = await fetch("/api" + url, {
@@ -336,13 +328,6 @@ function App() {
         "light",
     );
   const [packSource, setPackSource] = useState(null),
-    [packPages, setPackPages] = useState(PAGE_OPTIONS.slice(0, 6)),
-    [packStep, setPackStep] = useState(1),
-    [packNotes, setPackNotes] = useState(""),
-    [fit, setFit] = useState("Relaxed"),
-    [market, setMarket] = useState("Unisex / international"),
-    [sampleSize, setSampleSize] = useState("M"),
-    [packTitle, setPackTitle] = useState("Collection 01 — production draft"),
     [openPack, setOpenPack] = useState(null),
     [assistant, setAssistant] = useState(false),
     [question, setQuestion] = useState(""),
@@ -477,7 +462,6 @@ function App() {
         setTutorial(false);
         setComposer(null);
         setSelected(null);
-        setOpenPack(null);
         setAssistant(false);
         setMobileNav(false);
         setShowHistory(false);
@@ -618,34 +602,6 @@ function App() {
       setMessages((m) => [...m, { role: "bloom", text: answer }]);
       await refresh();
     });
-  }
-  async function makePack() {
-    await act("techpack", async () => {
-      const pack = await api("/techpacks", {
-        method: "POST",
-        body: {
-          assetId: packSource.id,
-          title: packTitle,
-          pages: packPages,
-          fit,
-          market,
-          sampleSize,
-          notes: packNotes,
-        },
-      });
-      setOpenPack(pack);
-      await refresh();
-    });
-  }
-  function saveJSON(data, name) {
-    const u = URL.createObjectURL(
-      new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
-    );
-    const a = document.createElement("a");
-    a.href = u;
-    a.download = name;
-    a.click();
-    URL.revokeObjectURL(u);
   }
   function paint(e) {
     if (!painting.current) return;
@@ -1805,246 +1761,20 @@ function App() {
                   <FolderOpen size={16} /> Saved packs
                 </button>
               </div>
-              <div className="techpack-layout">
-                <section className="panel">
-                  <div className="steps">
-                    <span className={packStep === 1 ? "active" : ""}>
-                      01 Source & pages
-                    </span>
-                    <ChevronRight size={15} />
-                    <span className={packStep === 2 ? "active" : ""}>
-                      02 Factory notes
-                    </span>
-                  </div>
-                  {packStep === 1 ? (
-                    <>
-                      <label>Your garment</label>
-                      {packSource ? (
-                        <div className="pack-source">
-                          <img src={packSource.url} alt={packSource.title} />
-                          <div>
-                            <h3>{packSource.title}</h3>
-                            <button
-                              className="text-button"
-                              onClick={() => setPackSource(null)}
-                            >
-                              Change source
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <button
-                          className="upload-zone"
-                          onClick={() => uploader.current.click()}
-                        >
-                          <Upload size={22} />
-                          <strong>Upload a garment image</strong>
-                          <small>
-                            or select one from your workspace on the right
-                          </small>
-                        </button>
-                      )}
-                      <label className="stack-label">
-                        Pack name
-                        <input
-                          value={packTitle}
-                          onChange={(e) => setPackTitle(e.target.value)}
-                          maxLength={100}
-                        />
-                      </label>
-                      <h3 className="subheading">Build your page order</h3>
-                      <p className="muted">
-                        Choose the sections you need. Use the arrows to reorder.
-                      </p>
-                      <div className="page-checks">
-                        {[
-                          ...packPages,
-                          ...PAGE_OPTIONS.filter((p) => !packPages.includes(p)),
-                        ].map((p, i) => (
-                          <div key={p}>
-                            <label>
-                              <input
-                                type="checkbox"
-                                checked={packPages.includes(p)}
-                                onChange={() =>
-                                  setPackPages(
-                                    packPages.includes(p)
-                                      ? packPages.filter((x) => x !== p)
-                                      : [...packPages, p],
-                                  )
-                                }
-                              />
-                              {p}
-                            </label>
-                            {packPages.includes(p) && (
-                              <div className="inline-actions">
-                                <button
-                                  className="icon-button"
-                                  aria-label={"Move " + p + " up"}
-                                  disabled={i === 0}
-                                  onClick={() =>
-                                    setPackPages((a) => {
-                                      const b = [...a];
-                                      [b[i - 1], b[i]] = [b[i], b[i - 1]];
-                                      return b;
-                                    })
-                                  }
-                                >
-                                  ↑
-                                </button>
-                                <button
-                                  className="icon-button"
-                                  aria-label={"Move " + p + " down"}
-                                  disabled={i === packPages.length - 1}
-                                  onClick={() =>
-                                    setPackPages((a) => {
-                                      const b = [...a];
-                                      [b[i + 1], b[i]] = [b[i], b[i + 1]];
-                                      return b;
-                                    })
-                                  }
-                                >
-                                  ↓
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                      <div className="select-grid">
-                        <label>
-                          Fit
-                          <select
-                            value={fit}
-                            onChange={(e) => setFit(e.target.value)}
-                          >
-                            {["Relaxed", "Regular", "Oversized", "Fitted"].map(
-                              (v) => (
-                                <option key={v}>{v}</option>
-                              ),
-                            )}
-                          </select>
-                        </label>
-                        <label>
-                          Sample size
-                          <select
-                            value={sampleSize}
-                            onChange={(e) => setSampleSize(e.target.value)}
-                          >
-                            {["XS", "S", "M", "L", "XL", "Custom / verify"].map(
-                              (v) => (
-                                <option key={v}>{v}</option>
-                              ),
-                            )}
-                          </select>
-                        </label>
-                      </div>
-                      <label className="stack-label">
-                        Market
-                        <input
-                          value={market}
-                          onChange={(e) => setMarket(e.target.value)}
-                          maxLength={100}
-                        />
-                      </label>
-                      <button
-                        className="primary full"
-                        disabled={
-                          !packSource || !packPages.length || !packTitle.trim()
-                        }
-                        onClick={() => setPackStep(2)}
-                      >
-                        Factory notes <ArrowRight size={16} />
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <label htmlFor="factory-notes">
-                        What should your factory know?
-                      </label>
-                      <textarea
-                        id="factory-notes"
-                        rows={8}
-                        value={packNotes}
-                        onChange={(e) => setPackNotes(e.target.value)}
-                        placeholder="Material preferences, intended use, important details, target measurements…"
-                        maxLength={2000}
-                      />
-                      <div className="pack-summary">
-                        <h3>{packTitle}</h3>
-                        <p>
-                          {packPages.length} sections · {fit} fit · Sample{" "}
-                          {sampleSize}
-                        </p>
-                        <p>{packPages.join(" / ")}</p>
-                      </div>
-                      <p className="info-note">
-                        AI draft only. Measurements, composition, costing and
-                        construction are proposals, not measured facts. Review
-                        with a pattern maker before production.
-                      </p>
-                      <div className="generation-cost">
-                        <span>Conservative API reservation</span>
-                        <strong>{money(RESERVATIONS.techpack)}</strong>
-                      </div>
-                      <button
-                        className="primary full"
-                        disabled={
-                          !!busy ||
-                          state.budget.reserved + RESERVATIONS.techpack >
-                            state.budget.limit
-                        }
-                        onClick={makePack}
-                      >
-                        {busy === "techpack" ? (
-                          <LoaderCircle className="spin" size={17} />
-                        ) : (
-                          <FileText size={17} />
-                        )}{" "}
-                        {busy === "techpack"
-                          ? "Preparing your draft…"
-                          : "Generate draft tech pack"}
-                      </button>
-                      <button
-                        className="text-button back"
-                        onClick={() => setPackStep(1)}
-                      >
-                        <ChevronLeft size={14} /> Back to pages
-                      </button>
-                    </>
-                  )}
-                </section>
-                <aside className="panel pack-shelf">
-                  <div className="panel-heading">
-                    <span>CHOOSE A SOURCE</span>
-                    <Shirt size={18} />
-                  </div>
-                  {state.assets.length ? (
-                    <div className="shelf-grid">
-                      {state.assets.map((a) => (
-                        <button
-                          key={a.id}
-                          onClick={() => setPackSource(a)}
-                          className={packSource?.id === a.id ? "selected" : ""}
-                        >
-                          <img src={a.url} alt={a.title} />
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="empty-state">
-                      <Art />
-                      <h3>Start with a garment.</h3>
-                      <p>
-                        Generate a mockup or upload your own design to begin.
-                      </p>
-                      <button className="secondary" onClick={() => studio()}>
-                        Open design studio <ArrowRight size={16} />
-                      </button>
-                    </div>
-                  )}
-                </aside>
-              </div>
+              <TechPackBuilder
+                initialSource={packSource}
+                onSourceConsumed={() => setPackSource(null)}
+                assets={state.assets}
+                budget={state.budget}
+                api={api}
+                onRefresh={refresh}
+                onUpload={() => uploader.current.click()}
+                onError={(text) => setNotice({ error: true, text })}
+                onSaved={async (pack) => {
+                  setOpenPack(pack);
+                  await refresh();
+                }}
+              />
             </>
           )}
           {page === "settings" && (
@@ -2178,7 +1908,10 @@ function App() {
                     </tr>
                     <tr>
                       <td>Claude tech pack</td>
-                      <td>{money(RESERVATIONS.techpack)} / draft</td>
+                      <td>
+                        {money(RESERVATIONS.techpack)} / source image, per
+                        analysis or draft
+                      </td>
                     </tr>
                   </tbody>
                 </table>
@@ -2662,7 +2395,6 @@ function App() {
                       onClick={() => {
                         setPackSource(selected);
                         setSelected(null);
-                        setPackStep(1);
                         go("techpack");
                       }}
                     >
@@ -2807,98 +2539,23 @@ function App() {
         />
       )}
       {openPack && (
-        <div
-          className="modal-backdrop pack-backdrop"
-          onClick={() => setOpenPack(null)}
-        >
-          <section
-            className="modal pack-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Tech pack draft"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="modal-heading no-print">
-              <h2>Production draft</h2>
-              <div className="inline-actions">
-                <button
-                  className="secondary"
-                  onClick={() => saveJSON(openPack, "bloom-techpack.json")}
-                >
-                  <Download size={15} /> JSON
-                </button>
-                <button className="primary" onClick={() => window.print()}>
-                  <FileText size={15} /> Print / PDF
-                </button>
-                <button
-                  className="icon-button"
-                  aria-label="Close tech pack"
-                  onClick={() => setOpenPack(null)}
-                >
-                  <X size={19} />
-                </button>
-              </div>
-            </div>
-            <div className="print-pack">
-              <Logo />
-              <p className="eyebrow">
-                {state.profile.brand} / PRODUCTION DRAFT /{" "}
-                {date(openPack.createdAt)}
-              </p>
-              <h1
-                contentEditable
-                suppressContentEditableWarning
-                onBlur={(e) =>
-                  setOpenPack((p) => ({ ...p, title: e.target.textContent }))
-                }
-              >
-                {openPack.title}
-              </h1>
-              <p className="draft-warning">
-                AI-ASSISTED DRAFT · All specifications must be verified against
-                a physical sample before production.
-              </p>
-              {(openPack.assetUrl ||
-                state.assets.find((a) => a.id === openPack.assetId)?.url) && (
-                <img
-                  className="pack-garment"
-                  src={
-                    openPack.assetUrl ||
-                    state.assets.find((a) => a.id === openPack.assetId)?.url
-                  }
-                  alt="Source garment"
-                />
-              )}
-              <p>{openPack.summary}</p>
-              {openPack.sections.map((s, i) => (
-                <section className="pack-section" key={i}>
-                  <span className="eyebrow">
-                    SECTION {String(i + 1).padStart(2, "0")}
-                  </span>
-                  <h2>{s.title}</h2>
-                  <div
-                    contentEditable
-                    suppressContentEditableWarning
-                    onBlur={(e) =>
-                      setOpenPack((p) => ({
-                        ...p,
-                        sections: p.sections.map((v, n) =>
-                          n === i ? { ...v, content: e.target.innerText } : v,
-                        ),
-                      }))
-                    }
-                  >
-                    {s.content}
-                  </div>
-                </section>
-              ))}
-              <p className="no-print muted">
-                Click a title or section to edit before exporting. Edits are
-                included in JSON / PDF; the saved original remains unchanged.
-              </p>
-            </div>
-          </section>
-        </div>
+        <TechPackDocument
+          key={openPack.id}
+          pack={openPack}
+          latestPack={state.packs.find((p) => p.id === openPack.id)}
+          assets={state.assets}
+          jobs={state.jobs}
+          budget={state.budget}
+          profile={state.profile}
+          api={api}
+          onRefresh={refresh}
+          onClose={() => setOpenPack(null)}
+          onSaved={async (pack) => {
+            setOpenPack(pack);
+            await refresh();
+          }}
+          onError={(text) => setNotice({ error: true, text })}
+        />
       )}
     </>
   );
