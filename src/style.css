@@ -2592,25 +2592,24 @@ td:last-child {
   body {
     background: white !important;
   }
-  body > * {
-    visibility: hidden;
+  body:has(.pack-backdrop) #root > :not(.pack-backdrop) {
+    display: none !important;
   }
-  #root,
-  .pack-backdrop,
-  .pack-modal,
-  .print-pack,
-  .print-pack * {
-    visibility: visible !important;
+  #root {
+    min-height: 0;
   }
   .pack-backdrop {
-    position: absolute !important;
-    inset: 0;
+    position: static !important;
     display: block;
+    min-height: 0;
+    height: auto;
     padding: 0;
     background: white;
     backdrop-filter: none;
   }
   .pack-modal {
+    width: 100%;
+    margin: 0;
     border: 0;
     border-radius: 0;
     padding: 0;
