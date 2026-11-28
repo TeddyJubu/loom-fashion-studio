@@ -4,6 +4,7 @@ let preferences = { drafts: true, theme: true };
 export function setStorageScope(value) {
   scopeReady = true;
   scope = value || "guest";
+  preferences = { drafts: true, theme: true };
   try {
     preferences = {
       drafts: true,
@@ -57,7 +58,7 @@ export function savePrivacy(value) {
         localStorage.removeItem(key);
       if (
         scope === "guest" &&
-        /^(bloom|loom)-(draft|theme|techpack)/.test(key || "") &&
+        /^(bloom|loom)-(studio-draft|draft|theme|techpack)/.test(key || "") &&
         !allowed(key)
       )
         localStorage.removeItem(key);
