@@ -678,9 +678,13 @@ function App() {
                   ? "active"
                   : ""
               }
-              onClick={() =>
-                id === "campaign" || id === "catalog" ? studio(id) : go(id)
-              }
+              onClick={() => {
+                if (id === "campaign" || id === "catalog") {
+                  setMode(id);
+                  setCompare(false);
+                  go("studio");
+                } else go(id);
+              }}
             >
               <Icon size={18} />
               <span>{label}</span>
