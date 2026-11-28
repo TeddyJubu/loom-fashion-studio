@@ -917,9 +917,9 @@ export function TechPackDocument({
             <div className="tp-visual-settings no-print">
               <h3>Illustration setup</h3>
               <p className="muted">
-                Generate one image only when requested. A failed or uncertain
-                request keeps its reservation; it is never automatically
-                retried.
+                Save document edits before requesting an illustration. Generate
+                one image only when requested. A failed or uncertain request
+                keeps its reservation; it is never automatically retried.
               </p>
               <div className="select-grid">
                 <label>
@@ -1126,6 +1126,8 @@ export function TechPackDocument({
                       className="secondary"
                       disabled={
                         !!busy ||
+                        dirty ||
+                        changed ||
                         pending(s.id) ||
                         !currentSource ||
                         s.images.length >= 4 ||
@@ -1133,7 +1135,7 @@ export function TechPackDocument({
                       }
                       onClick={() =>
                         run("illustration", async () => {
-                          const saved = await persist();
+                          const saved = doc;
                           await api("/generate", {
                             method: "POST",
                             body: {
@@ -1209,7 +1211,8 @@ export function TechPackDocument({
           <h3>Ask about this pack</h3>
           <p className="muted">
             The assistant reads the saved pack, reviewed inventory and chosen
-            section. It proposes notes; nothing is applied automatically.
+            section. It proposes notes; nothing is applied automatically. Save
+            document edits before asking.
           </p>
           <label>
             Section
@@ -1238,11 +1241,13 @@ export function TechPackDocument({
             className="secondary"
             disabled={
               question.trim().length < 3 ||
+              dirty ||
+              changed ||
               !affordable(budget, RESERVATIONS.assistant)
             }
             onClick={() =>
               run("assistant", async () => {
-                const saved = await persist();
+                const saved = doc;
                 setAdvice(null);
                 const reply = await api(`/techpacks/${saved.id}/assistant`, {
                   method: "POST",
