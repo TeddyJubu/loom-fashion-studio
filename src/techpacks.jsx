@@ -146,6 +146,8 @@ export function TechPackBuilder({
       sampleSize: "M",
       notes: "",
       garments: [],
+      analysis: null,
+      inventoryBeforeAnalysis: null,
       ...d,
     };
   });
@@ -195,8 +197,8 @@ export function TechPackBuilder({
       setBusy("");
     }
   };
-  const input = { ...draft, assetIds: draft.ids };
-  delete input.ids;
+  const { ids, analysis, inventoryBeforeAnalysis, ...config } = draft;
+  const input = { ...config, assetIds: ids };
   const valid =
     selected.length > 0 &&
     !missing &&
@@ -293,7 +295,7 @@ export function TechPackBuilder({
                 method: "POST",
                 body: { assetIds: draft.ids },
               });
-              update({ garments: result.garments });
+              update({ analysis: result.garments });
             })
           }
         >
@@ -304,6 +306,67 @@ export function TechPackBuilder({
           )}{" "}
           Analyze garments · reserve {money(cost)}
         </button>
+        {analysis && (
+          <aside className="tp-item">
+            <h3>Review analysis proposal</h3>
+            <p>
+              Your reviewed inventory is unchanged. Use this proposal only if
+              you want to replace it.
+            </p>
+            {analysis.map((g) => (
+              <article key={g.id}>
+                <h4>
+                  {g.name} · {g.category}
+                </h4>
+                <p>{g.construction}</p>
+                <p>{g.fabric}</p>
+                <p>{g.notes}</p>
+              </article>
+            ))}
+            <div className="inline-actions">
+              <button
+                className="secondary"
+                disabled={
+                  !!busy || analysis.some((g) => !draft.ids.includes(g.assetId))
+                }
+                onClick={() =>
+                  update({
+                    inventoryBeforeAnalysis: draft.garments,
+                    garments: analysis,
+                    analysis: null,
+                  })
+                }
+              >
+                Replace inventory with this proposal
+              </button>
+              <button
+                className="text-button"
+                disabled={!!busy}
+                onClick={() => update({ analysis: null })}
+              >
+                Keep current inventory
+              </button>
+            </div>
+          </aside>
+        )}
+        {inventoryBeforeAnalysis && (
+          <button
+            className="text-button"
+            disabled={!!busy}
+            onClick={() =>
+              update({
+                garments: inventoryBeforeAnalysis.map((g) =>
+                  draft.ids.includes(g.assetId)
+                    ? g
+                    : { ...g, assetId: "", previousAssetId: g.assetId },
+                ),
+                inventoryBeforeAnalysis: null,
+              })
+            }
+          >
+            Undo last analysis replacement
+          </button>
+        )}
         <fieldset disabled={!!busy}>
           <Inventory
             garments={draft.garments}
