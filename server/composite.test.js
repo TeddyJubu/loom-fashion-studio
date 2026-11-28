@@ -103,3 +103,32 @@ test("original transparent pixels cannot become opaque when the remover covers t
   assert.equal(output[9], Math.round((200 * 128 + 10 * 127) / 255));
   assert.equal(result.protectedPixels, 6);
 });
+
+test("a well-isolated translucent subject does not require opaque pixels", async () => {
+  const original = await sharp({
+    create: {
+      width: 16,
+      height: 12,
+      channels: 4,
+      background: { r: 200, g: 100, b: 50, alpha: 0.5 },
+    },
+  })
+    .png()
+    .toBuffer();
+  const rgba = Buffer.alloc(16 * 12 * 4);
+  for (let p = 60; p <= 120; p++) rgba.set([255, 0, 255, 255], p * 4);
+  const cutout = await sharp(rgba, {
+    raw: { width: 16, height: 12, channels: 4 },
+  })
+    .png()
+    .toBuffer();
+  const background = await sharp({
+    create: { width: 16, height: 12, channels: 3, background: "white" },
+  })
+    .png()
+    .toBuffer();
+  const result = await compositeProtectedSubject(original, cutout, background);
+  assert.equal(result.protectedPixels, 0);
+  const output = await sharp(result.image).raw().toBuffer();
+  assert.equal(output[60 * 3], Math.round((200 * 128 + 255 * 127) / 255));
+});
