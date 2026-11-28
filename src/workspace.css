@@ -467,6 +467,11 @@
   .filter-bar.workspace-filters select {
     width: 100%;
   }
+  .filter-bar.workspace-filters .search-field {
+    grid-column: 1 / -1;
+    min-width: 0;
+    max-width: 100%;
+  }
   .filter-bar.workspace-filters .secondary {
     font-size: 12px;
     min-height: 40px;
