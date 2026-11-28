@@ -189,7 +189,7 @@ app.delete("/api/assets/:id", (req, res) => {
   db.prepare("DELETE FROM assets WHERE id=?").run(req.params.id);
   res.json({ ok: true });
 });
-app.post("/api/uploads", (req, res) => {
+app.post("/api/uploads", async (req, res) => {
   const body = z
     .object({ name: z.string().max(100), data: z.string().max(11500000) })
     .parse(req.body);
@@ -216,6 +216,11 @@ app.post("/api/uploads", (req, res) => {
     return res
       .status(400)
       .json({ error: "Image data does not match its file type." });
+  try {
+    await sharp(buffer, { limitInputPixels: 16000000 }).metadata();
+  } catch {
+    return res.status(400).json({ error: "Choose a valid image no larger than 16 megapixels. Resize large photos before uploading." });
+  }
   const id = randomUUID(),
     file = `${id}.${match[1]}`;
   fs.writeFileSync(path.join(dataDir, "media", file), buffer);
