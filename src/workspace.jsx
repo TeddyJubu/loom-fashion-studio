@@ -449,6 +449,12 @@ export function WorkspaceGallery({
   const collections = [...state.collections].sort(
     (a, b) => (a.position ?? 100000) - (b.position ?? 100000),
   );
+  const matchingCollections = collections.filter((c) =>
+    c.name.toLowerCase().includes(query.toLowerCase()),
+  );
+  const matchingPacks = state.packs.filter((p) =>
+    p.title.toLowerCase().includes(query.toLowerCase()),
+  );
   const bulk = (action, collectionId) =>
     task.run(async () => {
       if (
@@ -520,17 +526,21 @@ export function WorkspaceGallery({
             className="inline-actions collection-form"
             onSubmit={(e) => {
               e.preventDefault();
-              task.run(async () => {
-                if (editing)
-                  await api(`/collections/${editing}`, {
-                    method: "PATCH",
-                    body: { name },
-                  });
-                else await post(api, "/collections", { name });
-                setName("");
-                setEditing(null);
-                await onRefresh();
-              });
+              task.run(
+                async () => {
+                  if (editing)
+                    await api(`/collections/${editing}`, {
+                      method: "PATCH",
+                      body: { name },
+                    });
+                  else await post(api, "/collections", { name });
+                  setName("");
+                  setEditing(null);
+                  onQueryChange("");
+                  await onRefresh();
+                },
+                editing ? "Collection renamed." : "Collection created.",
+              );
             }}
           >
             <input
@@ -558,114 +568,134 @@ export function WorkspaceGallery({
             )}
           </form>
           <div className="collection-grid">
-            {collections
-              .filter((c) => c.name.toLowerCase().includes(query.toLowerCase()))
-              .map((c, index) => (
-                <article className="panel collection-tile" key={c.id}>
+            {matchingCollections.map((c) => (
+              <article className="panel collection-tile" key={c.id}>
+                <button
+                  className="collection-open"
+                  onClick={() => {
+                    setCollection(c.id);
+                    onQueryChange("");
+                    setTab("all-assets");
+                  }}
+                >
+                  <h2>{c.name}</h2>
+                  <p>
+                    {state.assets.filter((a) => a.collectionId === c.id).length}{" "}
+                    images
+                  </p>
+                </button>
+                <div className="inline-actions">
                   <button
-                    className="collection-open"
+                    className="secondary"
                     onClick={() => {
-                      setCollection(c.id);
-                      onQueryChange("");
-                      setTab("all-assets");
+                      setEditing(c.id);
+                      setName(c.name);
                     }}
                   >
-                    <h2>{c.name}</h2>
-                    <p>
-                      {
-                        state.assets.filter((a) => a.collectionId === c.id)
-                          .length
-                      }{" "}
-                      images
-                    </p>
+                    Rename
                   </button>
-                  <div className="inline-actions">
-                    <button
-                      className="secondary"
-                      onClick={() => {
-                        setEditing(c.id);
-                        setName(c.name);
-                      }}
-                    >
-                      Rename
-                    </button>
-                    <button
-                      className="icon-button"
-                      aria-label={`Share ${c.name}`}
-                      onClick={() => onShare({ type: "collection", id: c.id })}
-                    >
-                      <Share2 size={16} />
-                    </button>
-                    <button
-                      className="icon-button"
-                      disabled={collections.indexOf(c) === 0 || task.busy}
-                      aria-label={`Move ${c.name} up`}
-                      onClick={() => reorder(collections.indexOf(c), -1)}
-                    >
-                      <ArrowUp size={16} />
-                    </button>
-                    <button
-                      className="icon-button"
-                      disabled={
-                        collections.indexOf(c) === collections.length - 1 ||
-                        task.busy
-                      }
-                      aria-label={`Move ${c.name} down`}
-                      onClick={() => reorder(collections.indexOf(c), 1)}
-                    >
-                      <ArrowDown size={16} />
-                    </button>
-                    <button
-                      className="icon-button"
-                      aria-label={`Delete ${c.name}`}
-                      disabled={task.busy}
-                      onClick={() =>
-                        task.run(async () => {
-                          if (
-                            !confirm(
-                              "Delete this collection? Its images will remain in My work.",
-                            )
+                  <button
+                    className="icon-button"
+                    aria-label={`Share ${c.name}`}
+                    onClick={() => onShare({ type: "collection", id: c.id })}
+                  >
+                    <Share2 size={16} />
+                  </button>
+                  <button
+                    className="icon-button"
+                    disabled={collections.indexOf(c) === 0 || task.busy}
+                    aria-label={`Move ${c.name} up`}
+                    onClick={() => reorder(collections.indexOf(c), -1)}
+                  >
+                    <ArrowUp size={16} />
+                  </button>
+                  <button
+                    className="icon-button"
+                    disabled={
+                      collections.indexOf(c) === collections.length - 1 ||
+                      task.busy
+                    }
+                    aria-label={`Move ${c.name} down`}
+                    onClick={() => reorder(collections.indexOf(c), 1)}
+                  >
+                    <ArrowDown size={16} />
+                  </button>
+                  <button
+                    className="icon-button"
+                    aria-label={`Delete ${c.name}`}
+                    disabled={task.busy}
+                    onClick={() =>
+                      task.run(async () => {
+                        if (
+                          !confirm(
+                            "Delete this collection? Its images will remain in My work.",
                           )
-                            return;
-                          await api(`/collections/${c.id}`, {
-                            method: "DELETE",
-                          });
-                          if (collection === c.id) setCollection("all");
-                          await onRefresh();
-                        })
-                      }
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
-                </article>
-              ))}
+                        )
+                          return;
+                        await api(`/collections/${c.id}`, {
+                          method: "DELETE",
+                        });
+                        if (collection === c.id) setCollection("all");
+                        await onRefresh();
+                      })
+                    }
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              </article>
+            ))}
+            {!matchingCollections.length && (
+              <div className="empty-state">
+                <p>
+                  {query
+                    ? "No collections match this search."
+                    : "No collections yet. Create one above."}
+                </p>
+                {query && (
+                  <button
+                    className="secondary"
+                    onClick={() => onQueryChange("")}
+                  >
+                    Clear search
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </>
       ) : tab === "techpacks" ? (
         <div className="collection-grid">
-          {state.packs
-            .filter((p) => p.title.toLowerCase().includes(query.toLowerCase()))
-            .map((p) => (
-              <article className="panel" key={p.id}>
-                <button
-                  className="collection-open"
-                  onClick={() => onOpenPack(p)}
-                >
-                  <h2>{p.title}</h2>
-                  <p>
-                    {p.sections.length} sections · {date(p.createdAt)}
-                  </p>
+          {matchingPacks.map((p) => (
+            <article className="panel" key={p.id}>
+              <button className="collection-open" onClick={() => onOpenPack(p)}>
+                <h2>{p.title}</h2>
+                <p>
+                  {p.sections.length} sections · {date(p.createdAt)}
+                </p>
+              </button>
+              <button
+                className="text-button"
+                onClick={() => onShare({ type: "pack", id: p.id })}
+              >
+                <Share2 size={15} /> Share snapshot
+              </button>
+            </article>
+          ))}
+          {!matchingPacks.length && (
+            <div className="empty-state">
+              <p>
+                {query
+                  ? "No tech packs match this search."
+                  : "No packs yet. Start one in Tech packs."}
+              </p>
+              {query && (
+                <button className="secondary" onClick={() => onQueryChange("")}>
+                  Clear search
                 </button>
-                <button
-                  className="text-button"
-                  onClick={() => onShare({ type: "pack", id: p.id })}
-                >
-                  <Share2 size={15} /> Share snapshot
-                </button>
-              </article>
-            ))}
-          {!state.packs.length && <p>No packs yet. Start one in Tech packs.</p>}
+              )}
+            </div>
+          )}
         </div>
       ) : tab === "shares" ? (
         <section className="panel">
