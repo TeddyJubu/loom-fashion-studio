@@ -140,6 +140,7 @@ function Inventory({ garments, sources, onChange }) {
 
 export function TechPackBuilder({
   initialSource,
+  onSourceConsumed,
   assets,
   budget,
   api,
@@ -172,7 +173,14 @@ export function TechPackBuilder({
   const update = (patch) => setDraft((d) => ({ ...d, ...patch }));
   const addSource = (a) => setDraft((d) => addPackSource(d, a, uid()));
   useEffect(() => {
-    if (initialSource) addSource(initialSource);
+    if (initialSource) {
+      if (!draft.ids.includes(initialSource.id) && draft.ids.length >= 4)
+        onError(
+          "This draft already has four source views. Remove one, then choose the new image from the workspace.",
+        );
+      else addSource(initialSource);
+      onSourceConsumed();
+    }
   }, [initialSource?.id]);
   useEffect(() => {
     try {

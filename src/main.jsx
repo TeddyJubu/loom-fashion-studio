@@ -1763,6 +1763,7 @@ function App() {
               </div>
               <TechPackBuilder
                 initialSource={packSource}
+                onSourceConsumed={() => setPackSource(null)}
                 assets={state.assets}
                 budget={state.budget}
                 api={api}
