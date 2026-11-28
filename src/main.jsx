@@ -572,7 +572,7 @@ function App() {
         );
         c.width = Math.max(1, Math.round(img.naturalWidth * scale));
         c.height = Math.max(1, Math.round(img.naturalHeight * scale));
-        c.getContext("2d").drawImage(img, 0, 0);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
       };
       img.src = selected.url;
     }, 30);
