@@ -32,6 +32,13 @@ export function installWorkspace(app, { db, ledger, store, dataDir }) {
     if (!item) fail(404, "Library resource not found.");
     return item;
   };
+  app.delete("/api/history", (req, res) => {
+    const finished = all("jobs").filter((j) =>
+      ["completed", "failed"].includes(j.status),
+    );
+    transaction(() => finished.forEach((j) => del("jobs", j.id)));
+    res.json({ cleared: finished.length });
+  });
   app.get("/api/library", (req, res) =>
     res.json({
       items: LIBRARY,
@@ -105,28 +112,26 @@ export function installWorkspace(app, { db, ledger, store, dataDir }) {
     await sharp(Buffer.from(librarySvg(item)))
       .png()
       .toFile(path.join(dataDir, "media", `${id}.png`));
-    res
-      .status(201)
-      .json(
-        put("assets", {
-          id,
-          title: item.title,
-          mode: item.mode,
-          kind:
-            item.category === "avatar"
-              ? "avatar"
-              : item.category === "fabric"
-                ? "fabric"
-                : ["graphic", "brushes"].includes(item.category)
-                  ? "graphic"
-                  : "garment",
-          url: `/media/${id}.png`,
-          libraryId: item.id,
-          license: item.license,
-          prompt: item.prompt,
-          createdAt: now(),
-        }),
-      );
+    res.status(201).json(
+      put("assets", {
+        id,
+        title: item.title,
+        mode: item.mode,
+        kind:
+          item.category === "avatar"
+            ? "avatar"
+            : item.category === "fabric"
+              ? "fabric"
+              : ["graphic", "brushes"].includes(item.category)
+                ? "graphic"
+                : "garment",
+        url: `/media/${id}.png`,
+        libraryId: item.id,
+        license: item.license,
+        prompt: item.prompt,
+        createdAt: now(),
+      }),
+    );
   });
   app.post("/api/assets/bulk", (req, res) => {
     const body = z
@@ -255,16 +260,14 @@ export function installWorkspace(app, { db, ledger, store, dataDir }) {
         message: z.string().trim().min(5).max(3000),
       })
       .parse(req.body);
-    res
-      .status(201)
-      .json(
-        put("feedback", {
-          ...body,
-          id: randomUUID(),
-          createdAt: now(),
-          status: "saved-locally",
-        }),
-      );
+    res.status(201).json(
+      put("feedback", {
+        ...body,
+        id: randomUUID(),
+        createdAt: now(),
+        status: "saved-locally",
+      }),
+    );
   });
   const safeAsset = (a) => ({
     id: a.id,

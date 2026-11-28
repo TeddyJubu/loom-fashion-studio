@@ -1926,6 +1926,32 @@ function App({ account, initialState }) {
                 <X size={19} />
               </button>
             </div>
+            {state.jobs.some((j) =>
+              ["completed", "failed"].includes(j.status),
+            ) && (
+              <div className="inline-actions">
+                <button
+                  className="text-button danger"
+                  disabled={!!busy}
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        "Clear finished generation history? Saved designs, tech packs and spending totals stay unchanged. In-progress jobs are kept.",
+                      )
+                    )
+                      act("clear-history", async () => {
+                        await api("/history", { method: "DELETE" });
+                        await refresh();
+                        setNotice({
+                          text: "Finished history cleared. Your saved work and spending totals are unchanged.",
+                        });
+                      });
+                  }}
+                >
+                  <Trash2 size={14} /> Clear finished history
+                </button>
+              </div>
+            )}
             {state.jobs.length ? (
               state.jobs.map((j) => (
                 <div className="job-row" key={j.id}>

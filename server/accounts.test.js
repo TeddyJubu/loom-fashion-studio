@@ -162,6 +162,69 @@ test("private workspaces, resource handoffs, sharing and account recovery preser
     },
   );
   await t.test(
+    "history cleanup is owner-scoped and keeps active jobs, saved work and every reservation",
+    async () => {
+      const fixtures = new DatabaseSync(
+        path.join(dir, "private-data", "studio.sqlite"),
+      );
+      const keys = [];
+      try {
+        for (const ownerId of [userA.user.id, userB.user.id, "guest"])
+          for (const status of ["completed", "failed", "running", "queued"]) {
+            const id = `history-${status}`;
+            const key = ownerId === "guest" ? id : `${ownerId}:${id}`;
+            keys.push(key);
+            fixtures
+              .prepare("INSERT INTO jobs(id,body) VALUES(?,?)")
+              .run(
+                key,
+                JSON.stringify({
+                  id,
+                  ownerId,
+                  status,
+                  prompt: "History fixture",
+                  mode: "mockup",
+                  createdAt: "2026-01-01",
+                }),
+              );
+          }
+        const before = await a.state();
+        const reservations = ledger
+          .prepare("SELECT * FROM usage ORDER BY id")
+          .all();
+        assert.deepEqual(await (await a.request("/history", "DELETE")).json(), {
+          cleared: 2,
+        });
+        const after = await a.state();
+        assert.deepEqual(after.jobs.map((j) => j.status).sort(), [
+          "queued",
+          "running",
+        ]);
+        for (const key of [
+          "assets",
+          "packs",
+          "collections",
+          "orders",
+          "budget",
+        ])
+          assert.deepEqual(after[key], before[key]);
+        assert.equal((await b.state()).jobs.length, 4);
+        assert.equal((await guest.state()).jobs.length, 4);
+        assert.deepEqual(
+          ledger.prepare("SELECT * FROM usage ORDER BY id").all(),
+          reservations,
+        );
+        assert.deepEqual(await (await a.request("/history", "DELETE")).json(), {
+          cleared: 0,
+        });
+      } finally {
+        for (const key of keys)
+          fixtures.prepare("DELETE FROM jobs WHERE id=?").run(key);
+        fixtures.close();
+      }
+    },
+  );
+  await t.test(
     "bulk validation is atomic; downloads and free resource receipts never reserve spend",
     async () => {
       const other = await (

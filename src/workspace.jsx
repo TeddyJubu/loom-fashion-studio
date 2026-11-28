@@ -1900,7 +1900,7 @@ export function MorePage({ state, api, onRefresh, onNavigate }) {
               onClick={() =>
                 task.run(
                   async () => savePrivacy(privacy),
-                  "Privacy choices saved. Disabled local history has been cleared.",
+                  "Privacy choices saved. Disabled drafts and theme preferences have been cleared.",
                 )
               }
             >
