@@ -476,13 +476,47 @@ export function CompositionEditor({
     textY: 75,
     ...initial,
   });
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(false),
+    [dirty, setDirty] = useState(false),
+    [rendered, setRendered] = useState(false);
   const canvas = useRef(),
     images = useRef({}),
     drag = useRef(false);
   function update(field, value) {
+    setDirty(true);
     setRecipe((r) => ({ ...r, [field]: value }));
   }
+  const close = () => {
+    if (
+      !busy &&
+      (!dirty ||
+        confirm(
+          "Close without saving your composition? You can download a PNG first.",
+        ))
+    )
+      onClose();
+  };
+  useEffect(() => {
+    const beforeUnload = (e) => {
+      if (dirty) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    const escape = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        close();
+      }
+    };
+    window.addEventListener("beforeunload", beforeUnload);
+    window.addEventListener("keydown", escape, true);
+    return () => {
+      window.removeEventListener("beforeunload", beforeUnload);
+      window.removeEventListener("keydown", escape, true);
+    };
+  }, [dirty, busy, onClose]);
   useEffect(() => {
     let live = true;
     setReady(false);
@@ -534,6 +568,7 @@ export function CompositionEditor({
         c.width * 0.95,
       );
     }
+    setRendered(true);
   }, [ready, recipe]);
   async function save() {
     try {
@@ -558,7 +593,7 @@ export function CompositionEditor({
     ["fontSize", "Text size", 8, 200],
   ];
   return (
-    <div className="modal-backdrop composition-backdrop" onClick={onClose}>
+    <div className="modal-backdrop composition-backdrop" onClick={close}>
       <section
         className="workflow-modal composition-modal"
         role="dialog"
@@ -570,7 +605,7 @@ export function CompositionEditor({
           <h2>Place your artwork</h2>
           <button
             className="icon-button"
-            onClick={onClose}
+            onClick={close}
             aria-label="Close placement editor"
           >
             <X size={20} />
@@ -587,6 +622,7 @@ export function CompositionEditor({
               }}
               onPointerMove={(e) => {
                 if (!drag.current) return;
+                setDirty(true);
                 const rect = e.currentTarget.getBoundingClientRect();
                 setRecipe((r) => ({
                   ...r,
@@ -662,6 +698,18 @@ export function CompositionEditor({
               onClick={save}
             >
               Save composition
+            </button>
+            <button
+              className="secondary"
+              disabled={!rendered}
+              onClick={() => {
+                const a = document.createElement("a");
+                a.href = canvas.current.toDataURL("image/png");
+                a.download = "bloom-composition.png";
+                a.click();
+              }}
+            >
+              Download PNG
             </button>
             <small>
               Local composition · no AI charge. For AI integration, use the
