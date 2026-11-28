@@ -476,11 +476,14 @@ export function CompositionEditor({
     textY: 75,
     ...initial,
   });
-  const [ready, setReady] = useState(false),
+  const [loaded, setLoaded] = useState(null),
     [dirty, setDirty] = useState(false),
-    [rendered, setRendered] = useState(false);
+    [renderedKey, setRenderedKey] = useState("");
+  const imageKey = JSON.stringify([source.url, recipe.graphicId]);
+  const renderKey = JSON.stringify([imageKey, recipe]);
+  const ready = loaded?.key === imageKey;
+  const rendered = ready && renderedKey === renderKey;
   const canvas = useRef(),
-    images = useRef({}),
     drag = useRef(false);
   function update(field, value) {
     setDirty(true);
@@ -518,8 +521,8 @@ export function CompositionEditor({
     };
   }, [dirty, busy, onClose]);
   useEffect(() => {
+    if (ready) return;
     let live = true;
-    setReady(false);
     Promise.all([
       loadImage(source.url),
       recipe.graphicId
@@ -528,19 +531,18 @@ export function CompositionEditor({
     ])
       .then(([base, graphic]) => {
         if (!live) return;
-        images.current = { base, graphic };
-        setReady(true);
+        setLoaded({ key: imageKey, base, graphic });
       })
       .catch((e) => live && onError(e.message));
     return () => {
       live = false;
     };
-  }, [source.url, recipe.graphicId]);
+  }, [imageKey]);
   useEffect(() => {
     if (!ready) return;
     const c = canvas.current,
       ctx = c.getContext("2d"),
-      { base, graphic } = images.current;
+      { base, graphic } = loaded;
     const factor = Math.min(
       1,
       2048 / Math.max(base.naturalWidth, base.naturalHeight),
@@ -568,9 +570,10 @@ export function CompositionEditor({
         c.width * 0.95,
       );
     }
-    setRendered(true);
-  }, [ready, recipe]);
+    setRenderedKey(renderKey);
+  }, [ready, recipe, loaded]);
   async function save() {
+    if (!rendered) return;
     try {
       await onSave({
         name: `${source.title} — composition`.slice(0, 100),
@@ -693,7 +696,7 @@ export function CompositionEditor({
             <button
               className="primary"
               disabled={
-                !ready || busy || (!recipe.graphicId && !recipe.text.trim())
+                !rendered || busy || (!recipe.graphicId && !recipe.text.trim())
               }
               onClick={save}
             >
