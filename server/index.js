@@ -8,6 +8,7 @@ import { z } from "zod";
 import sharp from "sharp";
 import { MODELS, RESERVATIONS, imageReservation } from "../models.js";
 import { imageRequest, referenceImageSize } from "./image-models.js";
+import { falFailure } from "./fal-errors.js";
 import { compositeProtectedSubject } from "./composite.js";
 import {
   generationSchema,
@@ -84,7 +85,8 @@ async function falJson(url, options = {}) {
     },
     signal: AbortSignal.timeout(60000),
   });
-  if (!response.ok) throw new Error(`fal request failed (${response.status})`);
+  if (!response.ok)
+    throw falFailure(response.status, await response.json().catch(() => null));
   return response.json();
 }
 async function runFal(endpoint, input, jobId) {
@@ -222,12 +224,10 @@ app.post("/api/uploads", async (req, res) => {
   try {
     await sharp(buffer, { limitInputPixels: 16000000 }).metadata();
   } catch {
-    return res
-      .status(400)
-      .json({
-        error:
-          "Choose a valid image no larger than 16 megapixels. Resize large photos before uploading.",
-      });
+    return res.status(400).json({
+      error:
+        "Choose a valid image no larger than 16 megapixels. Resize large photos before uploading.",
+    });
   }
   const id = randomUUID(),
     file = `${id}.${match[1]}`;
@@ -398,8 +398,7 @@ app.post("/api/generate", async (req, res) => {
       put("jobs", {
         ...get("jobs", job.id),
         status: "failed",
-        error:
-          "Generation failed. Check your fal balance, model access, or prompt, then try again. Budget reservation retained for safety.",
+        error: `${e.publicMessage || "Generation failed. The image was not saved."} Budget reservation retained for safety.`,
       });
     } finally {
       activeJobs--;
