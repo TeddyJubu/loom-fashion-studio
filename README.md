@@ -1,0 +1,41 @@
+# Loom Fashion Studio
+
+An original AI fashion workbench built with React, Express, SQLite, fal.ai and Claude. The illustrations, interface and branding are original. This is a shared first-version studio, not a copy of another app's assets or source.
+
+## Run
+
+Requires Node 24 (uses built-in `node:sqlite`).
+
+```sh
+npm ci
+npm run build
+FAL_KEY=... ANTHROPIC_API_KEY=... DATA_DIR=/absolute/persistent/loom-data npm start
+```
+
+Use environment variables or a secret manager; do not commit keys. For local development, start the API with `npm start` and Vite with `npm run dev` (proxies `/api` and `/media` to port 3000). Production serves the Vite build on `PORT` (default 3000). Keep `DATA_DIR` outside build output; back up its database and media together.
+
+## Workflows
+
+- Mockup, technical flat, fabric, graphic, campaign, e-commerce, avatar, and approximate multi-view contact sheets.
+- Prompt-only images: `fal-ai/flux/schnell`. Image-guided edits: `fal-ai/flux-kontext/dev`. One image reference per generation, 1–4 outputs.
+- Original concept library, uploads, persistent asset gallery, favorites, collections, search and filtering, generation history and errors.
+- Side-by-side comparison of the latest two outputs. Brush annotations become an image-guided reference, not a true masked-inpainting operation.
+- Claude Haiku 4.5 prompt refinement, fashion advice, and vision-assisted draft tech packs with ordered sections, fit, sample size, market and factory notes. Edit the exported copy, download JSON, or Print / PDF.
+- Shared brand profile, theme preference, provider status, transparent usage and help.
+
+## Budget
+
+Every paid operation reserves a conservative ceiling in a SQLite transaction before calling a provider. Default and maximum allowance: **$5 for this workspace**. Failed/uncertain requests retain reservations. No automatic retries. Image ceilings are $0.02 per Schnell image and $0.10 per Kontext image. Claude ceilings are $0.03 per assistant call and $0.10 per tech pack, with a 16k input-token limit and bounded outputs. This is a protective allowance, not a reconciled provider invoice; spending outside Loom is not tracked. Raising the code-enforced ceiling requires explicit owner permission.
+
+## First-version boundaries
+
+- The hosting proxy controls access. All authorized session viewers share the same workspace; no separate email/password accounts, multi-tenancy, password reset, billing, Stripe/Shopify integration or commercial asset marketplace.
+- Multi-view is a generated **2D sheet**, not true 360° or 3D. Garment preservation and exact graphic placement are not guaranteed.
+- AI tech packs are **drafts**; never measured or approved manufacturing instructions. Verify every measurement, composition and construction detail with a sample and manufacturer.
+- The inspiration library contains four original vector studies, not paid assets or downloadable Procreate brushes.
+- Jobs run in the server process. Interrupted jobs are marked failed on restart rather than resubmitted and charged again.
+- Media remains on disk after gallery deletion so existing draft exports do not lose their image references. This is not a secure-erasure or user-account deletion workflow.
+
+## Checks
+
+`npm test` covers budget atomicity/cap handling and generation validation. `npm run build` checks the frontend production bundle. See `.github/workflows/ci.yml` for reproducible CI.
