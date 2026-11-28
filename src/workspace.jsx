@@ -1105,14 +1105,8 @@ export function AccountPage({
   );
 }
 
-export function AccountSettings({
-  account,
-  state,
-  api,
-  onRefresh,
-  onUpload,
-  onAccount,
-}) {
+export function AccountSettings({ account, state, api, onRefresh, onAccount }) {
+  const logoInput = useRef();
   const p = state.profile,
     [form, setForm] = useState({
       name: p.name || "",
@@ -1216,7 +1210,45 @@ export function AccountSettings({
               ))}
             </select>
           </label>
-          <button className="secondary" type="button" onClick={onUpload}>
+          <input
+            ref={logoInput}
+            type="file"
+            hidden
+            accept="image/png,image/jpeg,image/webp"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (!file) return;
+              task.run(async () => {
+                if (
+                  !["image/png", "image/jpeg", "image/webp"].includes(
+                    file.type,
+                  ) ||
+                  file.size > 8 * 1024 * 1024
+                )
+                  throw new Error("Choose a PNG, JPEG or WebP under 8 MB.");
+                const data = await new Promise((resolve, reject) => {
+                  const reader = new FileReader();
+                  reader.onload = () => resolve(reader.result);
+                  reader.onerror = reject;
+                  reader.readAsDataURL(file);
+                });
+                const asset = await post(api, "/uploads", {
+                  name: file.name,
+                  data,
+                  kind: "base",
+                });
+                setForm((f) => ({ ...f, logoAssetId: asset.id }));
+                await onRefresh();
+              }, "Logo uploaded. Save your profile to apply it.");
+            }}
+          />
+          <button
+            className="secondary"
+            type="button"
+            disabled={task.busy}
+            onClick={() => logoInput.current.click()}
+          >
             Upload logo image
           </button>
         </div>
