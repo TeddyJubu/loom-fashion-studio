@@ -68,3 +68,38 @@ test("invalid segmentation cannot silently become a creative edit", async () => 
     /isolate a subject/,
   );
 });
+
+test("original transparent pixels cannot become opaque when the remover covers them", async () => {
+  const pixels = Buffer.alloc(4 * 4 * 4);
+  const mask = Buffer.alloc(4 * 4 * 4);
+  for (let p = 0; p < 16; p++) {
+    pixels.set([200, 100, 50, p === 2 ? 0 : p === 3 ? 128 : 255], p * 4);
+    mask.set([255, 0, 255, p < 8 ? 255 : 0], p * 4);
+  }
+  const original = await sharp(pixels, {
+    raw: { width: 4, height: 4, channels: 4 },
+  })
+    .png()
+    .toBuffer();
+  const cutout = await sharp(mask, {
+    raw: { width: 4, height: 4, channels: 4 },
+  })
+    .png()
+    .toBuffer();
+  const background = await sharp({
+    create: {
+      width: 4,
+      height: 4,
+      channels: 3,
+      background: { r: 10, g: 30, b: 60 },
+    },
+  })
+    .png()
+    .toBuffer();
+  const result = await compositeProtectedSubject(original, cutout, background);
+  const output = await sharp(result.image).raw().toBuffer();
+  assert.deepEqual([...output.subarray(6, 9)], [10, 30, 60]);
+  assert.deepEqual([...output.subarray(0, 3)], [200, 100, 50]);
+  assert.equal(output[9], Math.round((200 * 128 + 10 * 127) / 255));
+  assert.equal(result.protectedPixels, 6);
+});

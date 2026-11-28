@@ -3,12 +3,12 @@ import sharp from "sharp";
 // Use only the remover's alpha channel. Its generated RGB never touches the
 // garment: opaque subject pixels come directly from the decoded original.
 export async function compositeProtectedSubject(original, cutout, background) {
-  const { data: rgb, info } = await sharp(original, {
+  const { data: rgba, info } = await sharp(original, {
     limitInputPixels: 16000000,
   })
     .rotate()
     .toColourspace("srgb")
-    .removeAlpha()
+    .ensureAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
   const { width, height } = info;
@@ -27,19 +27,20 @@ export async function compositeProtectedSubject(original, cutout, background) {
     .removeAlpha()
     .raw()
     .toBuffer();
-  const output = Buffer.alloc(rgb.length);
+  const output = Buffer.alloc(width * height * 3);
   let protectedPixels = 0;
   for (let p = 0; p < alpha.length; p++) {
     // Near-opaque mask interiors remain exact; blend only the subject edge.
-    const a = alpha[p] >= 250 ? 255 : alpha[p] <= 5 ? 0 : alpha[p];
+    const mask = alpha[p] >= 250 ? 255 : alpha[p] <= 5 ? 0 : alpha[p];
+    const a = Math.round((mask * rgba[p * 4 + 3]) / 255);
     alpha[p] = a;
     if (a === 255) protectedPixels++;
     for (let c = 0; c < 3; c++) {
       const offset = p * 3 + c;
       output[offset] =
         a === 255
-          ? rgb[offset]
-          : Math.round((rgb[offset] * a + bg[offset] * (255 - a)) / 255);
+          ? rgba[p * 4 + c]
+          : Math.round((rgba[p * 4 + c] * a + bg[offset] * (255 - a)) / 255);
     }
   }
   const pixels = width * height;

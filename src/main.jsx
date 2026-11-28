@@ -406,7 +406,13 @@ function App() {
     return () => window.removeEventListener("keydown", handler);
   }, []);
   async function act(label, fn) {
-    if (busy) return;
+    if (busy) {
+      setNotice({
+        error: true,
+        text: "Another action is running. Wait for it to finish before trying this action.",
+      });
+      return;
+    }
     setBusy(label);
     try {
       return await fn();
@@ -2279,7 +2285,9 @@ function App() {
                       onClick={() => {
                         studio(
                           "campaign",
-                          "Create an editorial photograph using this garment.",
+                          backgroundOnly
+                            ? "Empty sunlit editorial studio, warm textured backdrop, open foreground, no people or products."
+                            : "Create an editorial photograph using this garment.",
                           selected,
                         );
                         setSelected(null);
@@ -2292,7 +2300,9 @@ function App() {
                       onClick={() => {
                         studio(
                           "catalog",
-                          "Create a clean e-commerce product photograph of this garment.",
+                          backgroundOnly
+                            ? "Empty off-white seamless studio backdrop, soft even lighting, clear floor, no people or products."
+                            : "Create a clean e-commerce product photograph of this garment.",
                           selected,
                         );
                         setSelected(null);
