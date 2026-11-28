@@ -28,7 +28,7 @@ db.exec(`PRAGMA journal_mode=WAL;
  CREATE TABLE IF NOT EXISTS usage(id INTEGER PRIMARY KEY,amount REAL NOT NULL,created_at TEXT NOT NULL);`);
 const all = (table) =>
   db
-    .prepare(`SELECT body FROM ${table} ORDER BY rowid DESC`)
+    .prepare(`SELECT body FROM ${table} ORDER BY json_extract(body,'$.createdAt') DESC, rowid DESC`)
     .all()
     .map((r) => JSON.parse(r.body));
 const get = (table, id) => {
@@ -36,7 +36,7 @@ const get = (table, id) => {
   return row ? JSON.parse(row.body) : null;
 };
 const put = (table, body) => {
-  db.prepare(`INSERT OR REPLACE INTO ${table}(id,body) VALUES (?,?)`).run(
+  db.prepare(`INSERT INTO ${table}(id,body) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body`).run(
     body.id,
     JSON.stringify(body),
   );
