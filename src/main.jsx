@@ -913,7 +913,13 @@ function App() {
                     <br className="desktop-only" /> you can see, refine, and
                     make.
                   </p>
-                  <button className="primary light" onClick={() => studio()}>
+                  <button
+                    className="primary light"
+                    onClick={() => {
+                      setMode("mockup");
+                      go("studio");
+                    }}
+                  >
                     Create a design <ArrowUpRight size={17} />
                   </button>
                   <small>
