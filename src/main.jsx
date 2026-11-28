@@ -682,8 +682,10 @@ function App() {
       const a = await api("/uploads", {
         method: "POST",
         body: {
-          name: "Annotated " + selected.title,
+          name: ("Annotated " + selected.title).slice(0, 100),
           data: canvas.current.toDataURL("image/png"),
+          parentId: selected.id,
+          kind: selected.kind || "garment",
         },
       });
       setSelected(null);
