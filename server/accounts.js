@@ -130,6 +130,23 @@ export function installAccounts(app, { db, ledger, store, dataDir }) {
       .get(hash, Date.now());
     req.account = publicUser(row);
     req.sessionHash = hash;
+    const expectedWorkspace = req.headers["x-bloom-workspace"];
+    if (
+      expectedWorkspace &&
+      expectedWorkspace !== (row?.id || "guest") &&
+      ![
+        "/api/account/signup",
+        "/api/account/login",
+        "/api/account/recover",
+        "/api/account/logout",
+      ].includes(req.path)
+    )
+      return res
+        .status(409)
+        .json({
+          error: "Your workspace changed. Reload before continuing.",
+          code: "workspace_changed",
+        });
     if (token && !row) {
       clear(req, res);
       if (

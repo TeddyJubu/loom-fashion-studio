@@ -41,7 +41,7 @@ import {
 import "./style.css";
 import "./workspace.css";
 import { TechPackBuilder, TechPackDocument } from "./techpacks.jsx";
-import { studioStorage, setStorageScope } from "./storage.js";
+import { studioStorage, setStorageScope, getStorageScope } from "./storage.js";
 import {
   LibraryPage,
   WorkspaceGallery,
@@ -51,6 +51,7 @@ import {
   MorePage,
   ShareDialog,
   SharedView,
+  RecoveryCode,
 } from "./workspace.jsx";
 import { RESERVATIONS, imageReservation } from "../models.js";
 import { SHOT_PROMPTS, promptForProtection } from "./studio-prompts.js";
@@ -156,7 +157,11 @@ const TEMPLATES = [
 async function api(url, options = {}) {
   const r = await fetch("/api" + url, {
     ...options,
-    headers: { "Content-Type": "application/json", ...options.headers },
+    headers: {
+      "Content-Type": "application/json",
+      ...(getStorageScope() ? { "X-Bloom-Workspace": getStorageScope() } : {}),
+      ...options.headers,
+    },
     body: options.body ? JSON.stringify(options.body) : undefined,
   });
   let b;
@@ -165,7 +170,11 @@ async function api(url, options = {}) {
   } catch {
     throw new Error("The studio server is unavailable. Please try again.");
   }
-  if (!r.ok) throw new Error(b.error || "Request failed");
+  if (!r.ok)
+    throw Object.assign(new Error(b.error || "Request failed"), {
+      status: r.status,
+      code: b.code,
+    });
   return b;
 }
 const date = (d) =>
@@ -344,6 +353,7 @@ function App({ account, initialState }) {
     );
   const [packSource, setPackSource] = useState(null),
     [shareTarget, setShareTarget] = useState(null),
+    [accountRecoveryCode, setAccountRecoveryCode] = useState(""),
     [openPack, setOpenPack] = useState(null),
     [assistant, setAssistant] = useState(false),
     [question, setQuestion] = useState(""),
@@ -445,10 +455,22 @@ function App({ account, initialState }) {
     painting = useRef(false),
     last = useRef(null),
     [paintColor, setPaintColor] = useState("#e43e3e");
+  const authTransition = useRef(false);
   async function refresh() {
+    if (authTransition.current) return;
     try {
-      setState(await api("/state"));
+      const data = await api("/state");
+      if (authTransition.current) return;
+      if (data.account?.id !== account?.id) {
+        location.reload();
+        return;
+      }
+      setState(data);
     } catch (e) {
+      if (e.code === "workspace_changed" || e.status === 401) {
+        location.reload();
+        return;
+      }
       setNotice({ error: true, text: e.message });
     }
   }
@@ -1535,6 +1557,7 @@ function App({ account, initialState }) {
               tab={tab}
               setTab={setTab}
               query={query}
+              onQueryChange={setQuery}
               onShare={setShareTarget}
             />
           )}
@@ -1585,9 +1608,19 @@ function App({ account, initialState }) {
               onRefresh={refresh}
               onUpload={() => uploader.current.click()}
               onAccount={() => go("account")}
+              onRecoveryCode={setAccountRecoveryCode}
             />
           )}
-          {page === "account" && <AccountPage account={account} api={api} />}
+          {page === "account" && (
+            <AccountPage
+              account={account}
+              api={api}
+              onTransition={(value) => {
+                authTransition.current = value;
+              }}
+              onRecoveryCode={setAccountRecoveryCode}
+            />
+          )}
           {page === "plans" && <PlansPage state={state} api={api} />}
           {page === "more" && (
             <MorePage
@@ -2337,6 +2370,22 @@ function App({ account, initialState }) {
           onClose={() => setShareTarget(null)}
           onRefresh={refresh}
         />
+      )}
+      {accountRecoveryCode && (
+        <div
+          className="recovery-gate"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Save account recovery code"
+        >
+          <RecoveryCode
+            value={accountRecoveryCode}
+            onDone={() => {
+              location.hash = "home";
+              location.reload();
+            }}
+          />
+        </div>
       )}
     </>
   );

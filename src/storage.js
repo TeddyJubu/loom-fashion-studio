@@ -1,6 +1,8 @@
 let scope = "guest";
+let scopeReady = false;
 let preferences = { drafts: true, theme: true };
 export function setStorageScope(value) {
+  scopeReady = true;
   scope = value || "guest";
   try {
     preferences = {
@@ -10,6 +12,7 @@ export function setStorageScope(value) {
     };
   } catch {}
 }
+export const getStorageScope = () => (scopeReady ? scope : null);
 const allowed = (key) =>
   key.includes("theme") ? preferences.theme : preferences.drafts;
 export const studioStorage = {

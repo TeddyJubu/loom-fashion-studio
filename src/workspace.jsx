@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Search,
   Download,
@@ -414,6 +414,7 @@ export function WorkspaceGallery({
   tab,
   setTab,
   query,
+  onQueryChange,
   onShare,
 }) {
   const [kind, setKind] = useState("all"),
@@ -481,6 +482,17 @@ export function WorkspaceGallery({
           </button>
         </div>
       </Intro>
+      <div className="workspace-filters">
+        <label className="search-field">
+          <Search size={16} />
+          <input
+            aria-label="Search my work"
+            placeholder="Search your work"
+            value={query}
+            onChange={(e) => onQueryChange(e.target.value)}
+          />
+        </label>
+      </div>
       <div className="mode-tabs compact-tabs">
         {[
           ["all-assets", "All images"],
@@ -869,10 +881,43 @@ export function WorkspaceGallery({
   );
 }
 
-function RecoveryCode({ value, onDone }) {
+export function RecoveryCode({ value, onDone }) {
   const [saved, setSaved] = useState(false);
+  const panel = useRef(),
+    proceeding = useRef(false);
+  useEffect(() => {
+    panel.current?.querySelector("button")?.focus();
+    const beforeUnload = (e) => {
+      if (!saved && !proceeding.current) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", beforeUnload);
+    return () => window.removeEventListener("beforeunload", beforeUnload);
+  }, [saved]);
   return (
-    <section className="panel recovery-panel">
+    <section
+      className="panel recovery-panel"
+      ref={panel}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          return;
+        }
+        if (e.key !== "Tab") return;
+        const buttons = [...panel.current.querySelectorAll("button")],
+          first = buttons[0],
+          last = buttons.at(-1);
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }}
+    >
       <Lock />
       <h2>Save your recovery code</h2>
       <p>
@@ -898,7 +943,13 @@ function RecoveryCode({ value, onDone }) {
         >
           Download code
         </button>
-        <button className="primary" onClick={onDone}>
+        <button
+          className="primary"
+          onClick={() => {
+            proceeding.current = true;
+            onDone();
+          }}
+        >
           {saved ? "Continue" : "I've saved the code"}
         </button>
       </div>
@@ -909,7 +960,12 @@ const enterStudio = () => {
   location.hash = "home";
   location.reload();
 };
-export function AccountPage({ account, api }) {
+export function AccountPage({
+  account,
+  api,
+  onTransition = () => {},
+  onRecoveryCode,
+}) {
   const [mode, setMode] = useState("login"),
     [form, setForm] = useState({
       name: "",
@@ -979,13 +1035,20 @@ export function AccountPage({ account, api }) {
           onSubmit={(e) => {
             e.preventDefault();
             task.run(async () => {
-              const result = await post(
-                api,
-                `/account/${mode === "signup" ? "signup" : mode === "recover" ? "recover" : "login"}`,
-                form,
-              );
-              if (result.recoveryCode) setCode(result.recoveryCode);
-              else enterStudio();
+              onTransition(true);
+              try {
+                const result = await post(
+                  api,
+                  `/account/${mode === "signup" ? "signup" : mode === "recover" ? "recover" : "login"}`,
+                  form,
+                );
+                if (result.recoveryCode)
+                  (onRecoveryCode || setCode)(result.recoveryCode);
+                else enterStudio();
+              } catch (error) {
+                onTransition(false);
+                throw error;
+              }
             });
           }}
         >
