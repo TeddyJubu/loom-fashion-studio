@@ -9,6 +9,7 @@ const content = [
 function harness() {
   const requests = [],
     counts = [],
+    countOptions = [],
     reservations = [];
   const state = {
     tokens: 100,
@@ -22,8 +23,9 @@ function harness() {
     reserve: (amount) => reservations.push(amount),
     client: {
       messages: {
-        countTokens: async (body) => {
+        countTokens: async (body, options) => {
           counts.push(body);
+          countOptions.push(options);
           return { input_tokens: state.tokens };
         },
         create: async (body, options) => {
@@ -34,7 +36,7 @@ function harness() {
       },
     },
   });
-  return { ask, state, requests, counts, reservations };
+  return { ask, state, requests, counts, countOptions, reservations };
 }
 
 test("structured Claude requests constrain JSON while counting the schema and retaining local bounds", async () => {
@@ -75,10 +77,17 @@ test("structured Claude requests constrain JSON while counting the schema and re
   );
   assert.equal(options.headers["anthropic-version"], "2026-10-21");
   assert.equal(body.thinking.type, "disabled");
-  assert.equal(h.counts[0].messages[0].content.length, content.length + 1);
+  const { max_tokens, ...countedInput } = body;
+  assert.deepEqual(h.counts[0], countedInput);
+  assert.deepEqual(h.countOptions[0], options);
   assert.deepEqual(body.messages[0].content, content);
   assert.deepEqual(h.reservations, [0.1]);
-  assert.throws(() => schema.parse({ summary: "x".repeat(3001) }));
+  assert.throws(() =>
+    schema.parse({
+      summary: "x".repeat(3001),
+      sections: [{ title: "Overview", kind: "draft" }],
+    }),
+  );
 });
 
 test("uncertain Claude failures retain one reservation without resubmitting and release the busy gate", async () => {

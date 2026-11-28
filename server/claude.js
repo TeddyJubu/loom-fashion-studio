@@ -45,20 +45,16 @@ export function createClaudeRequester({ client, model, reserve }) {
       const format = schema
         ? { type: "json_schema", schema: outputSchema(z.toJSONSchema(schema)) }
         : null;
-      const count = await client.messages.countTokens({
+      const input = {
         model,
-        messages: [
-          {
-            role: "user",
-            content: format
-              ? [
-                  ...content,
-                  { type: "text", text: JSON.stringify(format.schema) },
-                ]
-              : content,
-          },
-        ],
-      });
+        thinking: { type: "disabled" },
+        messages: [{ role: "user", content }],
+        ...(format ? { output_config: { format } } : {}),
+      };
+      const options = format
+        ? { headers: { "anthropic-version": "2026-10-21" } }
+        : undefined;
+      const count = await client.messages.countTokens(input, options);
       if (count.input_tokens > 16000)
         throw failure(
           "Reference is too large. Choose a smaller image or shorter prompt.",
@@ -67,13 +63,10 @@ export function createClaudeRequester({ client, model, reserve }) {
       reserve(reservation);
       const result = await client.messages.create(
         {
-          model,
+          ...input,
           max_tokens: maxTokens,
-          thinking: { type: "disabled" },
-          messages: [{ role: "user", content }],
-          ...(format ? { output_config: { format } } : {}),
         },
-        format ? { headers: { "anthropic-version": "2026-10-21" } } : undefined,
+        options,
       );
       if (result.stop_reason === "max_tokens")
         throw failure(
