@@ -281,7 +281,7 @@ export function installTechPacks(
     });
     const draft = await structured(
       content,
-      4500,
+      6500,
       packTextReservation(assets.length),
       z.object({
         summary: text(3000),
