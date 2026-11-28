@@ -5,10 +5,12 @@ import fs from "node:fs";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
+import sharp from "sharp";
+import { MODELS, RESERVATIONS, imageReservation } from "../models.js";
+import { imageRequest, referenceImageSize } from "./image-models.js";
 import { compositeProtectedSubject } from "./composite.js";
 import {
   generationSchema,
-  directions,
   reserveBudget,
   plainPrompt,
   assetTitle,
@@ -40,6 +42,9 @@ const put = (table, body) => {
   );
   return body;
 };
+const savedProfile = get("settings", "profile");
+if (savedProfile?.brand === "Loom studio")
+  put("settings", { ...savedProfile, brand: "Bloom studio" });
 for (const job of all("jobs").filter((j) =>
   ["queued", "running"].includes(j.status),
 ))
@@ -121,7 +126,7 @@ app.get("/api/state", (req, res) =>
     profile: get("settings", "profile") || {
       id: "profile",
       name: "Syeed",
-      brand: "Loom studio",
+      brand: "Bloom studio",
       notes: "",
     },
     budget: {
@@ -133,6 +138,7 @@ app.get("/api/state", (req, res) =>
     providers: {
       fal: !!process.env.FAL_KEY,
       claude: !!process.env.ANTHROPIC_API_KEY,
+      models: MODELS,
     },
   }),
 );
@@ -248,7 +254,7 @@ async function providerImage(remote) {
   return Buffer.from(await response.arrayBuffer());
 }
 let activeJobs = 0;
-app.post("/api/generate", (req, res) => {
+app.post("/api/generate", async (req, res) => {
   if (!process.env.FAL_KEY)
     return res
       .status(503)
@@ -259,7 +265,34 @@ app.post("/api/generate", (req, res) => {
       .json({ error: "Two generations are running. Wait for one to finish." });
   const body = generationSchema.parse(req.body);
   const reference = body.referenceId ? source(body.referenceId) : null;
-  reserveBudget(db, body.count * (reference ? 0.1 : 0.02), budget);
+  let original, referenceUrl, protectedSize;
+  if (reference) {
+    original = fs.readFileSync(
+      path.join(dataDir, "media", path.basename(reference.url)),
+    );
+    // Bound input-image tokens while keeping the original for compositing.
+    const normalized = await sharp(original, { limitInputPixels: 16000000 })
+      .rotate()
+      .resize({
+        width: 1024,
+        height: 1024,
+        fit: "inside",
+        withoutEnlargement: true,
+      })
+      .png()
+      .toBuffer({ resolveWithObject: true });
+    referenceUrl = `data:image/png;base64,${normalized.data.toString("base64")}`;
+    if (body.backgroundOnly)
+      protectedSize = referenceImageSize(
+        normalized.info.width,
+        normalized.info.height,
+      );
+  }
+  if (activeJobs >= 2)
+    return res
+      .status(429)
+      .json({ error: "Two generations are running. Wait for one to finish." });
+  reserveBudget(db, body.count * imageReservation(body), budget);
   const job = put("jobs", {
     id: randomUUID(),
     ...body,
@@ -271,24 +304,12 @@ app.post("/api/generate", (req, res) => {
   (async () => {
     try {
       put("jobs", { ...job, status: "running" });
-      const prompt = `${directions[body.mode]} Art direction: ${body.style}. ${body.prompt}`;
-      const endpoint = reference
-        ? "fal-ai/flux-kontext/dev"
-        : "fal-ai/flux/schnell";
-      const original = reference
-        ? fs.readFileSync(
-            path.join(dataDir, "media", path.basename(reference.url)),
-          )
-        : null;
-      const referenceUrl = reference
-        ? `data:image/${path.extname(reference.url).slice(1)};base64,${original.toString("base64")}`
-        : null;
       let cutout;
       if (body.backgroundOnly) {
         const removed = await runFal(
           "fal-ai/bria/background/remove",
           {
-            image_url: referenceUrl,
+            image_url: `data:image/${path.extname(reference.url).slice(1)};base64,${original.toString("base64")}`,
           },
           job.id,
         );
@@ -296,51 +317,12 @@ app.post("/api/generate", (req, res) => {
       }
       const assetIds = [];
       for (let i = 0; i < body.count; i++) {
-        const input = body.backgroundOnly
-          ? {
-              prompt: `Empty photography setting, background only. Scene brief: ${body.prompt}. Art direction: ${body.style}. Keep the foreground empty for a photographed subject to be composited later. No people, no models, no clothing, no mannequins, no text. Any garment or person mentioned in the brief is context only and must NOT appear.`,
-              image_size:
-                body.aspect === "landscape"
-                  ? { width: 1024, height: 768 }
-                  : body.aspect === "square"
-                    ? { width: 1024, height: 1024 }
-                    : { width: 768, height: 1024 },
-              num_images: 1,
-              num_inference_steps: 4,
-              output_format: "png",
-              enable_safety_checker: true,
-            }
-          : reference
-            ? {
-                prompt,
-                image_url: referenceUrl,
-                num_images: 1,
-                aspect_ratio:
-                  body.aspect === "portrait"
-                    ? "3:4"
-                    : body.aspect === "landscape"
-                      ? "4:3"
-                      : "1:1",
-                output_format: "png",
-              }
-            : {
-                prompt,
-                image_size:
-                  body.aspect === "portrait"
-                    ? { width: 768, height: 1024 }
-                    : body.aspect === "landscape"
-                      ? { width: 1024, height: 768 }
-                      : { width: 1024, height: 1024 },
-                num_images: 1,
-                num_inference_steps: 4,
-                output_format: "png",
-                enable_safety_checker: true,
-              };
-        const result = await runFal(
-          body.backgroundOnly ? "fal-ai/flux/schnell" : endpoint,
-          input,
-          job.id,
+        const { endpoint, input } = imageRequest(
+          body,
+          referenceUrl,
+          protectedSize,
         );
+        const result = await runFal(endpoint, input, job.id);
         const remote = result.data.images?.[0]?.url;
         if (!remote)
           throw new Error(
@@ -384,7 +366,7 @@ app.post("/api/generate", (req, res) => {
           createdAt: new Date().toISOString(),
           favorite: false,
           referenceId: reference?.id,
-          provider: body.backgroundOnly ? "BRIA + FLUX Schnell" : endpoint,
+          provider: endpoint,
           backgroundOnly: body.backgroundOnly,
           preservation,
         });
@@ -419,7 +401,7 @@ async function askClaude(content, maxTokens, reserve) {
     });
   claudeBusy = true;
   try {
-    const model = "claude-haiku-4-5-20251001";
+    const model = MODELS.text;
     const count = await anthropic.messages.countTokens({
       model,
       messages: [{ role: "user", content }],
@@ -435,6 +417,7 @@ async function askClaude(content, maxTokens, reserve) {
     const result = await anthropic.messages.create({
       model,
       max_tokens: maxTokens,
+      thinking: { type: "disabled" },
       messages: [{ role: "user", content }],
     });
     if (result.stop_reason === "max_tokens")
@@ -458,14 +441,15 @@ app.post("/api/assistant", async (req, res) => {
     [
       {
         type: "text",
-        text: `You are Loom, an expert fashion design partner. ${body.purpose === "enhance" ? "Rewrite the idea as a detailed image generation prompt. Return only the prompt, under 150 words." : "Give concise, practical fashion advice. Do not claim manufacturing accuracy or access to external trend data."}\n${body.prompt}`,
+        text: `You are Bloom, an expert fashion design partner. ${body.purpose === "enhance" ? "Rewrite the idea as a detailed image generation prompt. Return only the prompt, under 150 words." : "Give concise, practical fashion advice. Do not claim manufacturing accuracy or access to external trend data."}\n${body.prompt}`,
       },
     ],
     1000,
-    0.03,
+    RESERVATIONS.assistant,
   );
   res.json({
     answer: body.purpose === "enhance" ? plainPrompt(answer) : answer,
+    model: MODELS.text,
   });
 });
 const packSchema = z.object({
@@ -504,10 +488,10 @@ app.post("/api/techpacks", async (req, res) => {
     imageBlock(asset),
     {
       type: "text",
-      text: `Create a draft fashion tech pack from this image and brief: ${asset.prompt}. Brand: ${profile?.brand || "Loom"}. Brand notes: ${profile?.notes || ""}. Title: ${body.title}. Fit: ${body.fit}. Market: ${body.market}. Sample size: ${body.sampleSize}. Factory notes: ${body.notes}. Include ONLY these ordered sections: ${body.pages.join(", ")}. Output valid JSON only, no markdown, schema {"title":string,"summary":string,"sections":[{"title":string,"content":string}]}. Each content should contain useful concise specification lines. Explicitly mark ALL inferred construction, composition, sizes and measurements as PROPOSED / VERIFY WITH SAMPLE. Never invent verified physical measurements. The image alone cannot establish production specs. Maximum 1700 words.`,
+      text: `Create a draft fashion tech pack from this image and brief: ${asset.prompt}. Brand: ${profile?.brand || "Bloom"}. Brand notes: ${profile?.notes || ""}. Title: ${body.title}. Fit: ${body.fit}. Market: ${body.market}. Sample size: ${body.sampleSize}. Factory notes: ${body.notes}. Include ONLY these ordered sections: ${body.pages.join(", ")}. Output valid JSON only, no markdown, schema {"title":string,"summary":string,"sections":[{"title":string,"content":string}]}. Each content should contain useful concise specification lines. Explicitly mark ALL inferred construction, composition, sizes and measurements as PROPOSED / VERIFY WITH SAMPLE. Never invent verified physical measurements. The image alone cannot establish production specs. Maximum 1700 words.`,
     },
   ];
-  const answer = await askClaude(content, 3500, 0.1);
+  const answer = await askClaude(content, 3500, RESERVATIONS.techpack);
   let parsed;
   try {
     parsed = packSchema.parse(
@@ -527,6 +511,7 @@ app.post("/api/techpacks", async (req, res) => {
       ...parsed,
       title: body.title,
       assetId: asset.id,
+      provider: MODELS.text,
       createdAt: new Date().toISOString(),
       config: body,
     }),
@@ -550,5 +535,5 @@ app.use((err, req, res, next) => {
   });
 });
 app.listen(Number(process.env.PORT || 3000), "0.0.0.0", () =>
-  console.log(`Loom listening on port ${process.env.PORT || 3000}`),
+  console.log(`Bloom listening on port ${process.env.PORT || 3000}`),
 );

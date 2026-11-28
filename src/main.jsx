@@ -38,6 +38,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import "./style.css";
+import { RESERVATIONS, imageReservation } from "../models.js";
 
 const MODES = {
   mockup: {
@@ -254,13 +255,13 @@ function Logo() {
     <div className="logo">
       <svg viewBox="0 0 32 32" fill="none">
         <path
-          d="M6 5V27H27M12 5V21H27M18 5V15H27M24 5V9H27"
+          d="M16 16C6 16 3 10 7 6C11 3 16 6 16 16ZM16 16C16 6 22 3 26 7C29 11 26 16 16 16ZM16 16C26 16 29 22 25 26C21 29 16 26 16 16ZM16 16C16 26 10 29 6 25C3 21 6 16 16 16Z"
           stroke="currentColor"
           strokeWidth="2.4"
         />
       </svg>
       <span>
-        loom<span className="logo-dot">.</span>
+        bloom<span className="logo-dot">.</span>
       </span>
     </div>
   );
@@ -268,7 +269,12 @@ function Logo() {
 function App() {
   const [draft] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem("loom-studio-draft")) || {};
+      return (
+        JSON.parse(
+          localStorage.getItem("bloom-studio-draft") ||
+            localStorage.getItem("loom-studio-draft"),
+        ) || {}
+      );
     } catch {
       return {};
     }
@@ -278,7 +284,7 @@ function App() {
     jobs: [],
     collections: [],
     packs: [],
-    profile: { name: "Syeed", brand: "Loom studio" },
+    profile: { name: "Syeed", brand: "Bloom studio" },
     budget: { limit: 5, reserved: 0 },
     providers: {},
   });
@@ -304,7 +310,11 @@ function App() {
     [tab, setTab] = useState("generations"),
     [collection, setCollection] = useState("all"),
     [mobileNav, setMobileNav] = useState(false),
-    [theme, setTheme] = useState(localStorage.getItem("loom-theme") || "light");
+    [theme, setTheme] = useState(
+      localStorage.getItem("bloom-theme") ||
+        localStorage.getItem("loom-theme") ||
+        "light",
+    );
   const [packSource, setPackSource] = useState(null),
     [packPages, setPackPages] = useState(PAGE_OPTIONS.slice(0, 6)),
     [packStep, setPackStep] = useState(1),
@@ -335,7 +345,7 @@ function App() {
   useEffect(() => {
     try {
       localStorage.setItem(
-        "loom-studio-draft",
+        "bloom-studio-draft",
         JSON.stringify({
           mode,
           prompt,
@@ -374,7 +384,7 @@ function App() {
   }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    localStorage.setItem("loom-theme", theme);
+    localStorage.setItem("bloom-theme", theme);
   }, [theme]);
   useEffect(() => {
     if (notice) {
@@ -500,7 +510,7 @@ function App() {
         method: "POST",
         body: { prompt: q, purpose: "assistant" },
       });
-      setMessages((m) => [...m, { role: "loom", text: answer }]);
+      setMessages((m) => [...m, { role: "bloom", text: answer }]);
       await refresh();
     });
   }
@@ -653,7 +663,7 @@ function App() {
         <div className="workspace-label">
           <span className="workspace-avatar">S</span>
           <div>
-            <strong>{state.profile.brand || "Loom studio"}</strong>
+            <strong>{state.profile.brand || "Bloom studio"}</strong>
             <small>Independent workspace</small>
           </div>
           <ChevronRight size={14} />
@@ -986,7 +996,7 @@ function App() {
                         <small>
                           {protectGarment
                             ? "Original subject · new background"
-                            : "Image-guided · Kontext"}
+                            : "Image-guided · MAI 2.7 Edit"}
                         </small>
                       </div>
                       <button
@@ -1093,10 +1103,10 @@ function App() {
                       Engine
                       <div className="static-field">
                         {protectGarment
-                          ? "Protected background"
+                          ? "MAI 2.7 Edit · protected"
                           : referenceId
-                            ? "FLUX Kontext"
-                            : "FLUX Schnell"}
+                            ? "MAI 2.7 Edit"
+                            : "MAI 2.7 Flash"}
                       </div>
                     </label>
                   </div>
@@ -1108,7 +1118,15 @@ function App() {
                   )}
                   <div className="generation-cost">
                     <span>Budget reservation</span>
-                    <strong>{money(count * (referenceId ? 0.1 : 0.02))}</strong>
+                    <strong>
+                      {money(
+                        count *
+                          imageReservation({
+                            referenceId,
+                            backgroundOnly: protectGarment,
+                          }),
+                      )}
+                    </strong>
                   </div>
                   <button
                     className="primary full"
@@ -1118,7 +1136,11 @@ function App() {
                       prompt.trim().length < 8 ||
                       active.length >= 2 ||
                       state.budget.reserved +
-                        count * (referenceId ? 0.1 : 0.02) >
+                        count *
+                          imageReservation({
+                            referenceId,
+                            backgroundOnly: protectGarment,
+                          }) >
                         state.budget.limit
                     }
                     onClick={generate}
@@ -1705,13 +1727,14 @@ function App() {
                       </p>
                       <div className="generation-cost">
                         <span>Conservative API reservation</span>
-                        <strong>$0.10</strong>
+                        <strong>{money(RESERVATIONS.techpack)}</strong>
                       </div>
                       <button
                         className="primary full"
                         disabled={
                           !!busy ||
-                          state.budget.reserved + 0.1 > state.budget.limit
+                          state.budget.reserved + RESERVATIONS.techpack >
+                            state.budget.limit
                         }
                         onClick={makePack}
                       >
@@ -1794,7 +1817,7 @@ function App() {
                 <div className="connection">
                   <span>
                     <strong>fal.ai</strong>
-                    <small>FLUX Schnell + FLUX Kontext</small>
+                    <small>Microsoft MAI 2.7 Flash + Edit</small>
                   </span>
                   <span
                     className={
@@ -1807,7 +1830,7 @@ function App() {
                 <div className="connection">
                   <span>
                     <strong>Claude</strong>
-                    <small>Haiku 4.5 · prompts, advice & tech packs</small>
+                    <small>Haiku 5.5 · prompts, advice & tech packs</small>
                   </span>
                   <span
                     className={
@@ -1866,10 +1889,10 @@ function App() {
               <section className="panel">
                 <h2>How reservations work</h2>
                 <p>
-                  Before every paid request, Loom reserves a conservative amount
-                  in a persistent, atomic ledger. No automatic retries. If the
-                  request fails or the server restarts, the reservation remains
-                  to avoid accidental overspending.
+                  Before every paid request, Bloom reserves a conservative
+                  amount in a persistent, atomic ledger. No automatic retries.
+                  If the request fails or the server restarts, the reservation
+                  remains to avoid accidental overspending.
                 </p>
                 <table>
                   <thead>
@@ -1880,24 +1903,24 @@ function App() {
                   </thead>
                   <tbody>
                     <tr>
-                      <td>Prompt-only image · Schnell</td>
-                      <td>$0.02 / image</td>
+                      <td>Prompt-only image · MAI 2.7 Flash</td>
+                      <td>{money(RESERVATIONS.generation)} / image</td>
                     </tr>
                     <tr>
-                      <td>Image-guided generation · Kontext</td>
-                      <td>$0.10 / image</td>
+                      <td>Image-guided edit · MAI 2.7</td>
+                      <td>{money(RESERVATIONS.edit)} / image</td>
                     </tr>
                     <tr>
                       <td>Protected background · original subject</td>
-                      <td>$0.10 / image</td>
+                      <td>{money(RESERVATIONS.protected)} / image</td>
                     </tr>
                     <tr>
                       <td>Claude assistant / prompt refinement</td>
-                      <td>$0.03 / request</td>
+                      <td>{money(RESERVATIONS.assistant)} / request</td>
                     </tr>
                     <tr>
                       <td>Claude tech pack</td>
-                      <td>$0.10 / draft</td>
+                      <td>{money(RESERVATIONS.techpack)} / draft</td>
                     </tr>
                   </tbody>
                 </table>
@@ -1926,7 +1949,7 @@ function App() {
                   ],
                   [
                     "How do references work?",
-                    "Upload a PNG, JPEG or WebP, or select an image from your shelf. Campaign and E-commerce default to Protect garment: a new background with the original subject composited on top. Pose and framing stay fixed; inspect cutout edges and shadows. Turn protection off for creative Kontext edits, which can change garment details.",
+                    "Upload a PNG, JPEG or WebP, or select an image from your shelf. Campaign and E-commerce default to Protect garment: MAI 2.7 Edit changes the scene and the original subject is composited on top. Pose and framing stay fixed; inspect cutout edges and shadows. Turn protection off for creative MAI edits, which can change garment details.",
                   ],
                   [
                     "Can I edit part of an image?",
@@ -1967,7 +1990,7 @@ function App() {
         onClick={() => setAssistant(!assistant)}
       >
         <Sparkles size={17} />
-        <span>Ask Loom</span>
+        <span>Ask Bloom</span>
       </button>
       {notice && (
         <div className={"toast " + (notice.error ? "error" : "")} role="status">
@@ -2016,7 +2039,7 @@ function App() {
             )}
             {messages.map((m, i) => (
               <div key={i} className={"message " + m.role}>
-                <small>{m.role === "you" ? "YOU" : "LOOM"}</small>
+                <small>{m.role === "you" ? "YOU" : "BLOOM"}</small>
                 <p>{m.text}</p>
               </div>
             ))}
@@ -2032,7 +2055,7 @@ function App() {
           >
             <textarea
               rows={2}
-              aria-label="Ask Loom"
+              aria-label="Ask Bloom"
               placeholder="What’s on your mind?"
               value={question}
               maxLength={3000}
@@ -2338,7 +2361,7 @@ function App() {
               <div className="inline-actions">
                 <button
                   className="secondary"
-                  onClick={() => saveJSON(openPack, "loom-techpack.json")}
+                  onClick={() => saveJSON(openPack, "bloom-techpack.json")}
                 >
                   <Download size={15} /> JSON
                 </button>
