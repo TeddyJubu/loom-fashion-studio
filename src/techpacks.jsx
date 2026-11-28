@@ -174,7 +174,8 @@ export function TechPackBuilder({
       ...d,
     };
   });
-  const [busy, setBusy] = useState("");
+  const [busy, setBusy] = useState(""),
+    [error, setError] = useState("");
   const selected = draft.ids
     .map((id) => assets.find((a) => a.id === id))
     .filter(Boolean);
@@ -198,10 +199,12 @@ export function TechPackBuilder({
   }, [draft]);
   const run = async (name, work) => {
     setBusy(name);
+    setError("");
     try {
       await work();
     } catch (e) {
       onError(e.message);
+      setError(e.message);
     } finally {
       await onRefresh();
       setBusy("");
@@ -501,6 +504,13 @@ export function TechPackBuilder({
           <FileText size={16} />
           {busy === "local" ? "Creating…" : "Start editable pack · free"}
         </button>
+        {error && (
+          <p className="form-status error" role="alert">
+            {error}
+            <br />
+            Your selections are kept. You can also start a free editable pack.
+          </p>
+        )}
         <button
           className="secondary full"
           disabled={

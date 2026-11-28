@@ -25,6 +25,7 @@ import { falFailure } from "./fal-errors.js";
 import { compositeProtectedSubject } from "./composite.js";
 import { createStore } from "./store.js";
 import { installAccounts } from "./accounts.js";
+import { createClaudeRequester } from "./claude.js";
 import { installWorkspace } from "./workspace.js";
 import {
   generationSchema,
@@ -603,47 +604,11 @@ app.post("/api/generate", async (req, res) => {
 const anthropic = process.env.ANTHROPIC_API_KEY
   ? new Anthropic({ maxRetries: 0, timeout: 90000 })
   : null;
-let claudeBusy = false;
-async function askClaude(content, maxTokens, reserve) {
-  if (!anthropic)
-    throw Object.assign(new Error("Claude is not configured on the server."), {
-      status: 503,
-    });
-  if (claudeBusy)
-    throw Object.assign(new Error("Claude is busy. Try again in a moment."), {
-      status: 429,
-    });
-  claudeBusy = true;
-  try {
-    const model = MODELS.text;
-    const count = await anthropic.messages.countTokens({
-      model,
-      messages: [{ role: "user", content }],
-    });
-    if (count.input_tokens > 16000)
-      throw Object.assign(
-        new Error(
-          "Reference is too large. Choose a smaller image or shorter prompt.",
-        ),
-        { status: 400 },
-      );
-    reserveBudget(ledger, reserve, budget, owner());
-    const result = await anthropic.messages.create({
-      model,
-      max_tokens: maxTokens,
-      thinking: { type: "disabled" },
-      messages: [{ role: "user", content }],
-    });
-    if (result.stop_reason === "max_tokens")
-      throw new Error("Claude response was too long. Try fewer pages.");
-    return result.content
-      .filter((b) => b.type === "text")
-      .map((b) => b.text)
-      .join("\n");
-  } finally {
-    claudeBusy = false;
-  }
-}
+const askClaude = createClaudeRequester({
+  client: anthropic,
+  model: MODELS.text,
+  reserve: (amount) => reserveBudget(ledger, amount, budget, owner()),
+});
 app.post("/api/assistant", async (req, res) => {
   const body = z
     .object({

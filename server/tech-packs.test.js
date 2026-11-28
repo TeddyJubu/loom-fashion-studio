@@ -75,8 +75,8 @@ async function harness(t) {
     put,
     source,
     imageBlock: async (a) => ({ type: "image", source: { data: a.id } }),
-    askClaude: async (content, maxTokens, reserve) => {
-      calls.push({ content, maxTokens, reserve });
+    askClaude: async (content, maxTokens, reserve, schema) => {
+      calls.push({ content, maxTokens, reserve, schema });
       if (answer instanceof Error) throw answer;
       return answer;
     },
@@ -529,6 +529,10 @@ test("Claude draft validates exact sections, retains structured cells, and never
   assert.equal(result.body.sections[1].table.rows[0][1], "TBD");
   assert.equal(h.calls[0].reserve, 0.2);
   assert.match(h.calls[0].content.at(-1).text, /never invented as verified/);
+  assert.deepEqual(
+    h.calls[0].schema.shape.sections.element.shape.title.options,
+    input.pages,
+  );
   h.setAnswer(
     '{"summary":"Bad","sections":[{"title":"Overview","content":"one"}]}',
   );

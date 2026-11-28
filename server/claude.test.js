@@ -1,0 +1,100 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { z } from "zod";
+import { createClaudeRequester } from "./claude.js";
+
+const content = [
+  { type: "text", text: "Draft the selected garment sections." },
+];
+function harness() {
+  const requests = [],
+    counts = [],
+    reservations = [];
+  const state = {
+    tokens: 100,
+    result: {
+      stop_reason: "end_turn",
+      content: [{ type: "text", text: '{"summary":"Review with factory"}' }],
+    },
+  };
+  const ask = createClaudeRequester({
+    model: "claude-haiku-5-5",
+    reserve: (amount) => reservations.push(amount),
+    client: {
+      messages: {
+        countTokens: async (body) => {
+          counts.push(body);
+          return { input_tokens: state.tokens };
+        },
+        create: async (body, options) => {
+          requests.push({ body, options });
+          if (state.result instanceof Error) throw state.result;
+          return state.result;
+        },
+      },
+    },
+  });
+  return { ask, state, requests, counts, reservations };
+}
+
+test("structured Claude requests constrain JSON while counting the schema and retaining local bounds", async () => {
+  const h = harness();
+  const schema = z.object({ summary: z.string().max(3000) });
+  assert.equal(
+    await h.ask(content, 4500, 0.1, schema),
+    '{"summary":"Review with factory"}',
+  );
+  const { body, options } = h.requests[0];
+  assert.equal(body.output_config.format.type, "json_schema");
+  assert.equal(body.output_config.format.schema.additionalProperties, false);
+  assert.equal(
+    body.output_config.format.schema.properties.summary.type,
+    "string",
+  );
+  assert.deepEqual(body.output_config.format.schema.required, ["summary"]);
+  assert.equal(options.headers["anthropic-version"], "2026-10-21");
+  assert.equal(body.thinking.type, "disabled");
+  assert.equal(h.counts[0].messages[0].content.length, content.length + 1);
+  assert.deepEqual(body.messages[0].content, content);
+  assert.deepEqual(h.reservations, [0.1]);
+  assert.throws(() => schema.parse({ summary: "x".repeat(3001) }));
+});
+
+test("uncertain Claude failures retain one reservation without resubmitting and release the busy gate", async () => {
+  const h = harness();
+  h.state.result = new Error("Upstream disconnected");
+  await assert.rejects(h.ask(content, 1000, 0.1), /Upstream disconnected/);
+  assert.equal(h.requests.length, 1);
+  assert.deepEqual(h.reservations, [0.1]);
+  h.state.result = {
+    stop_reason: "end_turn",
+    content: [{ type: "text", text: "A new explicit request" }],
+  };
+  assert.equal(await h.ask(content, 1000, 0.1), "A new explicit request");
+  assert.equal(h.requests[1].body.output_config, undefined);
+});
+
+test("over-limit inputs do not reserve spend; truncated, refused and empty replies explain retained reservations", async () => {
+  const h = harness();
+  h.state.tokens = 16001;
+  await assert.rejects(h.ask(content, 1000, 0.1), (e) => e.status === 400);
+  assert.deepEqual(h.reservations, []);
+  assert.deepEqual(h.requests, []);
+  h.state.tokens = 100;
+  for (const result of [
+    { stop_reason: "max_tokens", content: [{ type: "text", text: "partial" }] },
+    { stop_reason: "refusal", content: [] },
+    { stop_reason: "end_turn", content: [] },
+  ]) {
+    h.state.result = result;
+    await assert.rejects(
+      h.ask(content, 1000, 0.1),
+      (e) =>
+        e.status === 502 &&
+        e.publicMessage &&
+        /Reservation retained; no automatic retry/.test(e.message),
+    );
+  }
+  assert.equal(h.requests.length, 3);
+  assert.equal(h.reservations.length, 3);
+});
