@@ -2121,13 +2121,11 @@ function App() {
                     </small>
                     {j.error && <p>{j.error}</p>}
                   </div>
-                  {j.assetIds?.length > 0 && (
+                  {j.assetIds?.some((id) => state.assets.some((a) => a.id === id)) && (
                     <button
                       className="secondary"
                       onClick={() => {
-                        const a = state.assets.find(
-                          (a) => a.id === j.assetIds[0],
-                        );
+                        const a = j.assetIds.map((id) => state.assets.find((a) => a.id === id)).find(Boolean);
                         if (a) {
                           setSelected(a);
                           setShowHistory(false);
