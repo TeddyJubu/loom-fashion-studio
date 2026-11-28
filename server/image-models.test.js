@@ -98,6 +98,22 @@ test("swap validation rejects incomplete or protected workflows before spending"
     }),
   );
   assert.throws(() => generationSchema.parse({ ...brief, mode: "multiview" }));
+  for (const role of ["avatar", "fabric", "graphic"])
+    assert.throws(() =>
+      generationSchema.parse({
+        ...brief,
+        mode: "multiview",
+        references: { [role]: "not-a-garment" },
+      }),
+    );
+  assert.equal(
+    generationSchema.parse({
+      ...brief,
+      mode: "multiview",
+      references: { garment: "g" },
+    }).mode,
+    "multiview",
+  );
   const avatar = generationSchema.parse({
     ...brief,
     mode: "catalog",

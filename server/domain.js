@@ -76,7 +76,7 @@ export const generationSchema = z
         code: "custom",
         message: "Change avatar needs a base scene and an avatar reference.",
       });
-    if (body.mode === "multiview" && !referenceEntries(body).length)
+    if (body.mode === "multiview" && !(refs.base || refs.garment))
       ctx.addIssue({
         code: "custom",
         message: "Choose a garment reference before generating rotation views.",

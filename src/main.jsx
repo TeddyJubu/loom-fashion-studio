@@ -377,7 +377,7 @@ function App() {
       ? "Choose a base scene and a garment reference for Change outfit."
       : operation === "change-avatar" && !(reference && references.avatar)
         ? "Choose a base scene and an avatar reference for Change avatar."
-        : mode === "multiview" && !hasReferences
+        : mode === "multiview" && !(reference || references.garment)
           ? "Choose a garment reference for the turntable."
           : missingReferences
             ? "A reference is unavailable. Clear or replace it before generating."
