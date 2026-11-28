@@ -1180,7 +1180,11 @@ function App({ account, initialState }) {
                     />
                     <button
                       className="text-button"
-                      disabled={!!busy || prompt.trim().length < 3}
+                      disabled={
+                        !state.providers.claude ||
+                        !!busy ||
+                        prompt.trim().length < 3
+                      }
                       onClick={enhance}
                     >
                       {busy === "enhance" ? (
@@ -1192,6 +1196,11 @@ function App({ account, initialState }) {
                     </button>
                     <span>{prompt.length}/2500</span>
                   </div>
+                  {!state.providers.claude && (
+                    <p className="info-note">
+                      Writing tools are currently unavailable.
+                    </p>
+                  )}
                   <ShotControls
                     mode={mode}
                     operation={operation}
@@ -1398,6 +1407,7 @@ function App({ account, initialState }) {
                   <button
                     className="primary full"
                     disabled={
+                      !state.providers.fal ||
                       !!busy ||
                       (!!referenceId && !reference) ||
                       prompt.trim().length < 8 ||
@@ -1416,6 +1426,12 @@ function App({ account, initialState }) {
                     <ArrowRight size={16} />
                   </button>
                   {formError && <p className="info-note">{formError}</p>}
+                  {!state.providers.fal && (
+                    <p className="info-note" role="status">
+                      Image generation is unavailable. You can still upload,
+                      compose and organize images.
+                    </p>
+                  )}
                   <small className="model-note">
                     {protectGarment
                       ? "The original subject is composited onto a new scene. Mask edges and scene lighting may need refinement."
@@ -1877,12 +1893,16 @@ function App({ account, initialState }) {
             <button
               className="primary"
               aria-label="Send question"
-              disabled={!!busy || question.trim().length < 3}
+              disabled={
+                !state.providers.claude || !!busy || question.trim().length < 3
+              }
             >
               <Send size={17} />
             </button>
           </form>
           <small className="model-note">
+            {!state.providers.claude &&
+              "Writing tools are currently unavailable. "}
             $0.03 reserved per request. Advice is not a production guarantee.
           </small>
         </aside>
