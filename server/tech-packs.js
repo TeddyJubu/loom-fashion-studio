@@ -283,6 +283,7 @@ export function installTechPacks(
       }),
     );
     if (
+      draft.sections.length !== b.pages.length ||
       new Set(draft.sections.map((s) => s.title)).size !== b.pages.length ||
       b.pages.some((p) => !draft.sections.some((s) => s.title === p)) ||
       draft.sections.some((s) => !b.pages.includes(s.title))

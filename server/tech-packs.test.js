@@ -54,7 +54,7 @@ async function harness(t) {
   let answer = "";
   const get = (table, id) => structuredClone(tables[table].get(id) || null);
   const put = (table, body) => {
-    tables[table].set(body.id, structuredClone(body));
+    tables[table].set(body.id, JSON.parse(JSON.stringify(body)));
     return body;
   };
   const source = (id, archived = false) => {
@@ -160,28 +160,26 @@ test("free multi-garment packs persist tables, order, metadata and images withou
   );
   const spec = p.sections.find((s) => s.title === "Size specification");
   assert.equal(spec.table.rows[0][3], "TBD");
-  const sections = [...p.sections]
-    .reverse()
-    .map((s) =>
-      s.id === spec.id
-        ? {
-            ...s,
-            content: "Waist measured flat",
-            table: {
-              columns: ["POM", "Target (cm)", "Status"],
-              rows: [["Waist", "38", "SAMPLE VERIFIED"]],
+  const sections = [...p.sections].reverse().map((s) =>
+    s.id === spec.id
+      ? {
+          ...s,
+          content: "Waist measured flat",
+          table: {
+            columns: ["POM", "Target (cm)", "Status"],
+            rows: [["Waist", "38", "SAMPLE VERIFIED"]],
+          },
+          images: [
+            {
+              assetId: "b",
+              url: "https://invalid.example/tracker",
+              caption: "Trouser front",
             },
-            images: [
-              {
-                assetId: "b",
-                url: "https://invalid.example/tracker",
-                caption: "Trouser front",
-              },
-            ],
-            garmentId: "g2",
-          }
-        : s,
-    );
+          ],
+          garmentId: "g2",
+        }
+      : s,
+  );
   const saved = await h.request(
     `/${p.id}`,
     {
@@ -449,6 +447,14 @@ test("Claude draft validates exact sections, retains structured cells, and never
   assert.equal((await h.request("", input)).status, 502);
   assert.equal(h.tables.packs.size, 1);
   assert.equal(h.calls.length, 2);
+  h.setAnswer(
+    JSON.stringify({
+      ...draft,
+      sections: [...draft.sections, draft.sections[0]],
+    }),
+  );
+  assert.equal((await h.request("", input)).status, 502);
+  assert.equal(h.tables.packs.size, 1);
   assert.throws(
     () => parseModelJSON("truncated", z.object({ title: z.string() })),
     /No automatic retry/,

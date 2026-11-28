@@ -101,7 +101,7 @@
   justify-content: space-between;
 }
 .tp-item textarea {
-  background: var(--paper);
+  background: var(--surface);
 }
 .tp-document {
   max-width: 1100px;
@@ -109,7 +109,7 @@
 .tp-document .modal-heading {
   position: sticky;
   top: 0;
-  background: var(--paper);
+  background: var(--surface);
   z-index: 2;
   padding-bottom: 15px;
   gap: 15px;
@@ -135,7 +135,7 @@
 .tp-document .print-pack input,
 .tp-document .print-pack textarea,
 .tp-document .print-pack select {
-  color: var(--ink);
+  color: var(--text);
 }
 .tp-inventory-editor {
   margin: 20px 0;
@@ -207,7 +207,7 @@
 }
 .tp-advice {
   padding: 18px;
-  background: var(--paper);
+  background: var(--surface);
   border: 1px solid var(--border);
   margin-top: 20px;
 }
@@ -297,6 +297,7 @@
   }
   .tp-document .tp-spec-table th,
   .tp-document .tp-spec-table td {
+    background: white;
     min-width: 0;
     padding: 5px;
     font-size: 9px;

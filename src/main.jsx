@@ -462,7 +462,6 @@ function App() {
         setTutorial(false);
         setComposer(null);
         setSelected(null);
-        setOpenPack(null);
         setAssistant(false);
         setMobileNav(false);
         setShowHistory(false);
@@ -1767,6 +1766,7 @@ function App() {
                 assets={state.assets}
                 budget={state.budget}
                 api={api}
+                onRefresh={refresh}
                 onUpload={() => uploader.current.click()}
                 onError={(text) => setNotice({ error: true, text })}
                 onSaved={async (pack) => {
@@ -2548,6 +2548,7 @@ function App() {
           budget={state.budget}
           profile={state.profile}
           api={api}
+          onRefresh={refresh}
           onClose={() => setOpenPack(null)}
           onSaved={async (pack) => {
             setOpenPack(pack);

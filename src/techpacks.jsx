@@ -133,6 +133,7 @@ export function TechPackBuilder({
   onSaved,
   onError,
   onUpload,
+  onRefresh,
 }) {
   const [draft, setDraft] = useState(() => {
     const d = loadDraft();
@@ -190,6 +191,7 @@ export function TechPackBuilder({
     } catch (e) {
       onError(e.message);
     } finally {
+      await onRefresh();
       setBusy("");
     }
   };
@@ -610,6 +612,7 @@ export function TechPackDocument({
   onSaved,
   onClose,
   onError,
+  onRefresh,
 }) {
   const [doc, setDoc] = useState(() => packDocument(pack)),
     [dirty, setDirty] = useState(false),
@@ -624,6 +627,21 @@ export function TechPackDocument({
     [advice, setAdvice] = useState(null);
   const cost = imageReservation({ referenceId: visualSource, resolution });
   const changed = latestPack && (latestPack.version || 0) > doc.version;
+  useEffect(() => {
+    const escape = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (
+          !busy &&
+          (!dirty || window.confirm("Close without saving your pack changes?"))
+        )
+          onClose();
+      }
+    };
+    window.addEventListener("keydown", escape, true);
+    return () => window.removeEventListener("keydown", escape, true);
+  }, [dirty, busy, onClose]);
   useEffect(() => {
     if (changed && !dirty && !busy) setDoc(packDocument(latestPack));
   }, [latestPack, dirty, busy, doc.version]);
@@ -648,6 +666,7 @@ export function TechPackDocument({
       onError(e.message);
       setStatus(e.message);
     } finally {
+      await onRefresh();
       setBusy("");
     }
   };
