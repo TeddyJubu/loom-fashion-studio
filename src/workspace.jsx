@@ -86,7 +86,8 @@ export function LibraryPage({ api, onUse, onSaved }) {
   const [data, setData] = useState({ items: [], owned: [], favorites: [] }),
     [query, setQuery] = useState(""),
     [category, setCategory] = useState("all"),
-    [shelf, setShelf] = useState("all");
+    [shelf, setShelf] = useState("all"),
+    [downloadFormat, setDownloadFormat] = useState("png");
   const task = useAction();
   const load = async () => setData(await api("/library"));
   useEffect(() => {
@@ -124,6 +125,16 @@ export function LibraryPage({ api, onUse, onSaved }) {
           <option value="favorites">Favorites</option>
           <option value="owned">My resources</option>
         </select>
+        {category !== "brushes" && (
+          <select
+            aria-label="Image download format"
+            value={downloadFormat}
+            onChange={(e) => setDownloadFormat(e.target.value)}
+          >
+            <option value="png">PNG images</option>
+            <option value="svg">SVG vectors</option>
+          </select>
+        )}
       </div>
       <div className="mode-tabs compact-tabs">
         <button
@@ -198,8 +209,8 @@ export function LibraryPage({ api, onUse, onSaved }) {
                     task.run(async () => {
                       await post(api, `/library/${i.id}/acquire`, {});
                       await download(
-                        `/library/${i.id}/download`,
-                        `${i.id}.${i.category === "brushes" ? "zip" : "png"}`,
+                        `/library/${i.id}/download?format=${downloadFormat}`,
+                        `${i.id}.${i.category === "brushes" ? "zip" : downloadFormat}`,
                       );
                       await load();
                       await onSaved();
