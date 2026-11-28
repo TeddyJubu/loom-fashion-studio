@@ -25,7 +25,12 @@ export function referenceImageSize(width, height, resolution = "1K") {
     height: Math.floor((size.height * factor) / 16) * 16,
   };
 }
-export function imageRequest(body, referenceUrl, protectedSize) {
+export function imageRequest(
+  body,
+  referenceUrl,
+  protectedSize,
+  directionOverride,
+) {
   const refs = Array.isArray(referenceUrl)
     ? referenceUrl
     : referenceUrl
@@ -44,9 +49,11 @@ export function imageRequest(body, referenceUrl, protectedSize) {
           ? "Show the garment worn by an adult model. If an avatar reference is supplied, use that person's recognizable appearance; use garment/fabric/graphic references for their assigned roles."
           : "Keep each reference's assigned role: base is the composition, garment is the clothing, fabric supplies its material/pattern, graphic supplies its artwork, avatar supplies the adult model's appearance.";
   const scale = body.resolution === "2K" ? 2 : 1;
-  const direction = ["change-outfit", "change-avatar"].includes(body.operation)
-    ? "Edit the supplied base photograph. Retain its original background and setting; do not replace them with a new campaign or catalog backdrop."
-    : directions[body.mode];
+  const direction =
+    directionOverride ||
+    (["change-outfit", "change-avatar"].includes(body.operation)
+      ? "Edit the supplied base photograph. Retain its original background and setting; do not replace them with a new campaign or catalog backdrop."
+      : directions[body.mode]);
   const shape = body.mode === "multiview" ? "square" : body.aspect;
   const size =
     shape === "portrait"

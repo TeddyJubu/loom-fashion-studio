@@ -1,0 +1,318 @@
+.tp-builder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  margin-bottom: 36px;
+}
+.tp-builder .panel {
+  min-width: 0;
+  padding: 26px;
+}
+.tp-builder h2 {
+  font-size: 19px;
+  margin-bottom: 12px;
+}
+.tp-builder p,
+.tp-document p {
+  overflow-wrap: anywhere;
+}
+.tp-builder label,
+.tp-document label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  margin: 14px 0;
+  min-width: 0;
+}
+.tp-builder fieldset,
+.tp-document fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.tp-builder .page-checks label {
+  flex-direction: row;
+  margin: 0;
+}
+.tp-builder button.full {
+  margin-top: 12px;
+}
+.tp-builder input,
+.tp-builder textarea,
+.tp-builder select,
+.tp-document input,
+.tp-document textarea,
+.tp-document select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+}
+.tp-builder input[type="checkbox"] {
+  width: auto;
+}
+.tp-builder textarea,
+.tp-document textarea {
+  resize: vertical;
+}
+.tp-sources,
+.tp-images {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 20px 0;
+}
+.tp-sources figure,
+.tp-images figure {
+  margin: 0;
+  min-width: 0;
+}
+.tp-sources img {
+  display: block;
+  width: 100%;
+  height: 160px;
+  object-fit: contain;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+.tp-sources figcaption,
+.tp-images figcaption {
+  font-size: 11px;
+  line-height: 1.6;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.tp-inventory h3 {
+  margin-top: 22px;
+}
+.tp-item {
+  padding: 15px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin: 14px 0;
+  background: var(--surface);
+}
+.tp-item .inline-actions {
+  justify-content: space-between;
+}
+.tp-item textarea {
+  background: var(--paper);
+}
+.tp-document {
+  max-width: 1100px;
+}
+.tp-document .modal-heading {
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+  z-index: 2;
+  padding-bottom: 15px;
+  gap: 15px;
+  flex-wrap: wrap;
+}
+.tp-document .modal-heading h2 {
+  font-size: 16px;
+}
+.tp-document .inline-actions {
+  flex-wrap: wrap;
+}
+.tp-document .inline-actions label {
+  margin: 0;
+  flex: 1;
+  min-width: 130px;
+}
+.tp-document .tp-fields {
+  display: block;
+}
+.tp-document .print-pack {
+  max-width: 100%;
+}
+.tp-document .print-pack input,
+.tp-document .print-pack textarea,
+.tp-document .print-pack select {
+  color: var(--ink);
+}
+.tp-inventory-editor {
+  margin: 20px 0;
+}
+.tp-visual-settings {
+  background: var(--surface);
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin: 25px 0;
+}
+.tp-section > .tp-controls {
+  white-space: normal;
+  line-height: normal;
+}
+.tp-section .tp-controls {
+  margin-top: 18px;
+}
+.tp-section .tp-controls .secondary {
+  margin-top: 10px;
+}
+.tp-section > .tp-images {
+  white-space: normal;
+}
+.tp-images img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 380px;
+  object-fit: contain;
+}
+.tp-table-scroll {
+  overflow: auto;
+  max-width: 100%;
+  white-space: normal !important;
+  border: 1px solid var(--border);
+  margin-bottom: 14px;
+}
+.tp-spec-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 620px;
+  text-align: left;
+}
+.tp-spec-table th,
+.tp-spec-table td {
+  border: 1px solid var(--border);
+  padding: 6px;
+  vertical-align: top;
+}
+.tp-spec-table th {
+  background: var(--surface);
+  font-size: 11px;
+  min-width: 115px;
+}
+.tp-spec-table input {
+  font-size: 11px;
+  padding: 7px 5px;
+}
+.tp-spec-table th .text-button {
+  display: block;
+  margin-top: 8px;
+  font-size: 10px;
+}
+.tp-footer {
+  padding: 25px 35px !important;
+  border-top: 1px solid var(--border) !important;
+  background: var(--surface);
+}
+.tp-advice {
+  padding: 18px;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  margin-top: 20px;
+}
+.tp-advice p,
+.tp-notes {
+  white-space: pre-wrap;
+  line-height: 1.8;
+  font-size: 12px;
+}
+.print-only {
+  display: none;
+}
+@media (max-width: 1000px) {
+  .tp-builder {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tp-document .modal-heading {
+    position: static;
+  }
+}
+@media (max-width: 600px) {
+  .tp-builder .panel {
+    padding: 18px;
+  }
+  .tp-document {
+    padding: 14px;
+    width: calc(100vw - 20px);
+  }
+  .tp-document .print-pack {
+    padding: 10px;
+  }
+  .tp-document .modal-heading .inline-actions {
+    gap: 7px;
+  }
+  .tp-document .modal-heading button {
+    font-size: 10px;
+    padding: 9px;
+  }
+  .tp-footer {
+    padding: 18px 10px !important;
+  }
+  .tp-sources img {
+    height: 120px;
+  }
+  .tp-document .tp-images {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media print {
+  .tp-document,
+  .tp-document .print-pack {
+    width: 100%;
+    max-width: none;
+    padding: 0;
+    overflow: visible;
+  }
+  .tp-document .tp-fields {
+    display: block;
+  }
+  .tp-document .print-only {
+    display: block;
+  }
+  .tp-document .tp-section {
+    break-before: page;
+    break-inside: auto;
+  }
+  .tp-document .tp-sources,
+  .tp-document .tp-images {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tp-document .tp-sources img {
+    height: 55mm;
+    background: white;
+    border-color: #ddd;
+  }
+  .tp-document .tp-images img {
+    max-height: 90mm;
+  }
+  .tp-document .tp-table-scroll {
+    overflow: visible;
+    max-width: none;
+  }
+  .tp-document .tp-spec-table {
+    min-width: 0;
+    table-layout: fixed;
+    width: 100%;
+  }
+  .tp-document .tp-spec-table th,
+  .tp-document .tp-spec-table td {
+    min-width: 0;
+    padding: 5px;
+    font-size: 9px;
+    color: black;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+  .tp-document .tp-spec-table tr,
+  .tp-document figure {
+    break-inside: avoid;
+  }
+  .tp-document .tp-inventory-print div {
+    break-inside: avoid;
+  }
+  .tp-document .tp-inventory-print p {
+    font-size: 11px;
+    line-height: 1.6;
+  }
+}

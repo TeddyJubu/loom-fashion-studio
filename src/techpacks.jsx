@@ -1,0 +1,1270 @@
+import React, { useEffect, useState } from "react";
+import "./techpacks.css";
+import {
+  Plus,
+  X,
+  FileText,
+  Download,
+  Sparkles,
+  LoaderCircle,
+  Save,
+  Upload,
+} from "lucide-react";
+import {
+  PACK_PAGES,
+  PACK_VISUALS,
+  defaultTable,
+  packDocument,
+  packTextReservation,
+  csvTable,
+} from "../techpack.js";
+import { RESERVATIONS, imageReservation } from "../models.js";
+
+const money = (n) => `$${Number(n || 0).toFixed(2)}`;
+const uid = () => crypto.randomUUID();
+const affordable = (budget, cost) =>
+  budget.reserved + cost <= budget.limit + 1e-8;
+function download(text, type, name) {
+  const u = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement("a");
+  a.href = u;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(u);
+}
+function loadDraft() {
+  try {
+    return JSON.parse(localStorage.getItem("bloom-techpack-draft-v2")) || {};
+  } catch {
+    return {};
+  }
+}
+function Inventory({ garments, sources, onChange }) {
+  const edit = (i, key, value) =>
+    onChange(garments.map((g, j) => (i === j ? { ...g, [key]: value } : g)));
+  return (
+    <div className="tp-inventory">
+      <h3>Garment inventory</h3>
+      <p className="muted">
+        Review the visible details and unknowns. Multiple reference views can
+        describe one garment.
+      </p>
+      {garments.map((g, i) => (
+        <article key={g.id} className="tp-item">
+          <div className="inline-actions">
+            <strong>Garment {i + 1}</strong>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={`Remove garment ${i + 1}`}
+              onClick={() => onChange(garments.filter((_, j) => i !== j))}
+            >
+              <X size={15} />
+            </button>
+          </div>
+          <label>
+            Name
+            <input
+              aria-label={`Garment ${i + 1} name`}
+              maxLength={100}
+              value={g.name}
+              onChange={(e) => edit(i, "name", e.target.value)}
+            />
+          </label>
+          <label>
+            Primary view
+            <select
+              value={g.assetId}
+              onChange={(e) => edit(i, "assetId", e.target.value)}
+            >
+              {sources.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          {["category", "construction", "fabric", "notes"].map((key) => (
+            <label key={key}>
+              {key[0].toUpperCase() + key.slice(1)}
+              <textarea
+                aria-label={`Garment ${i + 1} ${key}`}
+                rows={key === "construction" ? 3 : 2}
+                maxLength={
+                  key === "fabric" ? 500 : key === "category" ? 100 : 1000
+                }
+                value={g[key] || ""}
+                onChange={(e) => edit(i, key, e.target.value)}
+              />
+            </label>
+          ))}
+        </article>
+      ))}
+      <button
+        type="button"
+        className="secondary"
+        disabled={!sources.length || garments.length >= 8}
+        onClick={() =>
+          onChange([
+            ...garments,
+            {
+              id: uid(),
+              assetId: sources[0].id,
+              name: `Garment ${garments.length + 1}`,
+              category: "",
+              construction: "",
+              fabric: "",
+              notes: "",
+            },
+          ])
+        }
+      >
+        <Plus size={15} /> Add garment
+      </button>
+    </div>
+  );
+}
+
+export function TechPackBuilder({
+  initialSource,
+  assets,
+  budget,
+  api,
+  onSaved,
+  onError,
+  onUpload,
+}) {
+  const [draft, setDraft] = useState(() => {
+    const d = loadDraft();
+    return {
+      ids: [],
+      title: "Collection 01 — production draft",
+      pages: PACK_PAGES.slice(0, 8),
+      fit: "Relaxed",
+      market: "Unisex / international",
+      sampleSize: "M",
+      notes: "",
+      garments: [],
+      ...d,
+    };
+  });
+  const [busy, setBusy] = useState("");
+  const selected = draft.ids
+    .map((id) => assets.find((a) => a.id === id))
+    .filter(Boolean);
+  const missing = selected.length !== draft.ids.length;
+  const update = (patch) => setDraft((d) => ({ ...d, ...patch }));
+  const addSource = (a) =>
+    setDraft((d) =>
+      d.ids.includes(a.id) || d.ids.length >= 4
+        ? d
+        : {
+            ...d,
+            ids: [...d.ids, a.id],
+            garments: [
+              ...d.garments,
+              {
+                id: uid(),
+                assetId: a.id,
+                name: a.title.slice(0, 100),
+                category: "",
+                construction: "",
+                fabric: "",
+                notes: "",
+              },
+            ],
+          },
+    );
+  useEffect(() => {
+    if (initialSource) addSource(initialSource);
+  }, [initialSource?.id]);
+  useEffect(() => {
+    try {
+      localStorage.setItem("bloom-techpack-draft-v2", JSON.stringify(draft));
+    } catch {}
+  }, [draft]);
+  const run = async (name, work) => {
+    setBusy(name);
+    try {
+      await work();
+    } catch (e) {
+      onError(e.message);
+    } finally {
+      setBusy("");
+    }
+  };
+  const input = { ...draft, assetIds: draft.ids };
+  delete input.ids;
+  const valid =
+    selected.length > 0 &&
+    !missing &&
+    draft.title.trim() &&
+    draft.pages.length > 0 &&
+    draft.garments.every((g) => g.name.trim());
+  const cost = packTextReservation(selected.length);
+  const move = (i, delta) => {
+    const pages = [...draft.pages];
+    [pages[i], pages[i + delta]] = [pages[i + delta], pages[i]];
+    update({ pages });
+  };
+  return (
+    <div className="tp-builder">
+      <section className="panel">
+        <h2>1. Sources and garment review</h2>
+        <p className="muted">
+          Choose up to four Mockup, CAD or uploaded views. Nothing is generated
+          automatically.
+        </p>
+        <button
+          className="secondary"
+          disabled={!!busy || draft.ids.length >= 4}
+          onClick={onUpload}
+        >
+          <Upload size={15} /> Upload a source
+        </button>
+        <div className="tp-sources">
+          {selected.map((a) => (
+            <figure key={a.id}>
+              <img src={a.url} alt={a.title} />
+              <figcaption>{a.title}</figcaption>
+              <button
+                className="text-button"
+                disabled={!!busy}
+                onClick={() =>
+                  update({
+                    ids: draft.ids.filter((id) => id !== a.id),
+                    garments: draft.garments.filter((g) => g.assetId !== a.id),
+                  })
+                }
+              >
+                Remove source
+              </button>
+            </figure>
+          ))}
+        </div>
+        {missing && (
+          <p role="alert">
+            A selected source was removed.{" "}
+            <button
+              className="text-button"
+              onClick={() =>
+                update({
+                  ids: selected.map((a) => a.id),
+                  garments: draft.garments.filter((g) =>
+                    selected.some((a) => a.id === g.assetId),
+                  ),
+                })
+              }
+            >
+              Clear missing sources
+            </button>
+          </p>
+        )}
+        <label>
+          Add a workspace view
+          <select
+            value=""
+            disabled={!!busy || draft.ids.length >= 4}
+            onChange={(e) => {
+              const a = assets.find((a) => a.id === e.target.value);
+              if (a) addSource(a);
+            }}
+          >
+            <option value="">Select an image…</option>
+            {assets
+              .filter((a) => !draft.ids.includes(a.id))
+              .map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.title}
+                </option>
+              ))}
+          </select>
+        </label>
+        <button
+          className="secondary full"
+          disabled={
+            !!busy || !selected.length || missing || !affordable(budget, cost)
+          }
+          onClick={() =>
+            run("analysis", async () => {
+              const result = await api("/techpacks/analyze", {
+                method: "POST",
+                body: { assetIds: draft.ids },
+              });
+              update({ garments: result.garments });
+            })
+          }
+        >
+          {busy === "analysis" ? (
+            <LoaderCircle className="spin" size={15} />
+          ) : (
+            <Sparkles size={15} />
+          )}{" "}
+          Analyze garments · reserve {money(cost)}
+        </button>
+        <fieldset disabled={!!busy}>
+          <Inventory
+            garments={draft.garments}
+            sources={selected}
+            onChange={(garments) => update({ garments })}
+          />
+        </fieldset>
+      </section>
+      <section className="panel">
+        <h2>2. Build your document</h2>
+        <fieldset disabled={!!busy}>
+          <label>
+            Pack name
+            <input
+              maxLength={100}
+              value={draft.title}
+              onChange={(e) => update({ title: e.target.value })}
+            />
+          </label>
+          <h3 className="subheading">Section order</h3>
+          <div className="page-checks">
+            {[
+              ...draft.pages,
+              ...PACK_PAGES.filter((p) => !draft.pages.includes(p)),
+            ].map((p, i) => (
+              <div key={p}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={draft.pages.includes(p)}
+                    onChange={() =>
+                      update({
+                        pages: draft.pages.includes(p)
+                          ? draft.pages.filter((v) => v !== p)
+                          : [...draft.pages, p],
+                      })
+                    }
+                  />
+                  {p}
+                </label>
+                {draft.pages.includes(p) && (
+                  <div className="inline-actions">
+                    <button
+                      className="icon-button"
+                      disabled={i === 0}
+                      aria-label={`Move ${p} up`}
+                      onClick={() => move(i, -1)}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      className="icon-button"
+                      disabled={i === draft.pages.length - 1}
+                      aria-label={`Move ${p} down`}
+                      onClick={() => move(i, 1)}
+                    >
+                      ↓
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+          <div className="select-grid">
+            <label>
+              Fit
+              <select
+                value={draft.fit}
+                onChange={(e) => update({ fit: e.target.value })}
+              >
+                {["Relaxed", "Regular", "Oversized", "Fitted"].map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Sample size
+              <input
+                maxLength={20}
+                value={draft.sampleSize}
+                onChange={(e) => update({ sampleSize: e.target.value })}
+              />
+            </label>
+          </div>
+          <label>
+            Market
+            <input
+              maxLength={100}
+              value={draft.market}
+              onChange={(e) => update({ market: e.target.value })}
+            />
+          </label>
+          <label>
+            Factory notes
+            <textarea
+              rows={5}
+              maxLength={2000}
+              value={draft.notes}
+              onChange={(e) => update({ notes: e.target.value })}
+            />
+          </label>
+        </fieldset>
+        <p className="info-note">
+          Start a free editable document, or ask Claude to draft the selected
+          sections. Illustrations are separate, individually priced actions
+          inside the pack. Physical measurements and material properties remain
+          TBD until verified.
+        </p>
+        <button
+          className="primary full"
+          disabled={!!busy || !valid}
+          onClick={() =>
+            run("local", async () =>
+              onSaved(
+                await api("/techpacks/local", { method: "POST", body: input }),
+              ),
+            )
+          }
+        >
+          <FileText size={16} />
+          {busy === "local" ? "Creating…" : "Start editable pack · free"}
+        </button>
+        <button
+          className="secondary full"
+          disabled={!!busy || !valid || !affordable(budget, cost)}
+          onClick={() =>
+            run("draft", async () =>
+              onSaved(await api("/techpacks", { method: "POST", body: input })),
+            )
+          }
+        >
+          {busy === "draft" ? (
+            <LoaderCircle className="spin" size={16} />
+          ) : (
+            <Sparkles size={16} />
+          )}{" "}
+          Draft with Claude · reserve {money(cost)}
+        </button>
+        {busy && (
+          <p role="status">
+            {busy === "analysis"
+              ? "Analyzing sources; review the inventory before drafting."
+              : busy === "draft"
+                ? "Drafting sections. Do not resubmit an uncertain request."
+                : "Saving your document…"}
+          </p>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function SpecTable({ table, onChange, title }) {
+  const cell = (i, j, value) =>
+    onChange({
+      ...table,
+      rows: table.rows.map((r, n) =>
+        n === i ? r.map((c, k) => (k === j ? value : c)) : r,
+      ),
+    });
+  return (
+    <>
+      <div className="tp-table-scroll">
+        <table className="tp-spec-table">
+          <thead>
+            <tr>
+              {table.columns.map((c, j) => (
+                <th key={j}>
+                  <span className="print-only">{c}</span>
+                  <input
+                    className="no-print"
+                    aria-label={`${title} column ${j + 1}`}
+                    value={c}
+                    maxLength={80}
+                    onChange={(e) =>
+                      onChange({
+                        ...table,
+                        columns: table.columns.map((v, k) =>
+                          k === j ? e.target.value : v,
+                        ),
+                      })
+                    }
+                  />
+                  <button
+                    className="text-button no-print"
+                    aria-label={`Remove ${title} column ${j + 1}`}
+                    disabled={table.columns.length <= 1}
+                    onClick={() =>
+                      onChange({
+                        columns: table.columns.filter((_, k) => k !== j),
+                        rows: table.rows.map((r) =>
+                          r.filter((_, k) => k !== j),
+                        ),
+                      })
+                    }
+                  >
+                    Remove
+                  </button>
+                </th>
+              ))}
+              <th className="no-print">Rows</th>
+            </tr>
+          </thead>
+          <tbody>
+            {table.rows.map((r, i) => (
+              <tr key={i}>
+                {r.map((c, j) => (
+                  <td key={j}>
+                    <span className="print-only">{c}</span>
+                    <input
+                      className="no-print"
+                      maxLength={300}
+                      aria-label={`${title} row ${i + 1} ${table.columns[j]}`}
+                      value={c}
+                      onChange={(e) => cell(i, j, e.target.value)}
+                    />
+                  </td>
+                ))}
+                <td className="no-print">
+                  <button
+                    className="icon-button"
+                    aria-label={`Remove ${title} row ${i + 1}`}
+                    onClick={() =>
+                      onChange({
+                        ...table,
+                        rows: table.rows.filter((_, n) => n !== i),
+                      })
+                    }
+                  >
+                    <X size={14} />
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="inline-actions no-print">
+        <button
+          className="secondary"
+          disabled={table.rows.length >= 30}
+          onClick={() =>
+            onChange({
+              ...table,
+              rows: [...table.rows, table.columns.map(() => "")],
+            })
+          }
+        >
+          Add row
+        </button>
+        <button
+          className="secondary"
+          disabled={table.columns.length >= 8}
+          onClick={() =>
+            onChange({
+              columns: [...table.columns, `Column ${table.columns.length + 1}`],
+              rows: table.rows.map((r) => [...r, ""]),
+            })
+          }
+        >
+          Add column
+        </button>
+        <button
+          className="secondary"
+          onClick={() =>
+            download(
+              csvTable(table),
+              "text/csv;charset=utf-8",
+              `${title.replace(/[^a-z0-9]/gi, "-")}.csv`,
+            )
+          }
+        >
+          <Download size={14} /> CSV
+        </button>
+      </div>
+    </>
+  );
+}
+
+function editable(doc) {
+  return {
+    expectedVersion: doc.version,
+    title: doc.title,
+    summary: doc.summary,
+    config: {
+      fit: doc.config?.fit || "",
+      market: doc.config?.market || "",
+      sampleSize: doc.config?.sampleSize || "",
+      notes: doc.config?.notes || "",
+    },
+    garments: doc.garments,
+    sections: doc.sections.map((s) => ({
+      ...s,
+      images: s.images.map(({ assetId, caption }) => ({ assetId, caption })),
+    })),
+  };
+}
+export function TechPackDocument({
+  pack,
+  latestPack,
+  assets,
+  jobs,
+  budget,
+  profile,
+  api,
+  onSaved,
+  onClose,
+  onError,
+}) {
+  const [doc, setDoc] = useState(() => packDocument(pack)),
+    [dirty, setDirty] = useState(false),
+    [busy, setBusy] = useState(""),
+    [status, setStatus] = useState("");
+  const [newSection, setNewSection] = useState("Sketch"),
+    [visualSource, setVisualSource] = useState(pack.assetId),
+    [resolution, setResolution] = useState("1K"),
+    [visualBrief, setVisualBrief] = useState("");
+  const [question, setQuestion] = useState(""),
+    [assistantSection, setAssistantSection] = useState(doc.sections[0]?.id),
+    [advice, setAdvice] = useState(null);
+  const cost = imageReservation({ referenceId: visualSource, resolution });
+  const changed = latestPack && (latestPack.version || 0) > doc.version;
+  useEffect(() => {
+    if (changed && !dirty && !busy) setDoc(packDocument(latestPack));
+  }, [latestPack, dirty, busy, doc.version]);
+  useEffect(() => {
+    if (!doc.sections.some((s) => s.id === assistantSection))
+      setAssistantSection(doc.sections[0]?.id);
+  }, [doc.sections, assistantSection]);
+  const change = (fn) => {
+    setDoc(fn);
+    setDirty(true);
+  };
+  const sectionEdit = (id, patch) =>
+    change((d) => ({
+      ...d,
+      sections: d.sections.map((s) => (s.id === id ? { ...s, ...patch } : s)),
+    }));
+  const run = async (name, fn) => {
+    setBusy(name);
+    try {
+      await fn();
+    } catch (e) {
+      onError(e.message);
+      setStatus(e.message);
+    } finally {
+      setBusy("");
+    }
+  };
+  const persist = async () => {
+    if (!dirty) return doc;
+    const saved = await api(`/techpacks/${doc.id}`, {
+      method: "PATCH",
+      body: editable(doc),
+    });
+    setDoc(saved);
+    setDirty(false);
+    await onSaved(saved);
+    return saved;
+  };
+  const move = (i, delta) =>
+    change((d) => {
+      const sections = [...d.sections];
+      [sections[i], sections[i + delta]] = [sections[i + delta], sections[i]];
+      return { ...d, sections };
+    });
+  const relatedJobs = jobs.filter((j) => j.techpack?.packId === doc.id);
+  const pending = (sid) =>
+    relatedJobs.some(
+      (j) =>
+        j.techpack.sectionId === sid &&
+        ["queued", "running"].includes(j.status),
+    );
+  const currentSource = assets.some((a) => a.id === visualSource);
+  return (
+    <div
+      className="modal-backdrop pack-backdrop"
+      onClick={() => {
+        if (
+          !busy &&
+          (!dirty || window.confirm("Close without saving your pack changes?"))
+        )
+          onClose();
+      }}
+    >
+      <section
+        className="modal pack-modal tp-document"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Tech pack draft"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="modal-heading no-print">
+          <h2>
+            Production draft · v{doc.version}
+            {dirty ? " · unsaved" : ""}
+          </h2>
+          <div className="inline-actions">
+            <button
+              className="secondary"
+              disabled={!!busy || !dirty}
+              onClick={() =>
+                run("save", async () => {
+                  await persist();
+                  setStatus("Changes saved.");
+                })
+              }
+            >
+              <Save size={15} /> Save changes
+            </button>
+            <button
+              className="secondary"
+              onClick={() =>
+                download(
+                  JSON.stringify(doc, null, 2),
+                  "application/json",
+                  "bloom-techpack.json",
+                )
+              }
+            >
+              <Download size={15} /> JSON
+            </button>
+            <button className="primary" onClick={() => window.print()}>
+              <FileText size={15} /> Print / PDF
+            </button>
+            <button
+              className="icon-button"
+              aria-label="Close tech pack"
+              disabled={!!busy}
+              onClick={() => {
+                if (
+                  !dirty ||
+                  window.confirm("Close without saving your pack changes?")
+                )
+                  onClose();
+              }}
+            >
+              <X size={18} />
+            </button>
+          </div>
+        </div>
+        {changed && dirty && (
+          <p className="info-note no-print">
+            A newer saved version is available. Export your edits before
+            reloading if needed.{" "}
+            <button
+              className="text-button"
+              disabled={!!busy}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    "Discard local edits and reload the saved pack?",
+                  )
+                ) {
+                  setDoc(packDocument(latestPack));
+                  setDirty(false);
+                }
+              }}
+            >
+              Reload saved pack
+            </button>
+          </p>
+        )}
+        {status && (
+          <p className="info-note no-print" role="status">
+            {status}
+          </p>
+        )}
+        <fieldset disabled={!!busy} className="tp-fields">
+          <div className="print-pack">
+            <p className="eyebrow">
+              BLOOM / {profile.brand} / PRODUCTION DRAFT /{" "}
+              {new Date(doc.createdAt).toLocaleDateString()}
+            </p>
+            <h1 className="print-only">{doc.title}</h1>
+            <label className="no-print">
+              Document title
+              <input
+                maxLength={100}
+                value={doc.title}
+                onChange={(e) =>
+                  change((d) => ({ ...d, title: e.target.value }))
+                }
+              />
+            </label>
+            <p className="draft-warning">
+              DRAFT · All specifications and AI illustrations require
+              verification against a physical sample.
+            </p>
+            <div className="tp-sources">
+              {doc.sources
+                .filter((a) => a.url)
+                .map((a) => (
+                  <figure key={a.id}>
+                    <img src={a.url} alt={a.title} />
+                    <figcaption>{a.title}</figcaption>
+                  </figure>
+                ))}
+            </div>
+            <p className="print-only">{doc.summary}</p>
+            <label className="no-print">
+              Summary
+              <textarea
+                rows={3}
+                maxLength={3000}
+                value={doc.summary}
+                onChange={(e) =>
+                  change((d) => ({ ...d, summary: e.target.value }))
+                }
+              />
+            </label>
+            <div className="no-print">
+              <div className="select-grid">
+                {["fit", "market", "sampleSize"].map((key) => (
+                  <label key={key}>
+                    {key === "sampleSize"
+                      ? "Sample size"
+                      : key === "fit"
+                        ? "Fit"
+                        : "Market"}
+                    <input
+                      maxLength={key === "sampleSize" ? 20 : 100}
+                      value={doc.config?.[key] || ""}
+                      onChange={(e) =>
+                        change((d) => ({
+                          ...d,
+                          config: { ...d.config, [key]: e.target.value },
+                        }))
+                      }
+                    />
+                  </label>
+                ))}
+              </div>
+              <label>
+                Factory notes
+                <textarea
+                  rows={3}
+                  maxLength={2000}
+                  value={doc.config?.notes || ""}
+                  onChange={(e) =>
+                    change((d) => ({
+                      ...d,
+                      config: { ...d.config, notes: e.target.value },
+                    }))
+                  }
+                />
+              </label>
+            </div>
+            <div className="print-only tp-notes">
+              <p>
+                Fit: {doc.config?.fit || "TBD"} · Sample size:{" "}
+                {doc.config?.sampleSize || "TBD"} · Market:{" "}
+                {doc.config?.market || "TBD"}
+              </p>
+              <h3>Factory notes</h3>
+              <p>{doc.config?.notes || "TBD"}</p>
+            </div>
+            <details className="tp-inventory-editor no-print">
+              <summary>
+                Review or edit garment inventory ({doc.garments.length})
+              </summary>
+              <Inventory
+                garments={doc.garments}
+                sources={doc.sources}
+                onChange={(garments) =>
+                  change((d) => ({
+                    ...d,
+                    garments,
+                    sections: d.sections.map((s) => ({
+                      ...s,
+                      garmentId: garments.some((g) => g.id === s.garmentId)
+                        ? s.garmentId
+                        : "",
+                    })),
+                  }))
+                }
+              />
+            </details>
+            {doc.garments.length > 0 && (
+              <section className="tp-inventory-print print-only">
+                <h2>Garment inventory</h2>
+                {doc.garments.map((g) => (
+                  <div key={g.id}>
+                    <h3>
+                      {g.name} · {g.category}
+                    </h3>
+                    <p>{g.construction}</p>
+                    <p>{g.fabric}</p>
+                    <p>{g.notes}</p>
+                  </div>
+                ))}
+              </section>
+            )}
+            <div className="tp-visual-settings no-print">
+              <h3>Illustration setup</h3>
+              <p className="muted">
+                Generate one image only when requested. A failed or uncertain
+                request keeps its reservation; it is never automatically
+                retried.
+              </p>
+              <div className="select-grid">
+                <label>
+                  Source for next illustration
+                  <select
+                    value={visualSource}
+                    onChange={(e) => setVisualSource(e.target.value)}
+                  >
+                    {doc.sources.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Illustration resolution
+                  <select
+                    value={resolution}
+                    onChange={(e) => setResolution(e.target.value)}
+                  >
+                    <option>1K</option>
+                    <option>2K</option>
+                  </select>
+                </label>
+              </div>
+              <label>
+                Illustration direction (optional)
+                <textarea
+                  rows={2}
+                  maxLength={1000}
+                  value={visualBrief}
+                  onChange={(e) => setVisualBrief(e.target.value)}
+                  placeholder="For example: navy, ivory and olive colorways; show the original pocket shape."
+                />
+              </label>
+              {!currentSource && (
+                <p>
+                  The source was archived. Attach an existing image below, or
+                  create a new pack from an active source to generate
+                  illustrations.
+                </p>
+              )}
+            </div>
+            {doc.sections.map((s, i) => (
+              <section className="pack-section tp-section" key={s.id}>
+                <p className="eyebrow">
+                  SECTION {String(i + 1).padStart(2, "0")}
+                  {s.garmentId
+                    ? ` · ${doc.garments.find((g) => g.id === s.garmentId)?.name || ""}`
+                    : ""}
+                </p>
+                <h2>{s.title}</h2>
+                <div className="tp-controls inline-actions no-print">
+                  <button
+                    className="icon-button"
+                    aria-label={`Move section ${i + 1} up`}
+                    disabled={i === 0}
+                    onClick={() => move(i, -1)}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    className="icon-button"
+                    aria-label={`Move section ${i + 1} down`}
+                    disabled={i === doc.sections.length - 1}
+                    onClick={() => move(i, 1)}
+                  >
+                    ↓
+                  </button>
+                  <button
+                    className="text-button"
+                    disabled={doc.sections.length === 1 || pending(s.id)}
+                    onClick={() =>
+                      change((d) => ({
+                        ...d,
+                        sections: d.sections.filter((v) => v.id !== s.id),
+                      }))
+                    }
+                  >
+                    Remove section
+                  </button>
+                  <label>
+                    Applies to
+                    <select
+                      value={s.garmentId}
+                      onChange={(e) =>
+                        sectionEdit(s.id, { garmentId: e.target.value })
+                      }
+                    >
+                      <option value="">All garments</option>
+                      {doc.garments.map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <div className="print-only tp-notes">{s.content}</div>
+                <label className="no-print">
+                  Section notes
+                  <textarea
+                    rows={4}
+                    maxLength={5000}
+                    value={s.content}
+                    onChange={(e) =>
+                      sectionEdit(s.id, { content: e.target.value })
+                    }
+                  />
+                </label>
+                {s.table ? (
+                  <SpecTable
+                    title={s.title}
+                    table={s.table}
+                    onChange={(table) => sectionEdit(s.id, { table })}
+                  />
+                ) : (
+                  <button
+                    className="secondary no-print"
+                    onClick={() =>
+                      sectionEdit(s.id, {
+                        table: defaultTable(s.title) || {
+                          columns: ["Item", "Specification", "Status"],
+                          rows: [["", "TBD", "PROPOSED / VERIFY"]],
+                        },
+                      })
+                    }
+                  >
+                    Add specification table
+                  </button>
+                )}
+                <div className="tp-images">
+                  {s.images.map((img, n) => (
+                    <figure key={`${img.assetId}-${n}`}>
+                      <img
+                        src={
+                          img.url ||
+                          assets.find((a) => a.id === img.assetId)?.url
+                        }
+                        alt={img.caption || s.title}
+                      />
+                      <figcaption className="print-only">
+                        {img.caption}
+                      </figcaption>
+                      <label className="no-print">
+                        Image caption
+                        <input
+                          maxLength={140}
+                          value={img.caption}
+                          onChange={(e) =>
+                            sectionEdit(s.id, {
+                              images: s.images.map((v, j) =>
+                                j === n ? { ...v, caption: e.target.value } : v,
+                              ),
+                            })
+                          }
+                        />
+                      </label>
+                      <button
+                        className="text-button no-print"
+                        onClick={() =>
+                          sectionEdit(s.id, {
+                            images: s.images.filter((_, j) => j !== n),
+                          })
+                        }
+                      >
+                        Remove image
+                      </button>
+                    </figure>
+                  ))}
+                </div>
+                <div className="tp-controls no-print">
+                  <label>
+                    Attach a workspace image (free)
+                    <select
+                      value=""
+                      disabled={s.images.length >= 4 || pending(s.id)}
+                      onChange={(e) => {
+                        const a = assets.find((a) => a.id === e.target.value);
+                        if (a)
+                          sectionEdit(s.id, {
+                            images: [
+                              ...s.images,
+                              {
+                                assetId: a.id,
+                                url: a.url,
+                                caption: a.title.slice(0, 140),
+                              },
+                            ],
+                          });
+                      }}
+                    >
+                      <option value="">Choose image…</option>
+                      {assets.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {PACK_VISUALS[s.title] && (
+                    <button
+                      className="secondary"
+                      disabled={
+                        !!busy ||
+                        pending(s.id) ||
+                        !currentSource ||
+                        s.images.length >= 4 ||
+                        !affordable(budget, cost)
+                      }
+                      onClick={() =>
+                        run("illustration", async () => {
+                          const saved = await persist();
+                          await api("/generate", {
+                            method: "POST",
+                            body: {
+                              mode: PACK_VISUALS[s.title].mode,
+                              referenceId: visualSource,
+                              prompt: `${s.title}. ${visualBrief || s.content.slice(0, 1000)}. Reviewed garment details: ${JSON.stringify(saved.garments).slice(0, 1000)}`,
+                              aspect: "square",
+                              resolution,
+                              count: 1,
+                              style:
+                                "Technical production draft; reference-guided interpretation",
+                              techpack: { packId: saved.id, sectionId: s.id },
+                            },
+                          });
+                          setStatus(
+                            "Illustration queued. It will appear in this saved section when complete. No automatic retry.",
+                          );
+                        })
+                      }
+                    >
+                      <Sparkles size={15} />
+                      {pending(s.id)
+                        ? "Illustration running…"
+                        : `Generate ${s.title.toLowerCase()} · reserve ${money(cost)}`}
+                    </button>
+                  )}
+                </div>
+              </section>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset className="tp-footer no-print" disabled={!!busy}>
+          <div className="inline-actions">
+            <label>
+              New section
+              <select
+                value={newSection}
+                onChange={(e) => setNewSection(e.target.value)}
+              >
+                {PACK_PAGES.map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+              </select>
+            </label>
+            <button
+              className="secondary"
+              disabled={doc.sections.length >= 24}
+              onClick={() =>
+                change((d) => ({
+                  ...d,
+                  sections: [
+                    ...d.sections,
+                    {
+                      id: uid(),
+                      title: newSection,
+                      content: "TBD — verify with sample.",
+                      images: [],
+                      garmentId: "",
+                      table: defaultTable(newSection),
+                    },
+                  ],
+                }))
+              }
+            >
+              <Plus size={15} /> Add section
+            </button>
+          </div>
+          {relatedJobs.slice(0, 4).map((j) => (
+            <p className="info-note" key={j.id}>
+              {j.status}: {j.error || `${j.mode} illustration`}
+            </p>
+          ))}
+          <h3>Ask about this pack</h3>
+          <p className="muted">
+            The assistant reads the saved pack, reviewed inventory and chosen
+            section. It proposes notes; nothing is applied automatically.
+          </p>
+          <label>
+            Section
+            <select
+              value={assistantSection}
+              onChange={(e) => setAssistantSection(e.target.value)}
+            >
+              {doc.sections.map((s, i) => (
+                <option key={s.id} value={s.id}>
+                  {i + 1}. {s.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Your question
+            <textarea
+              rows={3}
+              maxLength={1500}
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              placeholder="What construction details should I confirm with the sample maker?"
+            />
+          </label>
+          <button
+            className="secondary"
+            disabled={
+              question.trim().length < 3 ||
+              !affordable(budget, RESERVATIONS.assistant)
+            }
+            onClick={() =>
+              run("assistant", async () => {
+                const saved = await persist();
+                setAdvice(null);
+                const reply = await api(`/techpacks/${saved.id}/assistant`, {
+                  method: "POST",
+                  body: { prompt: question, sectionId: assistantSection },
+                });
+                setAdvice({ ...reply, sectionId: assistantSection });
+              })
+            }
+          >
+            <Sparkles size={15} /> Ask Claude · reserve{" "}
+            {money(RESERVATIONS.assistant)}
+          </button>
+          {advice && (
+            <div className="tp-advice">
+              <p>{advice.answer}</p>
+              {advice.suggestedContent && (
+                <>
+                  <h4>Proposed replacement notes</h4>
+                  <p>{advice.suggestedContent}</p>
+                  <button
+                    className="secondary"
+                    disabled={
+                      !doc.sections.some((s) => s.id === advice.sectionId)
+                    }
+                    onClick={() => {
+                      sectionEdit(advice.sectionId, {
+                        content: advice.suggestedContent,
+                      });
+                      setStatus(
+                        "Proposed notes applied locally. Save changes to keep them.",
+                      );
+                    }}
+                  >
+                    Apply proposed notes (unsaved)
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </fieldset>
+      </section>
+    </div>
+  );
+}
