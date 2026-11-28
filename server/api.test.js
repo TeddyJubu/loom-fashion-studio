@@ -139,4 +139,55 @@ test("workspace API preserves documents and rejects unusable references without 
       assert.equal(invalid.status, 400);
     },
   );
+  await t.test(
+    "saved compositions, avatar roles and image issues survive state reload without AI calls",
+    async () => {
+      const response = await request("/api/uploads", "POST", {
+        name: "Placed artwork",
+        data: `data:image/png;base64,${image.toString("base64")}`,
+        kind: "garment",
+        parentId: "middle",
+        placement: {
+          text: "BLOOM",
+          x: 50,
+          y: 40,
+          scale: 30,
+          rotation: 0,
+          fontSize: 40,
+          color: "#111111",
+          textX: 25,
+          textY: 65,
+        },
+      });
+      assert.equal(response.status, 200);
+      const asset = await response.json();
+      assert.equal(asset.referenceId, "middle");
+      assert.equal(asset.placement.textX, 25);
+      await request(`/api/assets/${asset.id}`, "PATCH", { kind: "avatar" });
+      assert.equal(
+        (await state()).assets.find((a) => a.id === asset.id).kind,
+        "avatar",
+      );
+      assert.equal(
+        (
+          await request("/api/reports", "POST", {
+            assetId: asset.id,
+            message: "Inspect the left sleeve stitching",
+          })
+        ).status,
+        200,
+      );
+      assert.equal((await state()).reports[0].assetId, asset.id);
+      assert.equal(
+        (
+          await request("/api/reports", "POST", {
+            assetId: "not-owned",
+            message: "This should be rejected",
+          })
+        ).status,
+        400,
+      );
+      assert.equal((await state()).budget.reserved, 0);
+    },
+  );
 });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { referenceEntries } from "../models.js";
 export const modes = [
   "mockup",
   "cad",
@@ -19,16 +20,68 @@ export const generationSchema = z
     style: z.string().max(100).default("Studio"),
     title: z.string().max(100).optional(),
     backgroundOnly: z.boolean().default(false),
+    references: z
+      .object({
+        base: z.string().max(100).optional(),
+        garment: z.string().max(100).optional(),
+        fabric: z.string().max(100).optional(),
+        graphic: z.string().max(100).optional(),
+        avatar: z.string().max(100).optional(),
+      })
+      .default({}),
+    resolution: z.enum(["1K", "2K"]).default("1K"),
+    transparent: z.boolean().default(false),
+    onModel: z.boolean().default(false),
+    operation: z
+      .enum(["create", "change-outfit", "change-avatar"])
+      .default("create"),
   })
   .refine(
     (body) =>
       !body.backgroundOnly ||
-      (!!body.referenceId && ["campaign", "catalog"].includes(body.mode)),
+      (referenceEntries(body).length === 1 &&
+        ["campaign", "catalog"].includes(body.mode) &&
+        !body.onModel &&
+        body.operation === "create"),
     {
       message:
-        "Background-only editing needs a reference in Campaign or E-commerce.",
+        "Background-only editing needs exactly one reference in Campaign or E-commerce, without an on-model or swap action.",
     },
-  );
+  )
+  .superRefine((body, ctx) => {
+    const refs = Object.fromEntries(
+      referenceEntries(body).map((r) => [r.role, r.id]),
+    );
+    if (
+      body.referenceId &&
+      body.references.base &&
+      body.referenceId !== body.references.base
+    )
+      ctx.addIssue({ code: "custom", message: "Conflicting base references." });
+    if (
+      body.operation !== "create" &&
+      !["campaign", "catalog"].includes(body.mode)
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "Outfit/avatar changes belong in Campaign or E-commerce.",
+      });
+    if (body.operation === "change-outfit" && !(refs.base && refs.garment))
+      ctx.addIssue({
+        code: "custom",
+        message: "Change outfit needs a base scene and a garment reference.",
+      });
+    if (body.operation === "change-avatar" && !(refs.base && refs.avatar))
+      ctx.addIssue({
+        code: "custom",
+        message: "Change avatar needs a base scene and an avatar reference.",
+      });
+    if (body.mode === "multiview" && !referenceEntries(body).length)
+      ctx.addIssue({
+        code: "custom",
+        message: "Choose a garment reference before generating rotation views.",
+      });
+  });
 export const directions = {
   mockup:
     "Fashion product mockup, single garment, professional studio product photography, fabric texture and realistic construction, neutral seamless background, no text or watermark.",
@@ -44,7 +97,7 @@ export const directions = {
   avatar:
     "Full-body fashion fitting reference photograph of an adult model, neutral pose, simple fitted base clothing, plain studio background.",
   multiview:
-    "Fashion design contact sheet showing four consistent views of the same garment: front, three-quarter, side, back. Four equal panels, neutral background. This is a 2D concept sheet, not a 3D model.",
+    "Create an EXACT 2 by 2 grid of four equal square panels with NO gutters, borders, captions or text. The same SINGLE garment centered fully within every panel, consistent scale and lighting on plain white. Top left: FRONT (0 degrees). Top right: RIGHT SIDE (90 degrees). Bottom left: BACK (180 degrees). Bottom right: LEFT SIDE (270 degrees). Do not put multiple views in any panel. This sheet will be cut into four frames for an interactive 2D turntable, not a 3D model.",
 };
 export function plainPrompt(value) {
   return value

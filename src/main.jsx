@@ -40,6 +40,16 @@ import {
 import "./style.css";
 import { RESERVATIONS, imageReservation } from "../models.js";
 import { SHOT_PROMPTS, promptForProtection } from "./studio-prompts.js";
+import {
+  DictationButton,
+  ReferenceInputs,
+  ShotControls,
+  TutorialModal,
+  RotationViewer,
+  RevisionCompare,
+  RevisionTrail,
+  CompositionEditor,
+} from "./workflow-controls.jsx";
 
 const MODES = {
   mockup: {
@@ -303,6 +313,15 @@ function App() {
     [backgroundOnly, setBackgroundOnly] = useState(
       draft.backgroundOnly !== false,
     ),
+    [references, setReferences] = useState(draft.references || {}),
+    [resolution, setResolution] = useState(
+      draft.resolution === "2K" ? "2K" : "1K",
+    ),
+    [operation, setOperation] = useState(draft.operation || "create"),
+    [onModel, setOnModel] = useState(!!draft.onModel),
+    [transparent, setTransparent] = useState(!!draft.transparent),
+    [tutorial, setTutorial] = useState(false),
+    [composer, setComposer] = useState(null),
     [selected, setSelected] = useState(null),
     [busy, setBusy] = useState(""),
     [notice, setNotice] = useState(null),
@@ -333,8 +352,36 @@ function App() {
     [editPaint, setEditPaint] = useState(false);
   // Resolve the saved ID against the server's current assets, not a stale copy.
   const reference = state.assets.find((a) => a.id === referenceId) || null;
+  const hasReferences =
+    !!referenceId || Object.values(references).some(Boolean);
+  const missingReferences = Object.values(references).some(
+    (id) => id && !state.assets.some((a) => a.id === id),
+  );
   const protectGarment =
-    !!referenceId && ["campaign", "catalog"].includes(mode) && backgroundOnly;
+    !!referenceId &&
+    ["campaign", "catalog"].includes(mode) &&
+    backgroundOnly &&
+    !Object.values(references).some(Boolean) &&
+    operation === "create" &&
+    !onModel;
+  const reservation =
+    count *
+    imageReservation({
+      referenceId,
+      references,
+      resolution,
+      backgroundOnly: protectGarment,
+    });
+  const formError =
+    operation === "change-outfit" && !(reference && references.garment)
+      ? "Choose a base scene and a garment reference for Change outfit."
+      : operation === "change-avatar" && !(reference && references.avatar)
+        ? "Choose a base scene and an avatar reference for Change avatar."
+        : mode === "multiview" && !hasReferences
+          ? "Choose a garment reference for the turntable."
+          : missingReferences
+            ? "A reference is unavailable. Clear or replace it before generating."
+            : "";
   const startingPrompt = protectGarment
     ? mode === "catalog"
       ? "Empty off-white seamless studio backdrop, soft even lighting, clear floor, no people or products."
@@ -355,13 +402,38 @@ function App() {
           count,
           referenceId,
           backgroundOnly,
+          references,
+          resolution,
+          operation,
+          onModel,
+          transparent,
         }),
       );
     } catch {
       // Storage can be unavailable in private/restricted browser contexts.
     }
-  }, [mode, prompt, style, aspect, count, referenceId, backgroundOnly]);
+  }, [
+    mode,
+    prompt,
+    style,
+    aspect,
+    count,
+    referenceId,
+    backgroundOnly,
+    references,
+    resolution,
+    operation,
+    onModel,
+    transparent,
+  ]);
+  useEffect(() => {
+    if (!["campaign", "catalog"].includes(mode)) {
+      setOperation("create");
+      setOnModel(false);
+    }
+  }, [mode]);
   const uploader = useRef(),
+    uploadRole = useRef("base"),
     canvas = useRef(),
     painting = useRef(false),
     last = useRef(null),
@@ -396,6 +468,8 @@ function App() {
   useEffect(() => {
     const handler = (e) => {
       if (e.key === "Escape") {
+        setTutorial(false);
+        setComposer(null);
         setSelected(null);
         setOpenPack(null);
         setAssistant(false);
@@ -435,11 +509,16 @@ function App() {
     setMode(m);
     setPrompt(text);
     setReference(ref);
+    setReferences({});
+    setOperation("create");
+    setOnModel(false);
     setCompare(false);
     go("studio");
   }
   async function upload(file) {
     if (!file) return;
+    const role = uploadRole.current;
+    uploadRole.current = "base";
     if (
       !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
       file.size > 8 * 1024 * 1024
@@ -459,9 +538,15 @@ function App() {
       });
       const a = await api("/uploads", {
         method: "POST",
-        body: { name: file.name, data },
+        body: { name: file.name, data, kind: role },
       });
-      setReference(a);
+      if (role === "base") setReference(a);
+      else {
+        setReferences((r) => ({ ...r, [role]: a.id }));
+        setBackgroundOnly(false);
+        if (["campaign", "catalog"].includes(mode))
+          setPrompt((p) => promptForProtection(mode, p, false));
+      }
       setPackSource(a);
       await refresh();
       setNotice({ text: "Reference uploaded and selected." });
@@ -479,6 +564,13 @@ function App() {
           count,
           referenceId: referenceId || undefined,
           backgroundOnly: protectGarment,
+          references: Object.fromEntries(
+            Object.entries(references).filter(([, id]) => id),
+          ),
+          resolution,
+          operation,
+          onModel: ["campaign", "catalog"].includes(mode) && onModel,
+          transparent,
         },
       });
       await refresh();
@@ -612,7 +704,10 @@ function App() {
       (tab === "all-assets" ||
         (tab === "uploads" ? a.mode === "upload" : a.mode !== "upload")) &&
       (filter === "all" ||
-        (filter === "favorites" ? a.favorite : a.mode === filter)) &&
+        (filter === "favorites"
+          ? a.favorite
+          : a.mode === filter ||
+            (filter === "avatar" && a.kind === "avatar"))) &&
       (collection === "all" || a.collectionId === collection) &&
       a.title.toLowerCase().includes(query.toLowerCase()),
   );
@@ -770,6 +865,9 @@ function App() {
             </span>
           </div>
           <div className="topbar-actions">
+            <button className="text-button" onClick={() => setTutorial(true)}>
+              Quick start
+            </button>
             <span className="provider-status">
               <i /> Your independent studio
             </span>
@@ -836,6 +934,64 @@ function App() {
                   </div>
                   <span className="hero-index">01 — 04</span>
                 </div>
+              </section>
+              <section className="panel home-composer">
+                <div className="section-heading">
+                  <h2>Start with a brief</h2>
+                  <button
+                    className="text-button"
+                    onClick={() => setTutorial(true)}
+                  >
+                    Take the studio tour
+                  </button>
+                </div>
+                <textarea
+                  aria-label="Home design brief"
+                  rows={3}
+                  maxLength={2500}
+                  placeholder="Describe your next garment, fabric or campaign…"
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                />
+                <div className="home-composer-actions">
+                  <DictationButton
+                    onText={(text) =>
+                      setPrompt((p) => `${p} ${text}`.trim().slice(0, 2500))
+                    }
+                    onError={(text) => setNotice({ error: true, text })}
+                  />
+                  <button
+                    className="secondary"
+                    onClick={() => {
+                      uploadRole.current = "base";
+                      uploader.current.click();
+                    }}
+                  >
+                    Add reference
+                  </button>
+                  <button className="primary" onClick={() => go("studio")}>
+                    {prompt || reference
+                      ? "Continue this brief"
+                      : "Open Design studio"}
+                    <ArrowRight size={16} />
+                  </button>
+                </div>
+                {reference && (
+                  <div className="home-reference">
+                    <img src={reference.url} alt="Home reference" />
+                    <span>{reference.title}</span>
+                    <button
+                      className="icon-button"
+                      aria-label="Clear Home reference"
+                      onClick={() => setReference(null)}
+                    >
+                      <X size={15} />
+                    </button>
+                  </div>
+                )}
+                <small>
+                  Your brief and selected references stay saved in this browser.
+                </small>
               </section>
               <section className="quick-start">
                 <div className="section-heading">
@@ -988,6 +1144,12 @@ function App() {
                     maxLength={2500}
                   />
                   <div className="prompt-tools">
+                    <DictationButton
+                      onText={(text) =>
+                        setPrompt((p) => `${p} ${text}`.trim().slice(0, 2500))
+                      }
+                      onError={(text) => setNotice({ error: true, text })}
+                    />
                     <button
                       className="text-button"
                       disabled={!!busy || prompt.trim().length < 3}
@@ -1002,8 +1164,26 @@ function App() {
                     </button>
                     <span>{prompt.length}/2500</span>
                   </div>
+                  <ShotControls
+                    mode={mode}
+                    operation={operation}
+                    onOperation={(value) => {
+                      setOperation(value);
+                      setBackgroundOnly(false);
+                      setPrompt((p) => promptForProtection(mode, p, false));
+                    }}
+                    onModel={onModel}
+                    setOnModel={(enabled) => {
+                      setOnModel(enabled);
+                      if (enabled) {
+                        setBackgroundOnly(false);
+                        setPrompt((p) => promptForProtection(mode, p, false));
+                      }
+                    }}
+                  />
                   <label>
-                    Reference image <span className="optional">optional</span>
+                    Base / scene reference{" "}
+                    <span className="optional">optional</span>
                   </label>
                   {reference ? (
                     <div className="reference-selected">
@@ -1050,7 +1230,12 @@ function App() {
                       <label>
                         <input
                           type="checkbox"
-                          checked={backgroundOnly}
+                          checked={protectGarment}
+                          disabled={
+                            Object.values(references).some(Boolean) ||
+                            operation !== "create" ||
+                            onModel
+                          }
                           onChange={(e) => {
                             const enabled = e.target.checked;
                             setBackgroundOnly(enabled);
@@ -1069,6 +1254,23 @@ function App() {
                       </small>
                     </div>
                   )}
+                  <ReferenceInputs
+                    assets={state.assets}
+                    references={references}
+                    mode={mode}
+                    onChange={(role, id) => {
+                      setReferences((r) => ({ ...r, [role]: id }));
+                      if (id) {
+                        setBackgroundOnly(false);
+                        if (["campaign", "catalog"].includes(mode))
+                          setPrompt((p) => promptForProtection(mode, p, false));
+                      }
+                    }}
+                    onUpload={(role) => {
+                      uploadRole.current = role;
+                      uploader.current.click();
+                    }}
+                  />
                   <div className="select-grid">
                     <label>
                       Art direction
@@ -1127,29 +1329,43 @@ function App() {
                       <div className="static-field">
                         {protectGarment
                           ? "MAI 2.7 Edit · protected"
-                          : referenceId
+                          : hasReferences
                             ? "MAI 2.7 Edit"
                             : "MAI 2.7 Flash"}
                       </div>
                     </label>
+                    <label>
+                      Output resolution
+                      <select
+                        aria-label="Output resolution"
+                        value={resolution}
+                        onChange={(e) => setResolution(e.target.value)}
+                      >
+                        <option value="1K">1K · draft</option>
+                        <option value="2K">2K · detailed</option>
+                      </select>
+                    </label>
                   </div>
+                  {mode === "graphic" && (
+                    <label className="check-label">
+                      <input
+                        type="checkbox"
+                        checked={transparent}
+                        onChange={(e) => setTransparent(e.target.checked)}
+                      />
+                      Transparent PNG background
+                    </label>
+                  )}
                   {mode === "multiview" && (
                     <p className="info-note">
-                      Creates a 2D multi-angle concept sheet, not a rotatable 3D
-                      model. Angle consistency is approximate.
+                      Creates four discrete garment views with drag, click and
+                      keyboard angle controls. Uses a square 2×2 sheet, not a 3D
+                      mesh. Inspect AI view consistency.
                     </p>
                   )}
                   <div className="generation-cost">
                     <span>Budget reservation</span>
-                    <strong>
-                      {money(
-                        count *
-                          imageReservation({
-                            referenceId,
-                            backgroundOnly: protectGarment,
-                          }),
-                      )}
-                    </strong>
+                    <strong>{money(reservation)}</strong>
                   </div>
                   <button
                     className="primary full"
@@ -1158,13 +1374,8 @@ function App() {
                       (!!referenceId && !reference) ||
                       prompt.trim().length < 8 ||
                       active.length >= 2 ||
-                      state.budget.reserved +
-                        count *
-                          imageReservation({
-                            referenceId,
-                            backgroundOnly: protectGarment,
-                          }) >
-                        state.budget.limit
+                      !!formError ||
+                      state.budget.reserved + reservation > state.budget.limit
                     }
                     onClick={generate}
                   >
@@ -1176,12 +1387,13 @@ function App() {
                     Generate {count > 1 ? `${count} images` : "design"}{" "}
                     <ArrowRight size={16} />
                   </button>
+                  {formError && <p className="info-note">{formError}</p>}
                   <small className="model-note">
                     {protectGarment
                       ? "The original subject is composited onto a new scene. Mask edges and scene lighting may need refinement."
-                      : reference
+                      : hasReferences
                         ? "Your reference guides the image. Fine details can change."
-                        : "Prompt-only generation · 1024 px long edge."}
+                        : `Prompt-only generation · ${resolution} output.`}
                     <br />
                     Reservations are conservative ceilings, not provider
                     invoices.
@@ -1192,10 +1404,10 @@ function App() {
                     <span>02 / THE POSSIBILITIES</span>
                     <button
                       className="text-button"
-                      disabled={outputs.length < 2}
+                      disabled={state.assets.length < 2}
                       onClick={() => setCompare(!compare)}
                     >
-                      {compare ? "Gallery" : "Compare latest two"}
+                      {compare ? "Gallery" : "Compare revisions"}
                     </button>
                   </div>
                   {active.some((j) => j.mode === mode) && (
@@ -1210,7 +1422,9 @@ function App() {
                       </div>
                     </div>
                   )}
-                  {outputs.length ? (
+                  {compare ? (
+                    <RevisionCompare assets={state.assets} mode={mode} />
+                  ) : outputs.length ? (
                     <div
                       className={"output-grid " + (compare ? "comparison" : "")}
                     >
@@ -1986,8 +2200,8 @@ function App() {
                     "Open an asset and choose Annotate & edit. Draw placement notes, then use that marked-up image as a reference and describe the change. This is generative instruction-guided editing, not pixel-exact masked inpainting.",
                   ],
                   [
-                    "Is multi-view real 3D?",
-                    "No. Multi-view creates a single 2D contact sheet of approximate garment angles. It is not an interactive or production-ready 3D asset.",
+                    "How does the turntable work?",
+                    "Multi-view generates a 2×2 sheet, saves four angle frames and lets you drag, click or use arrow keys to change angles. These are discrete AI views, not a 3D mesh or a continuous video. Check each panel for consistent construction.",
                   ],
                   [
                     "Are tech packs ready for manufacturing?",
@@ -2010,6 +2224,30 @@ function App() {
                     <p>{a}</p>
                   </details>
                 ))}
+              </section>
+              <section className="panel workspace-reports">
+                <h2>Workspace image issues</h2>
+                <p>
+                  Saved for this workspace's owner, not sent to an external
+                  support service.
+                </p>
+                {state.reports?.length ? (
+                  state.reports.map((report) => (
+                    <article key={report.id}>
+                      <strong>
+                        {state.assets.find((a) => a.id === report.assetId)
+                          ?.title || "Removed image"}
+                      </strong>
+                      <p>{report.message}</p>
+                      <small>{date(report.createdAt)} · Saved</small>
+                    </article>
+                  ))
+                ) : (
+                  <p className="muted">
+                    Open any image and choose Report image issue to save a note
+                    here.
+                  </p>
+                )}
               </section>
             </>
           )}
@@ -2204,7 +2442,7 @@ function App() {
                   }}
                 />
               ) : (
-                <img src={selected.url} alt={selected.title} />
+                <RotationViewer key={selected.id} asset={selected} />
               )}
             </div>
             <div className="asset-detail">
@@ -2234,6 +2472,14 @@ function App() {
                 Design notes
                 <textarea rows={4} value={selected.prompt} readOnly />
               </label>
+              <RevisionTrail
+                asset={selected}
+                assets={state.assets}
+                onSelect={(asset) => {
+                  setSelected(asset);
+                  setEditPaint(false);
+                }}
+              />
               <div className="detail-actions">
                 {editPaint ? (
                   <>
@@ -2275,6 +2521,127 @@ function App() {
                     </button>
                     <button className="secondary" onClick={startPaint}>
                       <Brush size={16} /> Annotate & edit
+                    </button>
+                    <button
+                      className="secondary"
+                      onClick={() => {
+                        setComposer(selected);
+                        setSelected(null);
+                      }}
+                    >
+                      Place graphics & text
+                    </button>
+                    <button
+                      className="secondary"
+                      onClick={() => {
+                        studio(
+                          "multiview",
+                          "Generate the four standard angles of this exact garment.",
+                          selected,
+                        );
+                        setSelected(null);
+                      }}
+                    >
+                      Create rotation views
+                    </button>
+                    <button
+                      className="secondary"
+                      onClick={() => {
+                        studio(
+                          "campaign",
+                          "Dress the model in the garment reference, keeping the original scene.",
+                          selected,
+                        );
+                        setOperation("change-outfit");
+                        setBackgroundOnly(false);
+                        setSelected(null);
+                      }}
+                    >
+                      Change outfit
+                    </button>
+                    <button
+                      className="secondary"
+                      onClick={() => {
+                        studio(
+                          "campaign",
+                          "Use the avatar reference for the model, retaining this outfit and scene.",
+                          selected,
+                        );
+                        setOperation("change-avatar");
+                        setBackgroundOnly(false);
+                        setSelected(null);
+                      }}
+                    >
+                      Change avatar
+                    </button>
+                    <button
+                      className="secondary"
+                      onClick={() =>
+                        act("avatar", async () => {
+                          await api("/assets/" + selected.id, {
+                            method: "PATCH",
+                            body: { kind: "avatar" },
+                          });
+                          setReferences((r) => ({ ...r, avatar: selected.id }));
+                          setMode("campaign");
+                          setOperation("create");
+                          setOnModel(true);
+                          setBackgroundOnly(false);
+                          setPrompt(
+                            "Create an editorial image using this avatar's appearance and the described garment.",
+                          );
+                          setSelected(null);
+                          go("studio");
+                          await refresh();
+                          setNotice({
+                            text: "Avatar saved for reuse. Choose a garment or describe the outfit.",
+                          });
+                        })
+                      }
+                    >
+                      Use as reusable avatar
+                    </button>
+                    <button
+                      className="secondary"
+                      onClick={() =>
+                        act("share", async () => {
+                          const link = new URL(selected.url, location.origin)
+                            .href;
+                          if (navigator.clipboard?.writeText)
+                            await navigator.clipboard.writeText(link);
+                          else
+                            window.prompt(
+                              "Copy this workspace image link",
+                              link,
+                            );
+                          setNotice({
+                            text: "Workspace image link ready. The recipient needs access to this workspace.",
+                          });
+                        })
+                      }
+                    >
+                      Copy image link
+                    </button>
+                    <button
+                      className="secondary"
+                      onClick={() => {
+                        const message = window.prompt(
+                          "Describe the image issue (saved for the workspace owner; not sent to a provider).",
+                        );
+                        if (message?.trim())
+                          act("report", async () => {
+                            await api("/reports", {
+                              method: "POST",
+                              body: { assetId: selected.id, message },
+                            });
+                            await refresh();
+                            setNotice({
+                              text: "Issue saved. Find it under Help → Workspace image issues.",
+                            });
+                          });
+                      }}
+                    >
+                      Report image issue
                     </button>
                     <button
                       className="secondary"
@@ -2379,6 +2746,51 @@ function App() {
             </div>
           </section>
         </div>
+      )}
+      {tutorial && (
+        <TutorialModal
+          onClose={() => {
+            setTutorial(false);
+            try {
+              localStorage.setItem("bloom-tour-seen", "yes");
+            } catch {}
+          }}
+          onStart={() => {
+            setTutorial(false);
+            go("studio");
+          }}
+        />
+      )}
+      {composer && (
+        <CompositionEditor
+          key={composer.id}
+          source={
+            (composer.placement &&
+              state.assets.find((a) => a.id === composer.referenceId)) ||
+            composer
+          }
+          initial={
+            composer.placement &&
+            state.assets.some((a) => a.id === composer.referenceId)
+              ? composer.placement
+              : { graphicId: references.graphic || "" }
+          }
+          assets={state.assets}
+          onClose={() => setComposer(null)}
+          busy={!!busy}
+          onError={(text) => setNotice({ error: true, text })}
+          onSave={async (body) =>
+            act("composition", async () => {
+              const saved = await api("/uploads", { method: "POST", body });
+              await refresh();
+              setComposer(null);
+              setSelected(saved);
+              setNotice({
+                text: "Composition and editable placement saved. No AI call was made.",
+              });
+            })
+          }
+        />
       )}
       {openPack && (
         <div

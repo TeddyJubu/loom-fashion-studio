@@ -11,10 +11,26 @@ export const RESERVATIONS = {
   assistant: 0.03,
   techpack: 0.1,
 };
-export function imageReservation({ referenceId, backgroundOnly }) {
-  return backgroundOnly
+export function referenceEntries(body) {
+  const roles = { ...body.references };
+  if (!roles.base && body.referenceId) roles.base = body.referenceId;
+  return ["base", "garment", "fabric", "graphic", "avatar"]
+    .filter((role) => roles[role])
+    .map((role) => ({ role, id: roles[role] }));
+}
+export function imageReservation(body) {
+  const references = referenceEntries(body);
+  const base = body.backgroundOnly
     ? RESERVATIONS.protected
-    : referenceId
+    : references.length
       ? RESERVATIONS.edit
       : RESERVATIONS.generation;
+  // Reserve per input and output area, deliberately above the normal allowance.
+  return Number(
+    (
+      base *
+      (body.resolution === "2K" ? 4 : 1) *
+      (body.backgroundOnly ? 1 : Math.max(1, references.length))
+    ).toFixed(2),
+  );
 }

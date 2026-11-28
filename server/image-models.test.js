@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { imageRequest, referenceImageSize } from "./image-models.js";
-import { imageReservation, MODELS } from "../models.js";
+import { imageReservation, MODELS, referenceEntries } from "../models.js";
+import { generationSchema } from "./domain.js";
 
 const brief = {
   mode: "mockup",
@@ -31,6 +32,107 @@ test("Microsoft model requests follow the documented MAI contracts", () => {
     assert.equal(Object.hasOwn(generated.input, unsupported), false);
   }
   assert.equal(MODELS.text, "claude-haiku-5-5");
+});
+
+test("typed references are role-labelled in deterministic order and resolution changes real pixels", () => {
+  const body = generationSchema.parse({
+    ...brief,
+    resolution: "2K",
+    references: {
+      avatar: "a",
+      garment: "g",
+      base: "b",
+      graphic: "p",
+      fabric: "f",
+    },
+    onModel: true,
+  });
+  assert.deepEqual(
+    referenceEntries(body).map((r) => r.role),
+    ["base", "garment", "fabric", "graphic", "avatar"],
+  );
+  const refs = referenceEntries(body).map((r) => ({
+    ...r,
+    url: `data:image/png;base64,${r.id}`,
+  }));
+  const result = imageRequest(body, refs);
+  assert.equal(result.endpoint, MODELS.edit);
+  assert.equal(result.input.image_urls.length, 5);
+  assert.match(result.input.prompt, /Image 2 is the garment reference/);
+  assert.match(result.input.prompt, /Image 5 is the avatar reference/);
+  assert.match(result.input.prompt, /adult model/);
+  assert.deepEqual(result.input.image_size, { width: 1536, height: 2048 });
+  assert.equal(imageReservation(body), 3);
+  assert.equal(imageReservation({ resolution: "2K" }), 0.16);
+});
+
+test("swap validation rejects incomplete or protected workflows before spending", () => {
+  const swap = {
+    ...brief,
+    mode: "campaign",
+    operation: "change-outfit",
+    references: { base: "b", garment: "g" },
+  };
+  assert.equal(generationSchema.parse(swap).operation, "change-outfit");
+  assert.throws(() =>
+    generationSchema.parse({ ...swap, references: { base: "b" } }),
+  );
+  assert.throws(() =>
+    generationSchema.parse({ ...swap, backgroundOnly: true }),
+  );
+  assert.throws(() => generationSchema.parse({ ...swap, mode: "graphic" }));
+  assert.throws(() =>
+    generationSchema.parse({
+      ...brief,
+      mode: "campaign",
+      backgroundOnly: true,
+      referenceId: "b",
+      onModel: true,
+    }),
+  );
+  assert.throws(() =>
+    generationSchema.parse({
+      ...brief,
+      referenceId: "b",
+      references: { base: "other" },
+    }),
+  );
+  assert.throws(() => generationSchema.parse({ ...brief, mode: "multiview" }));
+  const avatar = generationSchema.parse({
+    ...brief,
+    mode: "catalog",
+    operation: "change-avatar",
+    references: { base: "b", avatar: "a" },
+  });
+  assert.match(
+    imageRequest(avatar, [
+      { role: "base", url: "one" },
+      { role: "avatar", url: "two" },
+    ]).input.prompt,
+    /Replace the person/,
+  );
+});
+
+test("rotation sheets are square and transparent artwork requests stay PNG", () => {
+  const rotation = imageRequest(
+    { ...brief, mode: "multiview", resolution: "2K" },
+    "base",
+  );
+  assert.deepEqual(rotation.input.image_size, { width: 2048, height: 2048 });
+  assert.match(rotation.input.prompt, /EXACT 2 by 2 grid/);
+  const graphic = imageRequest({
+    ...brief,
+    mode: "graphic",
+    transparent: true,
+  });
+  assert.equal(graphic.input.background, "transparent");
+  assert.equal(graphic.input.output_format, "png");
+  assert.equal(
+    imageRequest({ ...brief, transparent: true }).input.background,
+    "opaque",
+  );
+  const protected2K = referenceImageSize(768, 1024, "2K");
+  assert.ok(protected2K.width * protected2K.height <= 4194304);
 });
 test("protected scene edits retain source proportions and use MAI edit, never a legacy generator", () => {
   const size = referenceImageSize(442, 650);
