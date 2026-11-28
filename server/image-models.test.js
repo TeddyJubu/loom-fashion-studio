@@ -134,6 +134,23 @@ test("rotation sheets are square and transparent artwork requests stay PNG", () 
   const protected2K = referenceImageSize(768, 1024, "2K");
   assert.ok(protected2K.width * protected2K.height <= 4194304);
 });
+
+test("Catalog swaps retain the base setting without contradictory creation backdrops", () => {
+  for (const operation of ["change-outfit", "change-avatar"]) {
+    const result = imageRequest({ ...brief, mode: "catalog", operation }, [
+      { role: "base", url: "scene" },
+      {
+        role: operation === "change-outfit" ? "garment" : "avatar",
+        url: "replacement",
+      },
+    ]);
+    assert.match(
+      result.input.prompt,
+      /Retain its original background and setting/,
+    );
+    assert.doesNotMatch(result.input.prompt, /clean white seamless background/);
+  }
+});
 test("protected scene edits retain source proportions and use MAI edit, never a legacy generator", () => {
   const size = referenceImageSize(442, 650);
   assert.ok(size.width >= 768 && size.height >= 768);
