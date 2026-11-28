@@ -10,6 +10,7 @@ import { parse, serialize } from "cookie";
 import { z } from "zod";
 import fs from "node:fs";
 import path from "node:path";
+import { workspaceMediaUrls } from "./media.js";
 import { OWNED_TABLES } from "./store.js";
 
 const derive = promisify(scrypt);
@@ -141,12 +142,10 @@ export function installAccounts(app, { db, ledger, store, dataDir }) {
         "/api/account/logout",
       ].includes(req.path)
     )
-      return res
-        .status(409)
-        .json({
-          error: "Your workspace changed. Reload before continuing.",
-          code: "workspace_changed",
-        });
+      return res.status(409).json({
+        error: "Your workspace changed. Reload before continuing.",
+        code: "workspace_changed",
+      });
     if (token && !row) {
       clear(req, res);
       if (
@@ -345,8 +344,8 @@ export function installAccounts(app, { db, ledger, store, dataDir }) {
         409,
         "Wait for pending saves, uploads or AI requests before deleting the account.",
       );
-    const files = all("assets").map((a) =>
-      path.join(dataDir, "media", path.basename(a.url)),
+    const files = [...workspaceMediaUrls(all("assets"), all("packs"))].map(
+      (url) => path.join(dataDir, "media", path.basename(url)),
     );
     transaction(() => {
       if (
