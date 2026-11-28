@@ -357,13 +357,14 @@ function App() {
   const missingReferences = Object.values(references).some(
     (id) => id && !state.assets.some((a) => a.id === id),
   );
+  const effectiveOnModel = mode === "catalog" && onModel;
   const protectGarment =
     !!referenceId &&
     ["campaign", "catalog"].includes(mode) &&
     backgroundOnly &&
     !Object.values(references).some(Boolean) &&
     operation === "create" &&
-    !onModel;
+    !effectiveOnModel;
   const reservation =
     count *
     imageReservation({
@@ -429,8 +430,8 @@ function App() {
   useEffect(() => {
     if (!["campaign", "catalog"].includes(mode)) {
       setOperation("create");
-      setOnModel(false);
     }
+    if (mode !== "catalog") setOnModel(false);
   }, [mode]);
   const uploader = useRef(),
     uploadRole = useRef("base"),
@@ -569,7 +570,7 @@ function App() {
           ),
           resolution,
           operation,
-          onModel: ["campaign", "catalog"].includes(mode) && onModel,
+          onModel: effectiveOnModel,
           transparent,
         },
       });
@@ -1240,7 +1241,7 @@ function App() {
                           disabled={
                             Object.values(references).some(Boolean) ||
                             operation !== "create" ||
-                            onModel
+                            effectiveOnModel
                           }
                           onChange={(e) => {
                             const enabled = e.target.checked;
@@ -2591,7 +2592,7 @@ function App() {
                           setReferences((r) => ({ ...r, avatar: selected.id }));
                           setMode("campaign");
                           setOperation("create");
-                          setOnModel(true);
+                          setOnModel(false);
                           setBackgroundOnly(false);
                           setPrompt(
                             "Create an editorial image using this avatar's appearance and the described garment.",
