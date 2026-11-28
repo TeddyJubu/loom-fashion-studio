@@ -1,4 +1,305 @@
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700&family=Manrope:wght@400;500;600;650;700;750;800&display=swap");
+/* Original Bloom workflow controls. */
+.home-composer {
+  margin: 28px 0;
+  padding: 24px;
+}
+.home-composer textarea {
+  width: 100%;
+  resize: vertical;
+}
+.home-composer-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0;
+}
+.home-composer-actions .primary {
+  margin-left: auto;
+}
+.home-reference {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+}
+.home-reference img {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.typed-references {
+  border-top: 1px solid var(--border, #ddd9cf);
+  padding: 18px 0;
+  margin-top: 18px;
+}
+.typed-references h3 {
+  font-size: 15px;
+  margin-bottom: 6px;
+}
+.typed-references p,
+.typed-references small {
+  font-size: 11px;
+  line-height: 1.65;
+}
+.typed-references > label,
+.shot-controls label {
+  display: grid;
+  gap: 7px;
+  font-size: 12px;
+}
+.reference-role {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 6px;
+  margin: 12px 0;
+}
+.reference-role label {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+}
+.reference-role select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.reference-role > img {
+  width: 100%;
+  height: 82px;
+  object-fit: contain;
+  background: var(--bg, #f5f4ef);
+  border-radius: 6px;
+}
+.check-label {
+  display: flex !important;
+  align-items: center;
+  gap: 9px;
+  margin: 12px 0;
+  font-size: 12px;
+}
+.check-label input {
+  width: auto;
+}
+.shot-controls {
+  margin: 18px 0;
+  padding: 14px;
+  background: var(--bg, #f5f4ef);
+  border-radius: 8px;
+}
+.workflow-modal {
+  background: var(--surface, #fff);
+  color: var(--text, #242c24);
+  border-radius: 14px;
+  padding: 28px;
+  width: min(96vw, 900px);
+  max-height: 90vh;
+  overflow: auto;
+  box-shadow: 0 20px 90px #0003;
+}
+.tutorial-modal {
+  max-width: 530px;
+}
+.tutorial-modal h2 {
+  margin: 25px 0 18px;
+}
+.tutorial-modal p {
+  line-height: 1.8;
+}
+.tutorial-modal .detail-actions {
+  display: flex;
+  justify-content: space-between;
+}
+.tutorial-progress {
+  display: flex;
+  gap: 8px;
+  margin: 28px 0;
+}
+.tutorial-progress button {
+  width: 30px;
+  height: 5px;
+  border: 0;
+  border-radius: 10px;
+  background: #d6d7cd;
+}
+.tutorial-progress button.active {
+  background: #365a43;
+}
+.rotation-viewer {
+  width: 100%;
+  padding: 18px;
+  text-align: center;
+  touch-action: pan-y;
+  outline-offset: -3px;
+}
+.rotation-viewer > img {
+  width: 100%;
+  max-height: 55vh;
+  object-fit: contain;
+  user-select: none;
+}
+.angle-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 25px;
+  margin: 12px 0;
+}
+.angle-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+.angle-tabs button {
+  padding: 7px 12px;
+  border-radius: 30px;
+  border: 1px solid #c4cabb;
+  background: transparent;
+  color: inherit;
+}
+.angle-tabs button[aria-pressed="true"] {
+  background: #365a43;
+  color: white;
+}
+.rotation-viewer small {
+  display: block;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.revision-comparison {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.revision-comparison figure {
+  min-width: 0;
+  margin: 0;
+}
+.revision-comparison label {
+  display: grid;
+  gap: 8px;
+}
+.revision-comparison select {
+  width: 100%;
+  min-width: 0;
+}
+.revision-comparison img {
+  width: 100%;
+  height: 350px;
+  object-fit: contain;
+  margin: 12px 0;
+  background: var(--bg, #f5f4ef);
+}
+.revision-comparison figcaption {
+  font-size: 11px;
+  line-height: 1.5;
+}
+.revision-trail {
+  max-height: 185px;
+  overflow: auto;
+  margin: 18px 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--border, #ddd9cf);
+}
+.revision-trail h3 {
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.revision-trail button {
+  display: block;
+  text-align: left;
+  font-size: 11px;
+  line-height: 1.5;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 5px;
+  max-width: calc(100% - 60px);
+}
+.revision-trail .current {
+  color: #456d43;
+  font-weight: 650;
+}
+.composition-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 245px;
+  gap: 24px;
+}
+.composition-layout canvas {
+  width: 100%;
+  height: auto;
+  background: #f6f5f0;
+  touch-action: none;
+  cursor: move;
+}
+.composition-layout small {
+  display: block;
+  font-size: 11px;
+  line-height: 1.6;
+  margin-top: 10px;
+}
+.composition-controls {
+  display: grid;
+  align-content: start;
+  gap: 13px;
+}
+.composition-controls label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+}
+.composition-controls select,
+.composition-controls input {
+  min-width: 0;
+  width: 100%;
+}
+.composition-controls input[type="range"] {
+  padding: 0;
+}
+.workspace-reports {
+  padding: 25px;
+  margin-top: 25px;
+}
+.workspace-reports > p,
+.workspace-reports article {
+  font-size: 13px;
+  line-height: 1.65;
+}
+.workspace-reports article {
+  border-top: 1px solid var(--border, #ddd9cf);
+  padding: 14px 0;
+}
+@media (max-width: 700px) {
+  .composition-layout,
+  .revision-comparison {
+    grid-template-columns: 1fr;
+  }
+  .workflow-modal {
+    padding: 18px;
+    width: 96vw;
+  }
+  .home-composer {
+    padding: 18px;
+  }
+  .home-composer-actions .primary {
+    margin-left: 0;
+  }
+  .revision-comparison img {
+    height: 260px;
+  }
+  .composition-layout canvas {
+    max-height: none;
+  }
+  .topbar-actions > .text-button {
+    font-size: 11px;
+  }
+}
 :root {
   --bg: #f8f8f4;
   --surface: #fff;
@@ -1592,11 +1893,12 @@ td:last-child {
 }
 .asset-modal {
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   max-width: 1050px;
   overflow: hidden;
 }
 .asset-preview {
+  min-width: 0;
   background: var(--bg);
   display: flex;
   align-items: center;
@@ -1617,6 +1919,8 @@ td:last-child {
   cursor: crosshair;
 }
 .asset-detail {
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: 28px;
   max-height: 90vh;
   overflow: auto;

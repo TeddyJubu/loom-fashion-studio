@@ -6,7 +6,13 @@ import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import sharp from "sharp";
-import { MODELS, RESERVATIONS, imageReservation } from "../models.js";
+import {
+  MODELS,
+  RESERVATIONS,
+  imageReservation,
+  referenceEntries,
+} from "../models.js";
+import { splitRotationFrames } from "./rotation.js";
 import { imageRequest, referenceImageSize } from "./image-models.js";
 import { falFailure } from "./fal-errors.js";
 import { compositeProtectedSubject } from "./composite.js";
@@ -27,6 +33,9 @@ db.exec(`PRAGMA journal_mode=WAL;
  CREATE TABLE IF NOT EXISTS collections(id TEXT PRIMARY KEY,body TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS packs(id TEXT PRIMARY KEY,body TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS usage(id INTEGER PRIMARY KEY,amount REAL NOT NULL,created_at TEXT NOT NULL);`);
+db.exec(
+  "CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY,body TEXT NOT NULL)",
+);
 const all = (table) =>
   db
     .prepare(
@@ -131,7 +140,20 @@ app.use(
 );
 app.get("/api/state", (req, res) =>
   res.json({
-    assets: all("assets"),
+    reports: all("reports"),
+    assets: all("assets")
+      .filter((a) => !a.deleted)
+      .map((a) =>
+        a.placement
+          ? {
+              ...a,
+              compositionSources: {
+                base: layerSnapshot(a.referenceId),
+                graphic: layerSnapshot(a.placement.graphicId),
+              },
+            }
+          : a,
+      ),
     jobs: all("jobs"),
     collections: all("collections"),
     packs: all("packs"),
@@ -184,6 +206,9 @@ app.patch("/api/assets/:id", (req, res) => {
       favorite: z.boolean().optional(),
       title: z.string().min(1).max(100).optional(),
       collectionId: z.string().nullable().optional(),
+      kind: z
+        .enum(["base", "garment", "fabric", "graphic", "avatar"])
+        .optional(),
     })
     .parse(req.body);
   if (patch.collectionId && !get("collections", patch.collectionId))
@@ -191,13 +216,37 @@ app.patch("/api/assets/:id", (req, res) => {
   res.json(put("assets", { ...asset, ...patch }));
 });
 app.delete("/api/assets/:id", (req, res) => {
-  db.prepare("DELETE FROM assets WHERE id=?").run(req.params.id);
+  const asset = get("assets", req.params.id);
+  if (asset) put("assets", { ...asset, deleted: true });
   res.json({ ok: true });
 });
 app.post("/api/uploads", async (req, res) => {
   const body = z
-    .object({ name: z.string().max(100), data: z.string().max(11500000) })
+    .object({
+      name: z.string().max(100),
+      data: z.string().max(11500000),
+      kind: z
+        .enum(["base", "garment", "fabric", "graphic", "avatar"])
+        .default("base"),
+      parentId: z.string().max(100).optional(),
+      placement: z
+        .object({
+          graphicId: z.string().max(100).optional(),
+          text: z.string().max(300),
+          x: z.number().min(0).max(100),
+          y: z.number().min(0).max(100),
+          scale: z.number().min(5).max(100),
+          rotation: z.number().min(-180).max(180),
+          fontSize: z.number().min(8).max(200),
+          color: z.string().regex(/^#[a-fA-F0-9]{6}$/),
+          textX: z.number().min(0).max(100).default(50),
+          textY: z.number().min(0).max(100).default(75),
+        })
+        .optional(),
+    })
     .parse(req.body);
+  if (body.parentId) source(body.parentId, true);
+  if (body.placement?.graphicId) source(body.placement.graphicId, true);
   const match = body.data.match(
     /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/,
   );
@@ -241,12 +290,38 @@ app.post("/api/uploads", async (req, res) => {
       createdAt: new Date().toISOString(),
       prompt: "Uploaded reference",
       favorite: false,
+      kind: body.kind,
+      referenceId: body.parentId,
+      placement: body.placement,
     }),
   );
 });
-function source(id) {
+app.post("/api/reports", (req, res) => {
+  const body = z
+    .object({
+      assetId: z.string(),
+      message: z.string().trim().min(5).max(2000),
+    })
+    .parse(req.body);
+  source(body.assetId);
+  res.json(
+    put("reports", {
+      ...body,
+      id: randomUUID(),
+      createdAt: new Date().toISOString(),
+      status: "saved",
+    }),
+  );
+});
+function layerSnapshot(id) {
+  const asset = id ? get("assets", id) : null;
+  if (!asset) return undefined;
+  const { title, url, kind, mode } = asset;
+  return { id, title, url, kind, mode };
+}
+function source(id, allowArchived = false) {
   const asset = get("assets", id);
-  if (!asset)
+  if (!asset || (asset.deleted && !allowArchived))
     throw Object.assign(
       new Error("Reference not found. Upload or select an owned image."),
       { status: 400 },
@@ -284,14 +359,20 @@ app.post("/api/generate", async (req, res) => {
       .status(429)
       .json({ error: "Two generations are running. Wait for one to finish." });
   const body = generationSchema.parse(req.body);
-  const reference = body.referenceId ? source(body.referenceId) : null;
-  let original, referenceUrl, protectedSize;
-  if (reference) {
-    original = fs.readFileSync(
-      path.join(dataDir, "media", path.basename(reference.url)),
+  const references = referenceEntries(body).map((r) => ({
+    ...r,
+    asset: source(r.id),
+  }));
+  const reference = references[0]?.asset;
+  let original, protectedSize;
+  const referenceUrls = [];
+  for (const entry of references) {
+    const bytes = fs.readFileSync(
+      path.join(dataDir, "media", path.basename(entry.asset.url)),
     );
+    if (!original) original = bytes;
     // Bound input-image tokens while keeping the original for compositing.
-    const normalized = await sharp(original, { limitInputPixels: 16000000 })
+    const normalized = await sharp(bytes, { limitInputPixels: 16000000 })
       .rotate()
       .resize({
         width: 1024,
@@ -301,11 +382,15 @@ app.post("/api/generate", async (req, res) => {
       })
       .png()
       .toBuffer({ resolveWithObject: true });
-    referenceUrl = `data:image/png;base64,${normalized.data.toString("base64")}`;
+    referenceUrls.push({
+      role: entry.role,
+      url: `data:image/png;base64,${normalized.data.toString("base64")}`,
+    });
     if (body.backgroundOnly)
       protectedSize = referenceImageSize(
         normalized.info.width,
         normalized.info.height,
+        body.resolution,
       );
   }
   if (activeJobs >= 2)
@@ -339,7 +424,7 @@ app.post("/api/generate", async (req, res) => {
       for (let i = 0; i < body.count; i++) {
         const { endpoint, input } = imageRequest(
           body,
-          referenceUrl,
+          referenceUrls,
           protectedSize,
         );
         const result = await runFal(endpoint, input, job.id);
@@ -376,6 +461,15 @@ app.post("/api/generate", async (req, res) => {
             protectedPixels: composed.protectedPixels,
           };
         }
+        let frames;
+        if (body.mode === "multiview") {
+          frames = [];
+          for (const frame of await splitRotationFrames(buffer)) {
+            const name = `${id}-angle-${frame.angle}.png`;
+            fs.writeFileSync(path.join(dataDir, "media", name), frame.buffer);
+            frames.push({ angle: frame.angle, url: `/media/${name}` });
+          }
+        }
         fs.writeFileSync(path.join(dataDir, "media", file), buffer);
         put("assets", {
           id,
@@ -389,6 +483,20 @@ app.post("/api/generate", async (req, res) => {
           provider: endpoint,
           backgroundOnly: body.backgroundOnly,
           preservation,
+          references: Object.fromEntries(references.map((r) => [r.role, r.id])),
+          operation: body.operation,
+          onModel: body.onModel,
+          resolution: body.resolution,
+          kind:
+            body.mode === "avatar"
+              ? "avatar"
+              : body.mode === "fabric"
+                ? "fabric"
+                : body.mode === "graphic"
+                  ? "graphic"
+                  : "garment",
+          jobId: job.id,
+          frames,
         });
         assetIds.push(id);
       }

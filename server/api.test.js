@@ -139,4 +139,134 @@ test("workspace API preserves documents and rejects unusable references without 
       assert.equal(invalid.status, 400);
     },
   );
+  await t.test(
+    "saved compositions, avatar roles and image issues survive state reload without AI calls",
+    async () => {
+      const response = await request("/api/uploads", "POST", {
+        name: "Placed artwork",
+        data: `data:image/png;base64,${image.toString("base64")}`,
+        kind: "garment",
+        parentId: "middle",
+        placement: {
+          text: "BLOOM",
+          x: 50,
+          y: 40,
+          scale: 30,
+          rotation: 0,
+          fontSize: 40,
+          color: "#111111",
+          textX: 25,
+          textY: 65,
+        },
+      });
+      assert.equal(response.status, 200);
+      const asset = await response.json();
+      assert.equal(asset.referenceId, "middle");
+      assert.equal(asset.placement.textX, 25);
+      await request(`/api/assets/${asset.id}`, "PATCH", { kind: "avatar" });
+      assert.equal(
+        (await state()).assets.find((a) => a.id === asset.id).kind,
+        "avatar",
+      );
+      assert.equal(
+        (
+          await request("/api/reports", "POST", {
+            assetId: asset.id,
+            message: "Inspect the left sleeve stitching",
+          })
+        ).status,
+        200,
+      );
+      assert.equal((await state()).reports[0].assetId, asset.id);
+      assert.equal(
+        (
+          await request("/api/reports", "POST", {
+            assetId: "not-owned",
+            message: "This should be rejected",
+          })
+        ).status,
+        400,
+      );
+      assert.equal((await state()).budget.reserved, 0);
+    },
+  );
+  await t.test(
+    "archived composition layers stay editable but cannot be reused as active owned references",
+    async () => {
+      const data = `data:image/png;base64,${image.toString("base64")}`;
+      const baseLayer = await (
+        await request("/api/uploads", "POST", {
+          name: "Composition base",
+          data,
+        })
+      ).json();
+      const graphic = await (
+        await request("/api/uploads", "POST", {
+          name: "Graphic layer",
+          kind: "graphic",
+          data,
+        })
+      ).json();
+      const body = {
+        name: "Layered design",
+        data,
+        parentId: baseLayer.id,
+        placement: {
+          graphicId: graphic.id,
+          text: "BLOOM",
+          x: 35,
+          y: 45,
+          scale: 20,
+          rotation: 15,
+          fontSize: 32,
+          color: "#111111",
+        },
+      };
+      const composed = await (
+        await request("/api/uploads", "POST", body)
+      ).json();
+      await request(`/api/assets/${baseLayer.id}`, "DELETE");
+      await request(`/api/assets/${graphic.id}`, "DELETE");
+      const workspace = await state();
+      assert.ok(
+        !workspace.assets.some((a) =>
+          [baseLayer.id, graphic.id].includes(a.id),
+        ),
+      );
+      const retained = workspace.assets.find((a) => a.id === composed.id);
+      assert.equal(retained.compositionSources.base.url, baseLayer.url);
+      assert.equal(retained.compositionSources.graphic.url, graphic.url);
+      assert.equal(retained.placement.rotation, 15);
+      assert.equal((await request(baseLayer.url)).status, 200);
+      assert.equal((await request(graphic.url)).status, 200);
+      assert.equal(
+        (
+          await request("/api/uploads", "POST", {
+            ...body,
+            placement: { ...body.placement, rotation: 30 },
+          })
+        ).status,
+        200,
+      );
+      assert.equal(
+        (
+          await request("/api/reports", "POST", {
+            assetId: baseLayer.id,
+            message: "Archived IDs are not active references",
+          })
+        ).status,
+        400,
+      );
+      assert.equal(
+        (
+          await request("/api/uploads", "POST", {
+            ...body,
+            parentId: "not-owned",
+          })
+        ).status,
+        400,
+      );
+      assert.equal((await state()).budget.reserved, 0);
+    },
+  );
 });
