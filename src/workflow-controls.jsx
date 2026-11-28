@@ -478,6 +478,8 @@ export function CompositionEditor({
   });
   const [loaded, setLoaded] = useState(null),
     [dirty, setDirty] = useState(false),
+    [loadError, setLoadError] = useState(null),
+    [loadAttempt, setLoadAttempt] = useState(0),
     [renderedKey, setRenderedKey] = useState("");
   const imageKey = JSON.stringify([source.url, recipe.graphicId]);
   const renderKey = JSON.stringify([imageKey, recipe]);
@@ -523,6 +525,7 @@ export function CompositionEditor({
   useEffect(() => {
     if (ready) return;
     let live = true;
+    setLoadError(null);
     Promise.all([
       loadImage(source.url),
       recipe.graphicId
@@ -533,11 +536,13 @@ export function CompositionEditor({
         if (!live) return;
         setLoaded({ key: imageKey, base, graphic });
       })
-      .catch((e) => live && onError(e.message));
+      .catch(
+        (e) => live && setLoadError({ key: imageKey, message: e.message }),
+      );
     return () => {
       live = false;
     };
-  }, [imageKey]);
+  }, [imageKey, loadAttempt]);
   useEffect(() => {
     if (!ready) return;
     const c = canvas.current,
@@ -616,8 +621,29 @@ export function CompositionEditor({
         </div>
         <div className="composition-layout">
           <div>
+            {!ready && (
+              <div
+                className="empty"
+                role={loadError?.key === imageKey ? "alert" : "status"}
+              >
+                <p>
+                  {loadError?.key === imageKey
+                    ? "This artwork could not be loaded. Retry to update the preview."
+                    : "Loading artwork…"}
+                </p>
+                {loadError?.key === imageKey && (
+                  <button
+                    className="secondary"
+                    onClick={() => setLoadAttempt((n) => n + 1)}
+                  >
+                    Retry artwork
+                  </button>
+                )}
+              </div>
+            )}
             <canvas
               ref={canvas}
+              hidden={!ready}
               aria-label="Composition preview"
               onPointerDown={(e) => {
                 drag.current = true;

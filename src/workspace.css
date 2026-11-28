@@ -272,6 +272,9 @@
   border-radius: 12px;
   padding: 18px;
 }
+.composition-layout canvas[hidden] {
+  display: none;
+}
 .session-notice p {
   font-size: 13px;
   line-height: 1.6;
