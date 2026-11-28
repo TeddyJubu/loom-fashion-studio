@@ -79,15 +79,21 @@ export function installAccounts(app, { db, ledger, store, dataDir }) {
       req.headers["x-forwarded-proto"]?.split(",")[0] === "https",
     path: "/",
   });
-  const issue = (req, res, id) => {
+  const issue = (req, res, id, expectedPasswordHash) => {
     const token = randomBytes(32).toString("base64url");
     db.prepare("DELETE FROM sessions WHERE expires_at<?").run(Date.now());
-    db.prepare("INSERT INTO sessions VALUES (?,?,?,?)").run(
-      digest(token),
-      id,
-      Date.now() + 7 * 86400000,
-      new Date().toISOString(),
-    );
+    const result = db
+      .prepare(
+        "INSERT INTO sessions SELECT ?,id,?,? FROM accounts WHERE id=? AND password_hash=?",
+      )
+      .run(
+        digest(token),
+        Date.now() + 7 * 86400000,
+        new Date().toISOString(),
+        id,
+        expectedPasswordHash,
+      );
+    if (result.changes !== 1) fail(401, "Credentials changed. Sign in again.");
     res.setHeader(
       "Set-Cookie",
       serialize("bloom_session", token, {
@@ -106,6 +112,7 @@ export function installAccounts(app, { db, ledger, store, dataDir }) {
     return req.account;
   };
   const verify = async (req) => {
+    limit(req);
     const user = required(req);
     const current = z.string().max(200).parse(req.body.currentPassword);
     const row = db.prepare("SELECT * FROM accounts WHERE id=?").get(user.id);
@@ -123,6 +130,21 @@ export function installAccounts(app, { db, ledger, store, dataDir }) {
       .get(hash, Date.now());
     req.account = publicUser(row);
     req.sessionHash = hash;
+    if (token && !row) {
+      clear(req, res);
+      if (
+        req.method !== "GET" &&
+        ![
+          "/api/account/signup",
+          "/api/account/login",
+          "/api/account/recover",
+          "/api/account/logout",
+        ].includes(req.path)
+      )
+        return res
+          .status(401)
+          .json({ error: "Your session ended. Reload and sign in again." });
+    }
     if (row && req.method !== "GET") {
       pendingRequests.set(row.id, (pendingRequests.get(row.id) || 0) + 1);
       let finished = false;
@@ -178,15 +200,11 @@ export function installAccounts(app, { db, ledger, store, dataDir }) {
         }),
       );
     });
-    issue(req, res, id);
-    res
-      .status(201)
-      .json({
-        user: publicUser(
-          db.prepare("SELECT * FROM accounts WHERE id=?").get(id),
-        ),
-        recoveryCode,
-      });
+    issue(req, res, id, encoded);
+    res.status(201).json({
+      user: publicUser(db.prepare("SELECT * FROM accounts WHERE id=?").get(id)),
+      recoveryCode,
+    });
   });
   app.post("/api/account/login", async (req, res) => {
     limit(req);
@@ -196,7 +214,7 @@ export function installAccounts(app, { db, ledger, store, dataDir }) {
       .get(body.email);
     if (!row || !(await matches(body.password, row.password_hash)))
       fail(401, "Email or password is incorrect.");
-    issue(req, res, row.id);
+    issue(req, res, row.id, row.password_hash);
     res.json({ user: publicUser(row) });
   });
   app.post("/api/account/logout", (req, res) => {
@@ -233,7 +251,7 @@ export function installAccounts(app, { db, ledger, store, dataDir }) {
         fail(409, "This recovery code has already been used.");
       db.prepare("DELETE FROM sessions WHERE user_id=?").run(row.id);
     });
-    issue(req, res, row.id);
+    issue(req, res, row.id, encoded);
     res.json({ recoveryCode });
   });
   app.get("/api/account/sessions", (req, res) => {
@@ -270,13 +288,14 @@ export function installAccounts(app, { db, ledger, store, dataDir }) {
     transaction(() => {
       const result = db
         .prepare(
-          "UPDATE accounts SET password_hash=?,recovery_hash=? WHERE id=? AND password_hash=?",
+          "UPDATE accounts SET password_hash=?,recovery_hash=? WHERE id=? AND password_hash=? AND recovery_hash=?",
         )
         .run(
           encoded,
           recoveryCode ? digest(recoveryCode) : row.recovery_hash,
           row.id,
           row.password_hash,
+          row.recovery_hash,
         );
       if (result.changes !== 1)
         fail(409, "Security settings changed. Sign in again.");
@@ -289,15 +308,13 @@ export function installAccounts(app, { db, ledger, store, dataDir }) {
   });
   app.get("/api/account/export", (req, res) => {
     const user = required(req);
-    res
-      .attachment("bloom-account.json")
-      .json({
-        account: user,
-        exportedAt: new Date().toISOString(),
-        ...Object.fromEntries(
-          OWNED_TABLES.filter((t) => t !== "shares").map((t) => [t, all(t)]),
-        ),
-      });
+    res.attachment("bloom-account.json").json({
+      account: user,
+      exportedAt: new Date().toISOString(),
+      ...Object.fromEntries(
+        OWNED_TABLES.filter((t) => t !== "shares").map((t) => [t, all(t)]),
+      ),
+    });
   });
   app.delete("/api/account", async (req, res) => {
     const row = await verify(req);
