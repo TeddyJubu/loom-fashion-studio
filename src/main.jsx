@@ -2394,7 +2394,6 @@ function App() {
                       onClick={() => {
                         setPackSource(selected);
                         setSelected(null);
-                        setPackStep(1);
                         go("techpack");
                       }}
                     >
