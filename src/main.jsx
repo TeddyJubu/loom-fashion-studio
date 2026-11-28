@@ -566,7 +566,10 @@ function App() {
       const img = new window.Image();
       img.onload = () => {
         // Even an incompressible RGBA PNG stays below the 8 MB upload cap.
-        const scale = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+        const scale = Math.min(
+          1,
+          1280 / Math.max(img.naturalWidth, img.naturalHeight),
+        );
         c.width = Math.max(1, Math.round(img.naturalWidth * scale));
         c.height = Math.max(1, Math.round(img.naturalHeight * scale));
         c.getContext("2d").drawImage(img, 0, 0);
@@ -599,7 +602,8 @@ function App() {
     active = state.jobs.filter((j) => ["queued", "running"].includes(j.status));
   const shown = state.assets.filter(
     (a) =>
-      (tab === "all-assets" || (tab === "uploads" ? a.mode === "upload" : a.mode !== "upload")) &&
+      (tab === "all-assets" ||
+        (tab === "uploads" ? a.mode === "upload" : a.mode !== "upload")) &&
       (filter === "all" ||
         (filter === "favorites" ? a.favorite : a.mode === filter)) &&
       (collection === "all" || a.collectionId === collection) &&
@@ -1378,39 +1382,45 @@ function App() {
                 </div>
               </div>
               <div className="mode-tabs">
-                {["all-assets", "generations", "collections", "techpacks", "uploads"].map(
-                  (t) => (
-                    <button
-                      key={t}
-                      className={tab === t ? "active" : ""}
-                      onClick={() => {
-                        setTab(t);
-                        setCollection("all");
-                      }}
-                    >
+                {[
+                  "all-assets",
+                  "generations",
+                  "collections",
+                  "techpacks",
+                  "uploads",
+                ].map((t) => (
+                  <button
+                    key={t}
+                    className={tab === t ? "active" : ""}
+                    onClick={() => {
+                      setTab(t);
+                      setCollection("all");
+                    }}
+                  >
+                    {
                       {
-                        {
-                          "all-assets": "All pieces",
-                          generations: "Generations",
-                          collections: "Collections",
-                          techpacks: "Tech packs",
-                          uploads: "Uploads",
-                        }[t]
-                      }{" "}
-                      <span>
-                        {t === "collections"
-                          ? state.collections.length
-                          : t === "techpacks"
-                            ? state.packs.length
-                            : state.assets.filter((a) =>
-                                t === "all-assets" ? true : t === "uploads"
+                        "all-assets": "All pieces",
+                        generations: "Generations",
+                        collections: "Collections",
+                        techpacks: "Tech packs",
+                        uploads: "Uploads",
+                      }[t]
+                    }{" "}
+                    <span>
+                      {t === "collections"
+                        ? state.collections.length
+                        : t === "techpacks"
+                          ? state.packs.length
+                          : state.assets.filter((a) =>
+                              t === "all-assets"
+                                ? true
+                                : t === "uploads"
                                   ? a.mode === "upload"
                                   : a.mode !== "upload",
-                              ).length}
-                      </span>
-                    </button>
-                  ),
-                )}
+                            ).length}
+                    </span>
+                  </button>
+                ))}
               </div>
               {tab === "collections" ? (
                 <>
@@ -2121,11 +2131,15 @@ function App() {
                     </small>
                     {j.error && <p>{j.error}</p>}
                   </div>
-                  {j.assetIds?.some((id) => state.assets.some((a) => a.id === id)) && (
+                  {j.assetIds?.some((id) =>
+                    state.assets.some((a) => a.id === id),
+                  ) && (
                     <button
                       className="secondary"
                       onClick={() => {
-                        const a = j.assetIds.map((id) => state.assets.find((a) => a.id === id)).find(Boolean);
+                        const a = j.assetIds
+                          .map((id) => state.assets.find((a) => a.id === id))
+                          .find(Boolean);
                         if (a) {
                           setSelected(a);
                           setShowHistory(false);
@@ -2401,10 +2415,14 @@ function App() {
                 AI-ASSISTED DRAFT · All specifications must be verified against
                 a physical sample before production.
               </p>
-              {(openPack.assetUrl || state.assets.find((a) => a.id === openPack.assetId)?.url) && (
+              {(openPack.assetUrl ||
+                state.assets.find((a) => a.id === openPack.assetId)?.url) && (
                 <img
                   className="pack-garment"
-                  src={openPack.assetUrl || state.assets.find((a) => a.id === openPack.assetId)?.url}
+                  src={
+                    openPack.assetUrl ||
+                    state.assets.find((a) => a.id === openPack.assetId)?.url
+                  }
                   alt="Source garment"
                 />
               )}
