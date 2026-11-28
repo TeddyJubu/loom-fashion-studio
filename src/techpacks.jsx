@@ -43,7 +43,12 @@ function loadDraft() {
     return {};
   }
 }
-function Inventory({ garments, sources, onChange }) {
+function Inventory({
+  garments,
+  sources,
+  onChange,
+  label = "Garment inventory",
+}) {
   const edit = (i, key, value) =>
     onChange(
       garments.map((g, j) =>
@@ -57,8 +62,8 @@ function Inventory({ garments, sources, onChange }) {
       ),
     );
   return (
-    <div className="tp-inventory">
-      <h3>Garment inventory</h3>
+    <div className="tp-inventory" role="group" aria-label={label}>
+      <h3>{label}</h3>
       <p className="muted">
         Review the visible details and unknowns. Multiple reference views can
         describe one garment.
@@ -317,21 +322,20 @@ export function TechPackBuilder({
                 view to use it, or analyze the current views for a new proposal.
               </p>
             )}
-            {analysis.map((g) => (
-              <article key={g.id}>
-                <h4>
-                  {g.name} · {g.category}
-                </h4>
-                <p>{g.construction}</p>
-                <p>{g.fabric}</p>
-                <p>{g.notes}</p>
-              </article>
-            ))}
+            <Inventory
+              label="Proposed garment inventory"
+              garments={analysis}
+              sources={selected}
+              onChange={(garments) => update({ analysis: garments })}
+            />
             <div className="inline-actions">
               <button
                 className="secondary"
                 disabled={
-                  !!busy || analysis.some((g) => !draft.ids.includes(g.assetId))
+                  !!busy ||
+                  analysis.some(
+                    (g) => !draft.ids.includes(g.assetId) || !g.name.trim(),
+                  )
                 }
                 onClick={() =>
                   update({
