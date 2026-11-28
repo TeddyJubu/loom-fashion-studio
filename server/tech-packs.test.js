@@ -121,9 +121,18 @@ const patchBody = (pack) => ({
 test("removing and restoring primary views preserves reviewed inventory; extra views respect the eight-item limit", () => {
   const original = {
     ids: ["a", "b"],
+    inventoryBeforeAnalysis: [
+      { ...garment, notes: "Reviewed notes before analysis" },
+    ],
+    analysis: [{ ...garment, name: "Pending proposal" }],
     garments: [{ ...garment, notes: "Keep the hidden pocket specification" }],
   };
   const removed = removePackSource(original, "a");
+  assert.deepEqual(
+    removed.inventoryBeforeAnalysis,
+    original.inventoryBeforeAnalysis,
+  );
+  assert.deepEqual(removed.analysis, original.analysis);
   assert.equal(removed.garments[0].notes, original.garments[0].notes);
   assert.equal(removed.garments[0].assetId, "");
   assert.equal(original.garments[0].assetId, "a");
@@ -148,6 +157,10 @@ test("removing and restoring primary views preserves reviewed inventory; extra v
     "not-used",
   );
   assert.equal(extra.garments.length, 8);
+  assert.deepEqual(
+    extra.inventoryBeforeAnalysis,
+    original.inventoryBeforeAnalysis,
+  );
   assert.deepEqual(extra.ids, ["a", "b", "c"]);
   assert.equal(
     packInput.parse({ ...brief, assetIds: extra.ids, garments: extra.garments })

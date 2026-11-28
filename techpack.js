@@ -72,8 +72,6 @@ export function addPackSource(draft, asset, newId) {
     ...draft,
     ids: [...draft.ids, asset.id],
     garments,
-    analysis: null,
-    inventoryBeforeAnalysis: null,
   };
 }
 export function removePackSource(draft, id) {
@@ -83,8 +81,6 @@ export function removePackSource(draft, id) {
     garments: draft.garments.map((g) =>
       g.assetId === id ? { ...g, assetId: "", previousAssetId: id } : g,
     ),
-    analysis: null,
-    inventoryBeforeAnalysis: null,
   };
 }
 

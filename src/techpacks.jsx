@@ -308,6 +308,12 @@ export function TechPackBuilder({
               Your reviewed inventory is unchanged. Use this proposal only if
               you want to replace it.
             </p>
+            {analysis.some((g) => !draft.ids.includes(g.assetId)) && (
+              <p className="info-note">
+                This proposal includes a view no longer selected. Restore that
+                view to use it, or analyze the current views for a new proposal.
+              </p>
+            )}
             {analysis.map((g) => (
               <article key={g.id}>
                 <h4>
@@ -353,7 +359,11 @@ export function TechPackBuilder({
                 garments: inventoryBeforeAnalysis.map((g) =>
                   draft.ids.includes(g.assetId)
                     ? g
-                    : { ...g, assetId: "", previousAssetId: g.assetId },
+                    : {
+                        ...g,
+                        assetId: "",
+                        previousAssetId: g.assetId || g.previousAssetId,
+                      },
                 ),
                 inventoryBeforeAnalysis: null,
               })
