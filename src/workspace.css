@@ -39,11 +39,11 @@
 .resource-info p {
   font-size: 13px;
   line-height: 1.65;
-  color: var(--muted);
+  color: var(--text-muted);
   min-height: 64px;
 }
 .resource-info small {
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: 11px;
 }
 .workspace-filters {
@@ -142,7 +142,7 @@
 }
 .list-row small {
   display: block;
-  color: var(--muted);
+  color: var(--text-muted);
   margin-top: 5px;
 }
 .list-row button {
@@ -269,7 +269,7 @@
   padding: 16px 0;
 }
 .saved-note small {
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .saved-note .inline-actions {
   margin-top: 14px;

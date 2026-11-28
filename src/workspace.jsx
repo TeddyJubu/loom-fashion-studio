@@ -566,6 +566,7 @@ export function WorkspaceGallery({
                     className="collection-open"
                     onClick={() => {
                       setCollection(c.id);
+                      onQueryChange("");
                       setTab("all-assets");
                     }}
                   >
@@ -597,17 +598,20 @@ export function WorkspaceGallery({
                     </button>
                     <button
                       className="icon-button"
-                      disabled={index === 0 || task.busy}
+                      disabled={collections.indexOf(c) === 0 || task.busy}
                       aria-label={`Move ${c.name} up`}
-                      onClick={() => reorder(index, -1)}
+                      onClick={() => reorder(collections.indexOf(c), -1)}
                     >
                       <ArrowUp size={16} />
                     </button>
                     <button
                       className="icon-button"
-                      disabled={index === collections.length - 1 || task.busy}
+                      disabled={
+                        collections.indexOf(c) === collections.length - 1 ||
+                        task.busy
+                      }
                       aria-label={`Move ${c.name} down`}
-                      onClick={() => reorder(index, 1)}
+                      onClick={() => reorder(collections.indexOf(c), 1)}
                     >
                       <ArrowDown size={16} />
                     </button>
@@ -871,6 +875,7 @@ export function WorkspaceGallery({
                   setKind("all");
                   setCollection("all");
                   setFavorites(false);
+                  onQueryChange("");
                 }}
               >
                 Clear filters
