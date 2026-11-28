@@ -1541,6 +1541,7 @@ function App({ account, initialState }) {
               onSaved={refresh}
               onUse={async (asset, item) => {
                 await refresh();
+                setBackgroundOnly(false);
                 studio(item.mode, item.prompt, asset);
               }}
             />
