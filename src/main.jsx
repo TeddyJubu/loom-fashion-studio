@@ -599,7 +599,7 @@ function App() {
     active = state.jobs.filter((j) => ["queued", "running"].includes(j.status));
   const shown = state.assets.filter(
     (a) =>
-      (tab === "uploads" ? a.mode === "upload" : a.mode !== "upload") &&
+      (tab === "all-assets" || (tab === "uploads" ? a.mode === "upload" : a.mode !== "upload")) &&
       (filter === "all" ||
         (filter === "favorites" ? a.favorite : a.mode === filter)) &&
       (collection === "all" || a.collectionId === collection) &&
@@ -1378,7 +1378,7 @@ function App() {
                 </div>
               </div>
               <div className="mode-tabs">
-                {["generations", "collections", "techpacks", "uploads"].map(
+                {["all-assets", "generations", "collections", "techpacks", "uploads"].map(
                   (t) => (
                     <button
                       key={t}
@@ -1390,6 +1390,7 @@ function App() {
                     >
                       {
                         {
+                          "all-assets": "All pieces",
                           generations: "Generations",
                           collections: "Collections",
                           techpacks: "Tech packs",
@@ -1402,7 +1403,7 @@ function App() {
                           : t === "techpacks"
                             ? state.packs.length
                             : state.assets.filter((a) =>
-                                t === "uploads"
+                                t === "all-assets" ? true : t === "uploads"
                                   ? a.mode === "upload"
                                   : a.mode !== "upload",
                               ).length}
@@ -1439,7 +1440,7 @@ function App() {
                         className="collection-card"
                         onClick={() => {
                           setCollection(c.id);
-                          setTab("generations");
+                          setTab("all-assets");
                         }}
                       >
                         <FolderOpen size={30} />
