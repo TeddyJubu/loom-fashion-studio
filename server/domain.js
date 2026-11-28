@@ -35,6 +35,21 @@ export const directions = {
   multiview:
     "Fashion design contact sheet showing four consistent views of the same garment: front, three-quarter, side, back. Four equal panels, neutral background. This is a 2D concept sheet, not a 3D model.",
 };
+export function plainPrompt(value) {
+  return value
+    .replace(/^```(?:text|markdown)?\s*/i, "")
+    .replace(/\s*```$/, "")
+    .replace(/\*\*|__/g, "")
+    .replace(/^\s*#{1,6}\s*/gm, "")
+    .replace(/^\s*(?:refined|enhanced|rewritten)(?: image)? prompt\s*:\s*/i, "")
+    .trim();
+}
+export function assetTitle(prompt) {
+  const clean = plainPrompt(prompt).replace(/\s+/g, " ");
+  if (clean.length <= 65) return clean;
+  const clipped = clean.slice(0, 62).replace(/\s+\S*$/, "");
+  return `${clipped || clean.slice(0, 62)}…`;
+}
 export function reserveBudget(db, amount, limit) {
   db.exec("BEGIN IMMEDIATE");
   try {

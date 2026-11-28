@@ -5,7 +5,13 @@ import fs from "node:fs";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { generationSchema, directions, reserveBudget } from "./domain.js";
+import {
+  generationSchema,
+  directions,
+  reserveBudget,
+  plainPrompt,
+  assetTitle,
+} from "./domain.js";
 
 const dataDir = path.resolve(process.env.DATA_DIR || "data");
 fs.mkdirSync(path.join(dataDir, "media"), { recursive: true });
@@ -306,7 +312,7 @@ app.post("/api/generate", (req, res) => {
         fs.writeFileSync(path.join(dataDir, "media", file), buffer);
         put("assets", {
           id,
-          title: body.title || body.prompt.slice(0, 65),
+          title: body.title || assetTitle(body.prompt),
           mode: body.mode,
           prompt: body.prompt,
           url: `/media/${file}`,
@@ -391,7 +397,9 @@ app.post("/api/assistant", async (req, res) => {
     1000,
     0.03,
   );
-  res.json({ answer });
+  res.json({
+    answer: body.purpose === "enhance" ? plainPrompt(answer) : answer,
+  });
 });
 const packSchema = z.object({
   title: z.string(),
@@ -450,6 +458,7 @@ app.post("/api/techpacks", async (req, res) => {
     put("packs", {
       id: randomUUID(),
       ...parsed,
+      title: body.title,
       assetId: asset.id,
       createdAt: new Date().toISOString(),
       config: body,
@@ -466,14 +475,12 @@ app.use((err, req, res, next) => {
       .status(400)
       .json({ error: err.issues.map((i) => i.message).join("; ") });
   console.error("Request failed:", err.status || err.name);
-  res
-    .status(err.status || 500)
-    .json({
-      error:
-        err.status && err.status < 500
-          ? err.message
-          : "The request could not be completed. Check provider access and try again.",
-    });
+  res.status(err.status || 500).json({
+    error:
+      err.status && err.status < 500
+        ? err.message
+        : "The request could not be completed. Check provider access and try again.",
+  });
 });
 app.listen(Number(process.env.PORT || 3000), "0.0.0.0", () =>
   console.log(`Loom listening on port ${process.env.PORT || 3000}`),

@@ -1,7 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { reserveBudget, generationSchema } from "./domain.js";
+import {
+  reserveBudget,
+  generationSchema,
+  assetTitle,
+  plainPrompt,
+} from "./domain.js";
 test("budget rejects the operation before crossing the cap and keeps its prior ledger", () => {
   const db = new DatabaseSync(":memory:");
   db.exec("CREATE TABLE usage(amount REAL,created_at TEXT)");
@@ -33,4 +38,18 @@ test("generation rejects arbitrary model paths, excess images, and oversized pro
       generationSchema.safeParse({ ...base, ...patch }).success,
       false,
     );
+});
+test("provider Markdown does not leak into refined prompts or split asset title words", () => {
+  assert.equal(
+    plainPrompt("**Refined Prompt:**\nAn indigo jacket"),
+    "An indigo jacket",
+  );
+  const title = assetTitle(
+    "# Fashion Editorial: Indigo Denim Jacket\n\nProfessional editorial photography in a courtyard",
+  );
+  assert.equal(title.includes("#"), false);
+  assert.equal(title.includes("\n"), false);
+  assert.ok(title.length <= 65);
+  assert.ok(title.endsWith("…"));
+  assert.equal(assetTitle("A linen jacket"), "A linen jacket");
 });
