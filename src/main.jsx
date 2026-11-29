@@ -506,7 +506,7 @@ function App({ account, initialState }) {
         if (
           dialog &&
           !dialog.matches(
-            ".history-modal,.asset-modal,.tutorial-modal,.composition-modal",
+            ".history-modal,.asset-modal,.tutorial-modal,.composition-modal,.sidebar.mobile-open",
           )
         )
           return;
@@ -520,6 +520,14 @@ function App({ account, initialState }) {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
+  }, []);
+  useEffect(() => {
+    const desktop = matchMedia("(min-width: 761px)");
+    const closeDrawer = () => {
+      if (desktop.matches) setMobileNav(false);
+    };
+    desktop.addEventListener("change", closeDrawer);
+    return () => desktop.removeEventListener("change", closeDrawer);
   }, []);
   async function act(label, fn) {
     if (busy) {
@@ -801,7 +809,22 @@ function App({ account, initialState }) {
           e.target.value = "";
         }}
       />
-      <aside className={"sidebar " + (mobileNav ? "mobile-open" : "")}>
+      <aside
+        id="workspace-navigation"
+        className={"sidebar " + (mobileNav ? "mobile-open" : "")}
+        role={mobileNav ? "dialog" : undefined}
+        aria-modal={mobileNav ? true : undefined}
+        aria-label="Workspace navigation"
+      >
+        {mobileNav && (
+          <button
+            className="icon-button navigation-close"
+            aria-label="Close navigation"
+            onClick={() => setMobileNav(false)}
+          >
+            <X size={18} />
+          </button>
+        )}
         <button className="brand-button" onClick={() => go("home")}>
           <Logo />
         </button>
@@ -889,12 +912,21 @@ function App({ account, initialState }) {
           </a>
         </div>
       </aside>
+      {mobileNav && (
+        <div
+          className="navigation-backdrop"
+          aria-hidden="true"
+          onClick={() => setMobileNav(false)}
+        />
+      )}
       <div className="app-shell">
         <header className="topbar">
           <div>
             <button
               className="mobile-menu icon-button"
               aria-label="Open navigation"
+              aria-expanded={mobileNav}
+              aria-controls="workspace-navigation"
               onClick={() => setMobileNav(!mobileNav)}
             >
               <Menu size={20} />
