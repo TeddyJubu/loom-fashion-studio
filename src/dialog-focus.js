@@ -19,6 +19,13 @@ export function topDialog() {
 export function useDialogFocus() {
   useEffect(() => {
     let stack = [];
+    // An async action can disable and blur its opener before a dialog mounts.
+    const lastFocus = new WeakMap();
+    const rememberFocus = (node) => {
+      if (node instanceof HTMLElement && node !== document.body)
+        lastFocus.set(node.closest(selector) || document, node);
+    };
+    rememberFocus(document.activeElement);
     const focusInside = (dialog) => {
       const first = controls(dialog)[0];
       if (!first) dialog.tabIndex = -1;
@@ -31,15 +38,18 @@ export function useDialogFocus() {
       while (stack[common]?.node === dialogs[common] && common < stack.length)
         common++;
       const removed = stack.splice(common);
+      const added = dialogs.slice(common);
       const currentFocus = document.activeElement;
       // A replacement dialog may mount after the focused old button unmounts.
       // Keep the original page opener rather than recording the body as one.
       const returnTo =
-        currentFocus === document.body || !currentFocus?.isConnected
-          ? removed[0]?.opener
-          : currentFocus;
+        currentFocus !== document.body &&
+        currentFocus?.isConnected &&
+        !added.some((node) => node.contains(currentFocus))
+          ? currentFocus
+          : removed[0]?.opener || lastFocus.get(stack.at(-1)?.node || document);
       stack.push(
-        ...dialogs.slice(common).map((node) => ({
+        ...added.map((node) => ({
           node,
           opener: returnTo,
         })),
@@ -68,8 +78,9 @@ export function useDialogFocus() {
       }
     };
     const focusin = (event) => {
-      const dialog = stack.at(-1)?.node;
+      const dialog = topDialog();
       if (dialog && !dialog.contains(event.target)) focusInside(dialog);
+      else rememberFocus(event.target);
     };
     const observer = new MutationObserver(sync);
     observer.observe(document.body, {
