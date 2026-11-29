@@ -31,10 +31,17 @@ export function useDialogFocus() {
       while (stack[common]?.node === dialogs[common] && common < stack.length)
         common++;
       const removed = stack.splice(common);
+      const currentFocus = document.activeElement;
+      // A replacement dialog may mount after the focused old button unmounts.
+      // Keep the original page opener rather than recording the body as one.
+      const returnTo =
+        currentFocus === document.body || !currentFocus?.isConnected
+          ? removed[0]?.opener
+          : currentFocus;
       stack.push(
         ...dialogs.slice(common).map((node) => ({
           node,
-          opener: document.activeElement,
+          opener: returnTo,
         })),
       );
       const top = stack.at(-1)?.node;
