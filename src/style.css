@@ -2412,6 +2412,7 @@ td:last-child {
   }
   .sidebar.mobile-open {
     display: flex;
+    z-index: 69;
     box-shadow: var(--shadow);
     width: 235px;
     top: 0;
@@ -2428,7 +2429,7 @@ td:last-child {
     display: block;
     position: fixed;
     inset: 0;
-    z-index: 29;
+    z-index: 68;
     background: #17201866;
   }
   .app-shell {
