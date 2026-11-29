@@ -526,6 +526,10 @@ small {
   display: flex;
   flex-direction: column;
 }
+.navigation-backdrop,
+.navigation-close {
+  display: none;
+}
 .brand-button {
   padding: 0 11px 24px;
   text-align: left;
@@ -2408,9 +2412,25 @@ td:last-child {
   }
   .sidebar.mobile-open {
     display: flex;
+    z-index: 69;
     box-shadow: var(--shadow);
     width: 235px;
-    top: 60px;
+    top: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .sidebar.mobile-open .navigation-close {
+    display: flex;
+    position: absolute;
+    right: 12px;
+    top: 20px;
+  }
+  .navigation-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 68;
+    background: #17201866;
   }
   .app-shell {
     margin: 0;
@@ -2893,6 +2913,9 @@ td:last-child {
   }
 }
 @media print {
+  html {
+    overflow: visible !important;
+  }
   body {
     background: white !important;
   }
