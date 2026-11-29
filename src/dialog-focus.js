@@ -19,6 +19,20 @@ export function topDialog() {
 export function useDialogFocus() {
   useEffect(() => {
     let stack = [];
+    let restoreScroll;
+    const syncScroll = (locked) => {
+      if (locked && !restoreScroll) {
+        const style = document.documentElement.style;
+        const overflow = style.overflow;
+        style.overflow = "hidden";
+        restoreScroll = () => {
+          style.overflow = overflow;
+        };
+      } else if (!locked && restoreScroll) {
+        restoreScroll();
+        restoreScroll = null;
+      }
+    };
     // An async action can disable and blur its opener before a dialog mounts.
     const lastFocus = new WeakMap();
     const rememberFocus = (node) => {
@@ -33,6 +47,7 @@ export function useDialogFocus() {
     };
     const sync = () => {
       const dialogs = [...document.querySelectorAll(selector)].filter(visible);
+      syncScroll(dialogs.length > 0);
       const previous = stack.at(-1)?.node;
       let common = 0;
       while (stack[common]?.node === dialogs[common] && common < stack.length)
@@ -104,6 +119,7 @@ export function useDialogFocus() {
     sync();
     return () => {
       observer.disconnect();
+      syncScroll(false);
       document.removeEventListener("keydown", keydown, true);
       document.removeEventListener("focusin", focusin, true);
       document.removeEventListener("click", activation, true);

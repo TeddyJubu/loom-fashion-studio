@@ -2913,6 +2913,9 @@ td:last-child {
   }
 }
 @media print {
+  html {
+    overflow: visible !important;
+  }
   body {
     background: white !important;
   }
