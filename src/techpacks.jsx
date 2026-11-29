@@ -220,6 +220,11 @@ export function TechPackBuilder({
     draft.pages.length > 0 &&
     draft.garments.every((g) => g.name.trim() && draft.ids.includes(g.assetId));
   const cost = packTextReservation(selected.length);
+  const aiUnavailable = !providers?.claude
+    ? "Claude is not connected in this studio."
+    : !affordable(budget, cost)
+      ? "Your studio allowance cannot cover this AI action."
+      : "";
   const move = (i, delta) => {
     const pages = [...draft.pages];
     [pages[i], pages[i + delta]] = [pages[i + delta], pages[i]];
@@ -294,6 +299,9 @@ export function TechPackBuilder({
         </label>
         <button
           className="secondary full"
+          aria-describedby={
+            aiUnavailable ? "tp-analysis-unavailable" : undefined
+          }
           disabled={
             !!busy ||
             !providers?.claude ||
@@ -316,8 +324,15 @@ export function TechPackBuilder({
           ) : (
             <Sparkles size={15} />
           )}{" "}
-          Analyze garments · reserve {money(cost)}
+          Analyze garments ·{" "}
+          {providers?.claude ? `reserve ${money(cost)}` : "unavailable"}
         </button>
+        {aiUnavailable && (
+          <p id="tp-analysis-unavailable" className="info-note" role="status">
+            {aiUnavailable} Review the garment inventory manually, then choose
+            Start editable pack · free.
+          </p>
+        )}
         {analysis && (
           <aside className="tp-item">
             <h3>Review analysis proposal</h3>
@@ -513,6 +528,7 @@ export function TechPackBuilder({
         )}
         <button
           className="secondary full"
+          aria-describedby={aiUnavailable ? "tp-draft-unavailable" : undefined}
           disabled={
             !!busy || !providers?.claude || !valid || !affordable(budget, cost)
           }
@@ -527,8 +543,15 @@ export function TechPackBuilder({
           ) : (
             <Sparkles size={16} />
           )}{" "}
-          Draft with Claude · reserve {money(cost)}
+          Draft with Claude ·{" "}
+          {providers?.claude ? `reserve ${money(cost)}` : "unavailable"}
         </button>
+        {aiUnavailable && (
+          <p id="tp-draft-unavailable" className="info-note" role="status">
+            {aiUnavailable} Start editable pack · free is available above; no AI
+            generation is needed.
+          </p>
+        )}
         {busy && (
           <p role="status">
             {busy === "analysis"
@@ -728,7 +751,7 @@ export function TechPackDocument({
   }, [dirty]);
   useEffect(() => {
     const escape = (e) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && e.target.closest?.(".tp-document")) {
         e.preventDefault();
         e.stopImmediatePropagation();
         if (

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { useDialogFocus, topDialog } from "./dialog-focus.js";
 import {
   ArrowUpRight,
   ArrowRight,
@@ -292,6 +293,7 @@ function Logo() {
   );
 }
 function App({ account, initialState }) {
+  useDialogFocus();
   const [draft] = useState(() => {
     try {
       return (
@@ -344,6 +346,7 @@ function App({ account, initialState }) {
     [query, setQuery] = useState(""),
     [filter, setFilter] = useState("all"),
     [tab, setTab] = useState("generations"),
+    [workspaceUpload, setWorkspaceUpload] = useState(null),
     [collection, setCollection] = useState("all"),
     [mobileNav, setMobileNav] = useState(false),
     [theme, setTheme] = useState(
@@ -499,6 +502,14 @@ function App({ account, initialState }) {
   useEffect(() => {
     const handler = (e) => {
       if (e.key === "Escape") {
+        const dialog = topDialog();
+        if (
+          dialog &&
+          !dialog.matches(
+            ".history-modal,.asset-modal,.tutorial-modal,.composition-modal",
+          )
+        )
+          return;
         setTutorial(false);
         setComposer(null);
         setSelected(null);
@@ -545,9 +556,19 @@ function App({ account, initialState }) {
     setCompare(false);
     go("studio");
   }
+  function chooseUpload(role = "base") {
+    uploadRole.current = role;
+    uploader.current.click();
+  }
   async function upload(file) {
     if (!file) return;
-    const role = uploadRole.current;
+    const target =
+      page === "area"
+        ? "workspace"
+        : page === "techpack"
+          ? "pack"
+          : "reference";
+    const role = target === "reference" ? uploadRole.current : "base";
     uploadRole.current = "base";
     if (
       !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
@@ -570,16 +591,30 @@ function App({ account, initialState }) {
         method: "POST",
         body: { name: file.name, data, kind: role },
       });
-      if (role === "base") setReference(a);
-      else {
-        setReferences((r) => ({ ...r, [role]: a.id }));
-        setBackgroundOnly(false);
-        if (["campaign", "catalog"].includes(mode))
-          setPrompt((p) => promptForProtection(mode, p, false));
+      if (target === "reference") {
+        if (role === "base") setReference(a);
+        else {
+          setReferences((r) => ({ ...r, [role]: a.id }));
+          setBackgroundOnly(false);
+          if (["campaign", "catalog"].includes(mode))
+            setPrompt((p) => promptForProtection(mode, p, false));
+        }
       }
-      setPackSource(a);
+      if (target === "pack") setPackSource(a);
       await refresh();
-      setNotice({ text: "Reference uploaded and selected." });
+      if (target === "workspace") {
+        setTab("uploads");
+        setQuery("");
+        setWorkspaceUpload(a.id);
+      }
+      setNotice({
+        text:
+          target === "workspace"
+            ? "Uploaded to My work. Your design and tech-pack selections are unchanged."
+            : target === "pack"
+              ? "Source uploaded and added to this pack."
+              : "Reference uploaded and selected.",
+      });
     });
   }
   async function generate() {
@@ -988,13 +1023,7 @@ function App({ account, initialState }) {
                     }
                     onError={(text) => setNotice({ error: true, text })}
                   />
-                  <button
-                    className="secondary"
-                    onClick={() => {
-                      uploadRole.current = "base";
-                      uploader.current.click();
-                    }}
-                  >
+                  <button className="secondary" onClick={() => chooseUpload()}>
                     Add reference
                   </button>
                   <button className="primary" onClick={() => go("studio")}>
@@ -1244,7 +1273,7 @@ function App({ account, initialState }) {
                   ) : (
                     <button
                       className="upload-zone"
-                      onClick={() => uploader.current.click()}
+                      onClick={() => chooseUpload()}
                     >
                       <Upload size={21} />
                       <strong>Bring your own reference</strong>
@@ -1303,10 +1332,7 @@ function App({ account, initialState }) {
                           setPrompt((p) => promptForProtection(mode, p, false));
                       }
                     }}
-                    onUpload={(role) => {
-                      uploadRole.current = role;
-                      uploader.current.click();
-                    }}
+                    onUpload={chooseUpload}
                   />
                   <div className="select-grid">
                     <label>
@@ -1516,7 +1542,7 @@ function App({ account, initialState }) {
                     <button
                       className="icon-button"
                       aria-label="Upload to shelf"
-                      onClick={() => uploader.current.click()}
+                      onClick={() => chooseUpload()}
                     >
                       <Plus size={16} />
                     </button>
@@ -1570,7 +1596,8 @@ function App({ account, initialState }) {
               api={api}
               onRefresh={refresh}
               renderAsset={assetCard}
-              onUpload={() => uploader.current.click()}
+              onUpload={() => chooseUpload()}
+              uploadId={workspaceUpload}
               onCreate={() => studio()}
               onOpenPack={setOpenPack}
               tab={tab}
@@ -1609,7 +1636,7 @@ function App({ account, initialState }) {
                 providers={state.providers}
                 api={api}
                 onRefresh={refresh}
-                onUpload={() => uploader.current.click()}
+                onUpload={() => chooseUpload()}
                 onError={(text) => setNotice({ error: true, text })}
                 onSaved={async (pack) => {
                   setOpenPack(pack);
@@ -1625,7 +1652,7 @@ function App({ account, initialState }) {
               state={state}
               api={api}
               onRefresh={refresh}
-              onUpload={() => uploader.current.click()}
+              onUpload={() => chooseUpload()}
               onAccount={() => go("account")}
               onRecoveryCode={setAccountRecoveryCode}
             />

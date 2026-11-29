@@ -420,6 +420,7 @@ export function WorkspaceGallery({
   onRefresh,
   renderAsset,
   onUpload,
+  uploadId,
   onCreate,
   onOpenPack,
   tab,
@@ -436,6 +437,13 @@ export function WorkspaceGallery({
     [name, setName] = useState(""),
     [editing, setEditing] = useState(null);
   const task = useAction();
+  useEffect(() => {
+    if (!uploadId) return;
+    setKind("all");
+    setCollection("all");
+    setFavorites(false);
+    setSelected([]);
+  }, [uploadId]);
   useEffect(() => setSelected([]), [kind, collection, favorites, tab, query]);
   useEffect(
     () =>
