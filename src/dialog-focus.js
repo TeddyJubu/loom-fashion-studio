@@ -7,7 +7,7 @@ const visible = (node) =>
 const controls = (dialog) =>
   [
     ...dialog.querySelectorAll(
-      'a[href],button,input,select,textarea,[tabindex],[contenteditable="true"]',
+      'a[href],button,input,select,textarea,summary,[tabindex],[contenteditable="true"]',
     ),
   ].filter((node) => !node.disabled && node.tabIndex >= 0 && visible(node));
 
