@@ -43,11 +43,13 @@ export function useDialogFocus() {
       // A replacement dialog may mount after the focused old button unmounts.
       // Keep the original page opener rather than recording the body as one.
       const returnTo =
-        currentFocus !== document.body &&
+        removed[0]?.opener ||
+        lastFocus.get(stack.at(-1)?.node || document) ||
+        (currentFocus !== document.body &&
         currentFocus?.isConnected &&
         !added.some((node) => node.contains(currentFocus))
           ? currentFocus
-          : removed[0]?.opener || lastFocus.get(stack.at(-1)?.node || document);
+          : null);
       stack.push(
         ...added.map((node) => ({
           node,
@@ -82,6 +84,13 @@ export function useDialogFocus() {
       if (dialog && !dialog.contains(event.target)) focusInside(dialog);
       else rememberFocus(event.target);
     };
+    const activation = (event) => {
+      // Some browsers do not focus buttons on pointer activation.
+      const control = event.target.closest?.(
+        'button,a[href],input,select,textarea,summary,[tabindex],[role="button"]',
+      );
+      if (control && !control.disabled) rememberFocus(control);
+    };
     const observer = new MutationObserver(sync);
     observer.observe(document.body, {
       subtree: true,
@@ -91,11 +100,13 @@ export function useDialogFocus() {
     });
     document.addEventListener("keydown", keydown, true);
     document.addEventListener("focusin", focusin, true);
+    document.addEventListener("click", activation, true);
     sync();
     return () => {
       observer.disconnect();
       document.removeEventListener("keydown", keydown, true);
       document.removeEventListener("focusin", focusin, true);
+      document.removeEventListener("click", activation, true);
       const opener = stack[0]?.opener;
       if (opener?.isConnected) opener.focus();
     };
