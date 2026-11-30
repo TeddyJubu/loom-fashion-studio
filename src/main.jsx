@@ -1929,6 +1929,7 @@ function App({ account, initialState }) {
       </div>
       <StudioButton
         className="assistant-launcher"
+        id="bloom-assistant-launcher"
         aria-haspopup="dialog"
         aria-expanded={assistant}
         onClick={() => {

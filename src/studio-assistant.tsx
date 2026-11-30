@@ -113,7 +113,13 @@ export function StudioAssistant({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bloom-assistant ai-surface inset-y-3 right-3 left-auto flex h-[calc(100dvh-24px)] w-[min(460px,calc(100vw-24px))] max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-2xl p-0">
+      <DialogContent
+        className="bloom-assistant ai-surface inset-y-3 right-3 left-auto flex h-[calc(100dvh-24px)] w-[min(460px,calc(100vw-24px))] max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-2xl p-0"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          document.getElementById("bloom-assistant-launcher")?.focus();
+        }}
+      >
         <DialogHeader className="border-b px-6 py-5 text-left">
           <div className="assistant-heading">
             <span className="assistant-symbol">
