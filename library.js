@@ -54,7 +54,8 @@ export const LIBRARY = Object.entries(names)
         "Full-body model photo for garment mockups. Complete original framing, with a 2048px longest edge.",
       prompt:
         "Full-body fashion mockup. Use the avatar reference for the model's appearance and pose, with a clean studio background.",
-      mode: "mockup",
+      mode: "avatar",
+      studioMode: "mockup",
       referenceRole: "avatar",
     })),
   );

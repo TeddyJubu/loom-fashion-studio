@@ -295,7 +295,8 @@ test("private workspaces, resource handoffs, sharing and account recovery preser
       assert.equal(photos.length, 8);
       for (const photo of photos) {
         assert.equal(photo.category, "avatar");
-        assert.equal(photo.mode, "mockup");
+        assert.equal(photo.mode, "avatar");
+        assert.equal(photo.studioMode, "mockup");
         assert.equal(photo.referenceRole, "avatar");
         assert.equal(photo.license, "Pexels License");
         const preview = await a.request(`/library/${photo.id}/image`);
@@ -334,6 +335,7 @@ test("private workspaces, resource handoffs, sharing and account recovery preser
         assert.equal(response.status, 201);
         const imported = await response.json();
         assert.equal(imported.kind, "avatar");
+        assert.equal(imported.mode, "avatar");
         assert.equal(imported.libraryId, photo.id);
         assert.equal(imported.sourceUrl, photo.sourceUrl);
         assert.equal(imported.photographer, photo.photographer);

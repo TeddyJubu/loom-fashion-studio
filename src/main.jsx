@@ -1619,7 +1619,7 @@ function App({ account, initialState }) {
                 await refresh();
                 setBackgroundOnly(false);
                 studio(
-                  item.mode,
+                  item.studioMode || item.mode,
                   item.prompt,
                   item.referenceRole ? null : asset,
                 );
