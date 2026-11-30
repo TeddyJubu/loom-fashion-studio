@@ -23,12 +23,12 @@ import {
   inventoryForSources,
   recoverPackInventory,
 } from "../techpack.js";
-import { RESERVATIONS, imageReservation } from "../models.js";
+import { RESERVATIONS, imageReservation, canReserve } from "../models.js";
 
 const money = (n) => `$${Number(n || 0).toFixed(2)}`;
 const uid = () => crypto.randomUUID();
-const affordable = (budget, cost) =>
-  budget.reserved + cost <= budget.limit + 1e-8;
+const affordable = (budget, cost, provider = "anthropic") =>
+  canReserve(budget, provider, cost);
 function download(text, type, name) {
   const u = URL.createObjectURL(new Blob([text], { type }));
   const a = document.createElement("a");
@@ -1263,7 +1263,7 @@ export function TechPackDocument({
                         pending(s.id) ||
                         !currentSource ||
                         s.images.length >= 4 ||
-                        !affordable(budget, cost)
+                        !affordable(budget, cost, "fal")
                       }
                       onClick={() =>
                         run("illustration", async () => {

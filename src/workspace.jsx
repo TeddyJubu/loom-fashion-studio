@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { LIBRARY_CATEGORIES } from "../library.js";
 import { getPrivacy, savePrivacy } from "./storage.js";
+import { ProviderBudgets } from "./provider-budgets.jsx";
 
 const money = (n) => `$${Number(n || 0).toFixed(2)}`;
 const date = (value) => new Date(value).toLocaleDateString();
@@ -1592,16 +1593,18 @@ export function PlansPage({ state, api }) {
           </article>
         ))}
       </div>
+      <ProviderBudgets budget={state.budget} />
       <section className="panel">
-        <h2>Shared API allowance</h2>
+        <h2>Combined test allowance</h2>
         <p className="big-number">
           {money(Math.max(0, state.budget.limit - state.budget.reserved))}{" "}
           remaining
         </p>
         <p>
           {money(state.budget.reserved)} reserved of the owner's{" "}
-          {money(state.budget.limit)} total cap across all studios. This is not
-          a wallet, purchased credits or a provider invoice.
+          {money(state.budget.limit)} combined allowance across all studios,
+          subject to each provider's separate limit. This is not a wallet,
+          purchased credits or a provider invoice.
         </p>
         <p>
           No automatic retries. Failed or uncertain calls retain their
@@ -1613,6 +1616,13 @@ export function PlansPage({ state, api }) {
             data.usage.map((v, i) => (
               <div className="list-row" key={i}>
                 <span>{date(v.createdAt)}</span>
+                <span>
+                  {v.provider === "anthropic"
+                    ? "Anthropic"
+                    : v.provider === "fal"
+                      ? "fal.ai"
+                      : "Previous test window"}
+                </span>
                 <strong>{money(v.amount)}</strong>
               </div>
             ))

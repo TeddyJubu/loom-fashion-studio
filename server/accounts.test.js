@@ -10,7 +10,7 @@ import net from "node:net";
 import { createHash } from "node:crypto";
 import sharp from "sharp";
 import { unzipSync, strFromU8 } from "fflate";
-import { reserveBudget } from "./domain.js";
+import { createProviderBudgets } from "./budgets.js";
 
 test("private workspaces, resource handoffs, sharing and account recovery preserve isolation and one ledger", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bloom-accounts-test-"));
@@ -73,8 +73,9 @@ test("private workspaces, resource handoffs, sharing and account recovery preser
     } catch {}
     await new Promise((resolve) => setTimeout(resolve, 30));
   }
-  assert.equal((await guest.state()).budget.reserved, 3.3);
-  assert.equal((await guest.state()).budget.limit, 8);
+  assert.equal((await guest.state()).budget.reserved, 0);
+  assert.equal((await guest.state()).budget.historicalReserved, 3.3);
+  assert.equal((await guest.state()).budget.limit, 15);
   const password = "test-only-account-password";
   const signup = async (client, email) => {
     const response = await client.request("/account/signup", "POST", {
@@ -177,19 +178,17 @@ test("private workspaces, resource handoffs, sharing and account recovery preser
             const id = `history-${status}`;
             const key = ownerId === "guest" ? id : `${ownerId}:${id}`;
             keys.push(key);
-            fixtures
-              .prepare("INSERT INTO jobs(id,body) VALUES(?,?)")
-              .run(
-                key,
-                JSON.stringify({
-                  id,
-                  ownerId,
-                  status,
-                  prompt: "History fixture",
-                  mode: "mockup",
-                  createdAt: "2026-01-01",
-                }),
-              );
+            fixtures.prepare("INSERT INTO jobs(id,body) VALUES(?,?)").run(
+              key,
+              JSON.stringify({
+                id,
+                ownerId,
+                status,
+                prompt: "History fixture",
+                mode: "mockup",
+                createdAt: "2026-01-01",
+              }),
+            );
           }
         const before = await a.state();
         const reservations = ledger
@@ -282,7 +281,7 @@ test("private workspaces, resource handoffs, sharing and account recovery preser
         (await (await b.request("/library")).json()).favorites,
         [],
       );
-      assert.equal((await a.state()).budget.reserved, 3.3);
+      assert.equal((await a.state()).budget.reserved, 0);
     },
   );
   await t.test(
@@ -536,17 +535,23 @@ test("private workspaces, resource handoffs, sharing and account recovery preser
     },
   );
   await t.test(
-    "all accounts and isolated app data share one hard total cap",
+    "all accounts and isolated app data share each provider's hard cap",
     async () => {
-      reserveBudget(ledger, 1, 8, userA.user.id);
-      reserveBudget(ledger, 3.7, 8, userB.user.id);
+      const budgets = createProviderBudgets(ledger, {});
+      budgets.reserve("anthropic", 1, userA.user.id);
+      budgets.reserve("anthropic", 9, userB.user.id);
       assert.throws(
-        () => reserveBudget(ledger, 0.01, 8, userB.user.id),
+        () => budgets.reserve("anthropic", 0.01, userB.user.id),
         /budget reached/,
       );
-      assert.equal((await a.state()).budget.reserved, 8);
-      assert.equal((await b.state()).budget.reserved, 8);
-      assert.equal((await guest.state()).budget.reserved, 8);
+      budgets.reserve("fal", 5, userB.user.id);
+      assert.throws(
+        () => budgets.reserve("fal", 0.01, userA.user.id),
+        /budget reached/,
+      );
+      assert.equal((await a.state()).budget.reserved, 15);
+      assert.equal((await b.state()).budget.reserved, 15);
+      assert.equal((await guest.state()).budget.reserved, 15);
     },
   );
   await t.test(
@@ -579,7 +584,7 @@ test("private workspaces, resource handoffs, sharing and account recovery preser
         false,
       );
       assert.equal((await b.state()).account.id, userB.user.id);
-      assert.equal((await b.state()).budget.reserved, 8);
+      assert.equal((await b.state()).budget.reserved, 15);
       assert.equal(
         (
           await guest.request("/account/login", "POST", {

@@ -205,8 +205,26 @@ export function installWorkspace(app, { db, ledger, store, dataDir }) {
         fail(413, "Select fewer images; ZIP downloads are limited to 64 MB.");
       const name = `${a.id}${path.extname(file)}`;
       files[name] = fs.readFileSync(file);
+      let vectorFile;
+      if (a.vectorUrl) {
+        vectorFile = `${a.id}.svg`;
+        const svg = fs.readFileSync(
+          path.join(dataDir, "media", path.basename(a.vectorUrl)),
+        );
+        bytes += svg.length;
+        if (bytes > 64 * 1024 * 1024)
+          fail(413, "Select fewer images; ZIP downloads are limited to 64 MB.");
+        files[vectorFile] = svg;
+      }
       manifest.push({
         file: name,
+        ...(vectorFile
+          ? {
+              vectorFile,
+              sourceIds: a.vectorSketch.sourceIds,
+              variant: a.vectorSketch.variant,
+            }
+          : {}),
         title: a.title,
         license:
           a.license ||
@@ -270,7 +288,7 @@ export function installWorkspace(app, { db, ledger, store, dataDir }) {
       orders: all("orders"),
       usage: ledger
         .prepare(
-          "SELECT amount,created_at AS createdAt FROM usage WHERE owner_id=? ORDER BY id DESC LIMIT 100",
+          "SELECT amount,provider,created_at AS createdAt FROM usage WHERE owner_id=? ORDER BY id DESC LIMIT 100",
         )
         .all(owner()),
       paymentsConnected: false,

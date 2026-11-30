@@ -1,4 +1,11 @@
 // One source of truth for provider routing and conservative spend reservations.
+export const APPROVED_TEST_BUDGETS = { anthropic: 10, fal: 5 };
+export const providerBudget = (budget, provider) =>
+  budget.providers?.[provider] || budget;
+export function canReserve(budget, provider, amount) {
+  const allowance = providerBudget(budget, provider);
+  return allowance.reserved + amount <= allowance.limit + 1e-8;
+}
 export const MODELS = {
   generation: "microsoft/mai-image-2.7/flash/text-to-image",
   edit: "microsoft/mai-image-2.7/edit",
@@ -10,6 +17,7 @@ export const RESERVATIONS = {
   protected: 0.25,
   assistant: 0.03,
   techpack: 0.1,
+  vectorSketch: 0.2,
 };
 export function referenceEntries(body) {
   const roles = { ...body.references };
