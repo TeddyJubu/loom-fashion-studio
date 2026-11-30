@@ -99,8 +99,15 @@ async function frame(block, region, name) {
   for (let y = 50; y < 500; y += 50)
     grid += `<path d="M20 ${y}H380" stroke="#266ba5" stroke-opacity=".25"/><text x="2" y="${y}" font-size="10">${y}</text>`;
   grid += "</svg>";
-  const guide = await sharp(photo)
-    .composite([{ input: Buffer.from(grid) }])
+  // Keep the WHOLE coordinate frame at high resolution: a fixed lower crop
+  // can omit a cropped torso's hem when long sleeves extend farther down.
+  const highResolution = await normalized(4).png().toBuffer();
+  const highResolutionGrid = await sharp(Buffer.from(grid), { density: 216 })
+    .png()
+    .toBuffer();
+  const guide = await sharp(highResolution)
+    .resize(1200, 1500)
+    .composite([{ input: highResolutionGrid }])
     .jpeg({ quality: 92 })
     .toBuffer();
   // A higher-resolution view of small upper-center construction helps vision
@@ -109,7 +116,6 @@ async function frame(block, region, name) {
   const detailRegion = { left: 100, top: 20, width: 200, height: 280 };
   // Reframe directly from the original source at 4x, rather than enlarging
   // the 400px JPEG and its grid; otherwise small edges are already lost.
-  const highResolution = await normalized(4).png().toBuffer();
   const detail = await sharp(highResolution)
     .extract(
       Object.fromEntries(
@@ -118,29 +124,10 @@ async function frame(block, region, name) {
     )
     .jpeg({ quality: 95 })
     .toBuffer();
-  const lowerRegion = { left: 0, top: 260, width: 400, height: 240 };
-  const lower = await sharp(highResolution)
-    .extract(
-      Object.fromEntries(
-        Object.entries(lowerRegion).map(([k, v]) => [k, v * 4]),
-      ),
-    )
-    .resize(1200, 720)
-    .jpeg({ quality: 95 })
-    .toBuffer();
   return {
     name,
     d,
     detailRegion,
-    lowerRegion,
-    lowerImage: {
-      type: "image",
-      source: {
-        type: "base64",
-        media_type: "image/jpeg",
-        data: lower.toString("base64"),
-      },
-    },
     detailImage: {
       type: "image",
       source: {

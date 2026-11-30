@@ -44,8 +44,8 @@ test("source contours preserve wide cropped silhouettes and their front/back coo
     const metadata = await sharp(
       Buffer.from(guide.image.source.data, "base64"),
     ).metadata();
-    assert.equal(metadata.width, 400);
-    assert.equal(metadata.height, 500);
+    assert.equal(metadata.width, 1200);
+    assert.equal(metadata.height, 1500);
     assert.deepEqual(guide.detailRegion, {
       left: 100,
       top: 20,
@@ -57,17 +57,6 @@ test("source contours preserve wide cropped silhouettes and their front/back coo
     ).metadata();
     assert.equal(detail.width, 800);
     assert.equal(detail.height, 1120);
-    const lower = await sharp(
-      Buffer.from(guide.lowerImage.source.data, "base64"),
-    ).metadata();
-    assert.equal(lower.width, 1200);
-    assert.equal(lower.height, 720);
-    assert.deepEqual(guide.lowerRegion, {
-      left: 0,
-      top: 260,
-      width: 400,
-      height: 240,
-    });
     const sample = await sharp(
       Buffer.from(guide.detailImage.source.data, "base64"),
     )
