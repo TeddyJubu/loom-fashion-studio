@@ -559,6 +559,7 @@ function App({ account, initialState }) {
   }
   function studio(m = "mockup", text = "", ref = null) {
     setMode(m);
+    if (m === "cad") setCadWorkflow(text ? "raster" : "vector");
     setPrompt(text);
     setReference(ref);
     setReferences({});
