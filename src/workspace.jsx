@@ -104,8 +104,12 @@ export function LibraryPage({ api, onUse, onSaved }) {
     <>
       <Intro
         title="A starting point, not a blank page."
-        description="Original, free-to-remix vector references and brush shape sources. No AI call needed."
-      />
+        description="Full-body model photos, original vector references and brush shape sources. No AI call needed."
+      >
+        <a href="https://www.pexels.com/" target="_blank" rel="noreferrer">
+          Photos provided by Pexels
+        </a>
+      </Intro>
       <div className="filter-bar workspace-filters">
         <label className="search-field">
           <Search size={16} />
@@ -160,7 +164,7 @@ export function LibraryPage({ api, onUse, onSaved }) {
             <div className="resource-preview">
               <img
                 src={`/api/library/${i.id}/image`}
-                alt={i.title}
+                alt={i.alt || i.title}
                 loading="lazy"
               />
               <button
@@ -189,6 +193,22 @@ export function LibraryPage({ api, onUse, onSaved }) {
               </small>
               <h3>{i.title}</h3>
               <p>{i.description}</p>
+              {i.photographer && (
+                <p className="resource-credit">
+                  Photo by{" "}
+                  <a href={i.photographerUrl} target="_blank" rel="noreferrer">
+                    {i.photographer}
+                  </a>{" "}
+                  on{" "}
+                  <a href={i.sourceUrl} target="_blank" rel="noreferrer">
+                    Pexels
+                  </a>
+                  {" · "}
+                  <a href={i.licenseUrl} target="_blank" rel="noreferrer">
+                    Pexels License
+                  </a>
+                </p>
+              )}
               <div className="inline-actions">
                 <button
                   className="primary"
@@ -210,7 +230,8 @@ export function LibraryPage({ api, onUse, onSaved }) {
                       await post(api, `/library/${i.id}/acquire`, {});
                       await download(
                         `/library/${i.id}/download?format=${downloadFormat}`,
-                        `${i.id}.${i.category === "brushes" ? "zip" : downloadFormat}`,
+                        i.file ||
+                          `${i.id}.${i.category === "brushes" ? "zip" : downloadFormat}`,
                       );
                       await load();
                       await onSaved();
@@ -1933,9 +1954,19 @@ export function MorePage({ state, api, onRefresh, onNavigate }) {
             before commercial use.
           </p>
           <p>
-            Original Bloom library sample artwork is CC0. The library's vector
-            references are not measured CAD. Brush downloads are PNG shape
-            sources requiring manual setup, not proprietary Procreate brushsets.
+            Original Bloom library sample artwork is CC0. Model photos are under
+            the{" "}
+            <a
+              href="https://www.pexels.com/license/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Pexels License
+            </a>
+            , not CC0; photographer credits link to each source. The library's
+            vector references are not measured CAD. Brush downloads are PNG
+            shape sources requiring manual setup, not proprietary Procreate
+            brushsets.
           </p>
           <p>
             Tech packs are proposals, not manufacturing approval. Validate all

@@ -1618,7 +1618,13 @@ function App({ account, initialState }) {
               onUse={async (asset, item) => {
                 await refresh();
                 setBackgroundOnly(false);
-                studio(item.mode, item.prompt, asset);
+                studio(
+                  item.studioMode || item.mode,
+                  item.prompt,
+                  item.referenceRole ? null : asset,
+                );
+                if (item.referenceRole)
+                  setReferences({ [item.referenceRole]: asset.id });
               }}
             />
           )}

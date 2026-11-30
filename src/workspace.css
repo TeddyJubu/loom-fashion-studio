@@ -46,6 +46,10 @@
   color: var(--text-muted);
   font-size: 11px;
 }
+.resource-info .resource-credit {
+  min-height: 0;
+  font-size: 12px;
+}
 .workspace-filters {
   display: flex;
   gap: 12px;

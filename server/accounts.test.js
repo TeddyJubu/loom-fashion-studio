@@ -7,6 +7,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import net from "node:net";
+import { createHash } from "node:crypto";
+import sharp from "sharp";
+import { unzipSync, strFromU8 } from "fflate";
 import { reserveBudget } from "./domain.js";
 
 test("private workspaces, resource handoffs, sharing and account recovery preserve isolation and one ledger", async (t) => {
@@ -280,6 +283,97 @@ test("private workspaces, resource handoffs, sharing and account recovery preser
         [],
       );
       assert.equal((await a.state()).budget.reserved, 3.3);
+    },
+  );
+  await t.test(
+    "Pexels photos download uncropped and import as private, credited avatars without provider spend",
+    async () => {
+      const before = await a.state();
+      const usage = ledger.prepare("SELECT * FROM usage ORDER BY id").all();
+      const library = await (await a.request("/library")).json();
+      const photos = library.items.filter((item) => item.photoId);
+      assert.equal(photos.length, 8);
+      for (const photo of photos) {
+        assert.equal(photo.category, "avatar");
+        assert.equal(photo.mode, "avatar");
+        assert.equal(photo.studioMode, "mockup");
+        assert.equal(photo.referenceRole, "avatar");
+        assert.equal(photo.license, "Pexels License");
+        const preview = await a.request(`/library/${photo.id}/image`);
+        assert.equal(preview.status, 200);
+        assert.equal(preview.headers.get("content-type"), "image/jpeg");
+        const bytes = Buffer.from(await preview.arrayBuffer());
+        assert.equal(
+          createHash("sha256").update(bytes).digest("hex"),
+          photo.sha256,
+        );
+        const metadata = await sharp(bytes).metadata();
+        assert.equal(metadata.width, photo.width);
+        assert.equal(metadata.height, photo.height);
+        assert.equal(Math.max(metadata.width, metadata.height), 2048);
+        assert.ok(
+          Math.abs(
+            photo.width / photo.height -
+              photo.originalWidth / photo.originalHeight,
+          ) < 0.001,
+        );
+        // A global SVG preference must not mislabel or vectorize a photograph.
+        const download = await a.request(
+          `/library/${photo.id}/download?format=svg`,
+        );
+        assert.equal(download.status, 200);
+        assert.equal(download.headers.get("content-type"), "image/jpeg");
+        assert.ok(
+          download.headers.get("content-disposition").includes(photo.file),
+        );
+        assert.deepEqual(Buffer.from(await download.arrayBuffer()), bytes);
+        const response = await a.request(
+          `/library/${photo.id}/use`,
+          "POST",
+          {},
+        );
+        assert.equal(response.status, 201);
+        const imported = await response.json();
+        assert.equal(imported.kind, "avatar");
+        assert.equal(imported.mode, "avatar");
+        assert.equal(imported.libraryId, photo.id);
+        assert.equal(imported.sourceUrl, photo.sourceUrl);
+        assert.equal(imported.photographer, photo.photographer);
+        assert.equal(imported.licenseUrl, photo.licenseUrl);
+        const media = (cookie) =>
+          fetch(`http://127.0.0.1:${port}${imported.url}`, {
+            headers: cookie ? { Cookie: cookie } : {},
+          });
+        assert.equal((await media(b.cookie)).status, 404);
+        assert.equal((await media("")).status, 404);
+        const saved = await media(a.cookie);
+        assert.equal(saved.status, 200);
+        const savedImage = await sharp(
+          Buffer.from(await saved.arrayBuffer()),
+        ).metadata();
+        assert.equal(savedImage.format, "png");
+        assert.equal(savedImage.width, photo.width);
+        assert.equal(savedImage.height, photo.height);
+        const zip = await a.request(`/assets/download?ids=${imported.id}`);
+        assert.equal(zip.status, 200);
+        const files = unzipSync(new Uint8Array(await zip.arrayBuffer()));
+        const exported = JSON.parse(strFromU8(files["manifest.json"]))[0];
+        assert.equal(exported.sourceUrl, photo.sourceUrl);
+        assert.equal(exported.photographer, photo.photographer);
+        assert.equal(exported.license, photo.license);
+      }
+      assert.equal(
+        (await a.request("/library/pexels-missing/image")).status,
+        404,
+      );
+      const after = await a.state();
+      assert.equal(after.assets.length, before.assets.length + photos.length);
+      assert.deepEqual(after.jobs, before.jobs);
+      assert.deepEqual(after.budget, before.budget);
+      assert.deepEqual(
+        ledger.prepare("SELECT * FROM usage ORDER BY id").all(),
+        usage,
+      );
     },
   );
   await t.test(
