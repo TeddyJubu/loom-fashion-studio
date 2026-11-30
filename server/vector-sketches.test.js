@@ -19,6 +19,7 @@ import {
   vectorDocumentSchema,
   vectorPrompt,
   generatedDocumentSchema,
+  applySourceGuides,
 } from "./vector-sketches.js";
 
 function garment() {
@@ -68,11 +69,11 @@ test("plain source-guided garments need no invented internal details or callouts
   for (const view of response.views) {
     view.paths = [];
     view.callouts = [];
-    view.useSourceContour = true;
+    view.sourceGuide = "left";
   }
   assert.equal(generatedDocumentSchema.safeParse(response).success, true);
   for (const view of response.views) {
-    delete view.useSourceContour;
+    delete view.sourceGuide;
     view.paths.push({
       label: "Source contour",
       role: "panel",
@@ -82,6 +83,24 @@ test("plain source-guided garments need no invented internal details or callouts
   }
   assert.equal(vectorDocumentSchema.safeParse(response).success, true);
   assert.match(renderVectorSketch(response, "technical"), /Source contour/);
+});
+
+test("combined-photo guide positions are independent of front/back view names", () => {
+  const response = garment();
+  response.views[0].sourceGuide = "right";
+  response.views[1].sourceGuide = "left";
+  const front = "M50 50L350 50L350 300L50 300Z";
+  const back = "M75 50L325 50L325 280L75 280Z";
+  const guides = [
+    { name: "left", d: back },
+    { name: "right", d: front },
+  ];
+  const { doc, sourceContourViews } = applySourceGuides(response, guides);
+  assert.equal(doc.views[0].paths[0].d, front);
+  assert.equal(doc.views[1].paths[0].d, back);
+  assert.deepEqual(sourceContourViews, ["front", "back"]);
+  response.views[1].sourceGuide = "right";
+  assert.throws(() => applySourceGuides(response, guides), /view mapping/);
 });
 
 test("a separate back photo unambiguously identifies the first photo as front", () => {

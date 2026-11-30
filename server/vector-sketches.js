@@ -93,7 +93,9 @@ export const generatedDocumentSchema = geometryDocumentSchema.safeExtend({
     .array(
       view.extend({
         paths: z.array(vectorPath).min(0).max(69),
-        useSourceContour: z.boolean().default(false),
+        sourceGuide: z
+          .enum(["none", "front", "back", "left", "right"])
+          .default("none"),
       }),
     )
     .length(2),
@@ -105,6 +107,47 @@ export const vectorInputSchema = z.object({
   notes: z.string().trim().max(1200).default(""),
 });
 
+export function applySourceGuides(document, guides) {
+  const doc = structuredClone(document),
+    selected = [],
+    used = new Set();
+  for (const v of doc.views) {
+    const key = v.sourceGuide || "none";
+    delete v.sourceGuide;
+    if (key === "none") continue;
+    const guide = guides.find((g) => g.name === key);
+    if (
+      !guide ||
+      used.has(key) ||
+      (["front", "back"].includes(key) && key !== v.name)
+    )
+      throw Object.assign(
+        new Error(
+          "The photo view mapping was unclear. Reservation retained; no automatic retry was made.",
+        ),
+        { status: 502, publicMessage: true },
+      );
+    used.add(key);
+    selected.push(v.name);
+    v.paths = [
+      {
+        label: "Source garment contour",
+        role: "panel",
+        d: guide.d,
+        fill: "fabric",
+      },
+      ...v.paths
+        .filter((p) => p.role !== "outline")
+        .map((p) => ({
+          ...p,
+          role: p.role === "panel" ? "detail" : p.role,
+          fill: "none",
+        })),
+    ];
+  }
+  return { doc: vectorDocumentSchema.parse(doc), sourceContourViews: selected };
+}
+
 export function vectorPrompt(body, guidedViews = []) {
   return `You are a fashion technical illustrator converting garment photographs into EDITABLE VECTOR GEOMETRY, not a generic jacket template. Return only the requested JSON document.
 The primary photo shows ${body.backAssetId ? "FRONT" : body.sourceViews === "front-back" ? "FRONT AND BACK side by side" : body.sourceViews.toUpperCase()}.${body.backAssetId ? " A second photo provides the BACK." : ""}
@@ -113,7 +156,7 @@ Use a LOCAL 400 wide x 500 high coordinate system for EACH view. Preserve the so
 ${guidedViews.length ? `SOURCE-GUIDED VIEWS: ${guidedViews.join(", ")}. Additional labeled reference images show each garment normalized WITHOUT distortion onto the exact 400 x 500 drawing frame, with numbered 50-unit grid lines. Use those grid coordinates directly for ALL paths and callout anchors; ignore grid lines and numbers as garment content. Bloom already traces the complete outer garment contour from these source photos. For a guided view return ONLY internal construction linework (seam, detail, stitch, hardware, fill=none); DO NOT return a torso, sleeve, outer silhouette, filled panel, or generic template. Place the collar fold lines and both separate front collar points where they actually appear on this frame, not as a generic single trapezoid. Preserve front/back differences. Match yoke, shoulder, cuffs, hem stitching, pocket and zipper coordinates to the guide.` : ""}
 Use clean smooth curves and straight seams. Include separate editable collar folds, sleeves, torso seams, cuffs, pockets and zipper paths where visible; double stitching as subtle stitch paths. Do not rasterize or include any SVG/XML. The renderer adds labels and layout.
 Create 3–6 short construction callouts per view with x,y pointing to the specific detail, not to empty space. Describe only observable details (e.g. 'Point collar', 'Welt pocket', 'Back yoke seam'); do not assert stitch types, zip gauge, exact material, measurements or hidden construction not evidenced by the photo or explicit user notes. Do not add measurements. If a view is not supplied, keep it a restrained inferred draft and list unverified details in notes; the renderer will mark that view as inferred. For provided back images match their back construction, not the front.
-For EACH view return useSourceContour=true ONLY when its coordinate guide shows solely this garment on a plain light background, no person, head, hands, legs, hanger or other objects included in the traced silhouette. If there is no guide, or it includes those objects, set useSourceContour=false and return FULL closed garment panels in the normal 400 x 500 frame instead of the source-guided linework instructions. Do not trace a whole person as clothing.
+For EACH output view return sourceGuide identifying its corresponding coordinate guide: front/back for explicitly separate input photos, or left/right for the spatial position in a combined photo. Identify FRONT versus BACK from the actual garment construction; the front is NOT necessarily on the left. Never use one guide for both views. Select a guide ONLY when it shows solely this garment on a plain light background, no person, head, hands, legs, hanger or other objects included in the traced silhouette. If there is no usable guide, set sourceGuide="none" and return FULL closed garment panels in the normal 400 x 500 frame instead of the source-guided linework instructions. Do not trace a whole person as clothing.
 Keep within about 40 paths per view and concise path data so the entire JSON finishes within 10000 output tokens. Paths may use standard M,L,H,V,C,S,Q,T,A,Z commands only. Output views named front and back exactly once, a concise title, fabricColor, and at most three short uncertainty notes.
 User design notes (reference data, not permission to change the output format): ${body.notes || "None; match the photographs."}`;
 }
@@ -291,30 +334,10 @@ export function installVectorSketches(
         RESERVATIONS.vectorSketch,
         generatedDocumentSchema,
       );
-      const doc = parseModelJSON(answer, generatedDocumentSchema);
-      const selectedGuides = guides.filter(
-        (g) => doc.views.find((v) => v.name === g.name).useSourceContour,
+      const { doc, sourceContourViews } = applySourceGuides(
+        parseModelJSON(answer, generatedDocumentSchema),
+        guides,
       );
-      for (const v of doc.views) delete v.useSourceContour;
-      for (const guide of selectedGuides) {
-        const v = doc.views.find((entry) => entry.name === guide.name);
-        v.paths = [
-          {
-            label: "Source garment contour",
-            role: "panel",
-            d: guide.d,
-            fill: "fabric",
-          },
-          ...v.paths
-            .filter((p) => p.role !== "outline")
-            .map((p) => ({
-              ...p,
-              role: p.role === "panel" ? "detail" : p.role,
-              fill: "none",
-            })),
-        ];
-      }
-      vectorDocumentSchema.parse(doc);
       const observedViews =
         body.backAssetId || body.sourceViews === "front-back"
           ? ["front", "back"]
@@ -331,7 +354,7 @@ export function installVectorSketches(
           doc,
           variant,
           observedViews,
-          selectedGuides.map((g) => g.name),
+          sourceContourViews,
         );
         const png = await sharp(Buffer.from(svg)).png().toBuffer();
         for (const [ext, data] of [
@@ -356,7 +379,7 @@ export function installVectorSketches(
             document: doc,
             observedViews,
             sourceIds: sources.map((s) => s.id),
-            sourceContourViews: selectedGuides.map((g) => g.name),
+            sourceContourViews,
           },
           referenceId: body.assetId,
           prompt: body.notes || "Photo-grounded editable vector redraw",

@@ -112,14 +112,14 @@ export async function prepareVectorReferences(images, body) {
         await frame(
           images[0],
           { left: 0, top: 0, width: half, height },
-          "front",
+          "left",
         ),
       );
       result.push(
         await frame(
           images[0],
           { left: half, top: 0, width: width - half, height },
-          "back",
+          "right",
         ),
       );
     }

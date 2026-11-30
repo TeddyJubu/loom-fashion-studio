@@ -27,7 +27,7 @@ test("source contours preserve wide cropped silhouettes and their front/back coo
   });
   assert.deepEqual(
     guides.map((g) => g.name),
-    ["front", "back"],
+    ["left", "right"],
   );
   for (const guide of guides) {
     const points = parseSVG(guide.d).filter((p) => p.x != null);
