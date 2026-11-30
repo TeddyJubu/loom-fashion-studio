@@ -94,39 +94,45 @@ async function actAsAgent(steps: Parameters<typeof agent.act>[0]["steps"]) {
 }
 const Icon = () => <svg aria-hidden="true" />;
 
-test("an assistant chunk failure preserves unsaved studio inputs and offers retry", async () => {
+test("an assistant chunk failure preserves edits and gives safe reload guidance", async () => {
   const { StudioAssistantHost } = await import("./assistant-loader");
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container, { onCaughtError() {} });
   let attempts = 0;
   const load = async () => {
-    if (++attempts === 1) throw new Error("Offline chunk");
-    return { StudioAssistant: () => <p>Assistant ready</p> };
+    attempts++;
+    throw new Error("Cached offline chunk");
   };
-  try {
-    await act(async () =>
-      root.render(
-        <>
-          <input
-            aria-label="Unsaved studio title"
-            defaultValue="Keep my jacket notes"
-          />
-          <StudioAssistantHost open onOpenChange={() => {}} load={load} />
-        </>,
-      ),
+  function Studio() {
+    const [open, setOpen] = useState(true);
+    return (
+      <>
+        <input
+          aria-label="Unsaved studio title"
+          defaultValue="Keep my jacket notes"
+        />
+        <StudioAssistantHost open={open} onOpenChange={setOpen} load={load} />
+      </>
     );
+  }
+  try {
+    await act(async () => root.render(<Studio />));
     assert.equal(
       container.querySelector("input")?.value,
       "Keep my jacket notes",
     );
     assert.match(container.textContent || "", /assistant could not load/);
-    const retry = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent === "Try again",
+    assert.match(container.textContent || "", /Save your edits, then refresh/);
+    const dismiss = [...container.querySelectorAll("button")].find(
+      (button) => button.textContent === "Dismiss",
     );
-    assert.ok(retry);
-    await act(async () => retry.click());
-    assert.match(container.textContent || "", /Assistant ready/);
-    assert.equal(attempts, 2);
+    assert.ok(dismiss);
+    await act(async () => dismiss.click());
+    assert.equal(
+      container.querySelector('[aria-label="Assistant unavailable"]'),
+      null,
+    );
+    assert.equal(attempts, 1);
     assert.equal(
       container.querySelector("input")?.value,
       "Keep my jacket notes",

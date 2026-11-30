@@ -31,19 +31,9 @@ export class StudioAssistantHost extends React.Component {
           <strong>The assistant could not load.</strong>
           <p>
             Your studio and unsaved work are still here. No question was sent.
+            Save your edits, then refresh the page to load the assistant.
           </p>
           <div className="flex gap-2">
-            <Button
-              type="button"
-              onClick={() =>
-                this.setState({
-                  failed: false,
-                  Assistant: lazyAssistant(load || loadAssistant),
-                })
-              }
-            >
-              Try again
-            </Button>
             <Button
               type="button"
               variant="ghost"
