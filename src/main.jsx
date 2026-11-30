@@ -999,7 +999,10 @@ function App({ account, initialState }) {
                   <h1>A new day. A new collection.</h1>
                   <p>A considered space for everything you’re imagining.</p>
                 </div>
-                <Badge variant="outline" className="edition">
+                <Badge
+                  variant="outline"
+                  className="edition hidden min-[1201px]:inline-flex"
+                >
                   THE STUDIO EDIT / 01
                 </Badge>
               </div>
