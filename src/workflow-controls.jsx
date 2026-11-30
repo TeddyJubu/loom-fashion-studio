@@ -526,20 +526,11 @@ export function CompositionEditor({
         e.returnValue = "";
       }
     };
-    const escape = (e) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        close();
-      }
-    };
     window.addEventListener("beforeunload", beforeUnload);
-    window.addEventListener("keydown", escape, true);
     return () => {
       window.removeEventListener("beforeunload", beforeUnload);
-      window.removeEventListener("keydown", escape, true);
     };
-  }, [dirty, busy, onClose]);
+  }, [dirty]);
   useEffect(() => {
     if (ready) return;
     let live = true;

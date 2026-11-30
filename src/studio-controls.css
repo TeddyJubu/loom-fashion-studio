@@ -237,6 +237,31 @@
 .studio-color-popup [data-slot="color-picker-slider-thumb"] {
   top: 50%;
 }
+.studio-color-popup [data-slot="color-picker-slider"][data-channel="hue"] {
+  background: linear-gradient(
+    to right,
+    #f00,
+    #ff0,
+    #0f0,
+    #0ff,
+    #00f,
+    #f0f,
+    #f00
+  );
+}
+.studio-color-popup
+  [data-slot="color-picker-slider"][data-channel="hue"]:dir(rtl) {
+  background: linear-gradient(
+    to left,
+    #f00,
+    #ff0,
+    #0f0,
+    #0ff,
+    #00f,
+    #f0f,
+    #f00
+  );
+}
 .studio-color-popup [data-slot="color-picker-input"] {
   width: 100%;
   padding: 8px 10px;

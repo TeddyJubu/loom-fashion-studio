@@ -26,6 +26,7 @@ for (const name of [
   "HTMLFormElement",
   "HTMLTextAreaElement",
   "HTMLLabelElement",
+  "Image",
   "DOMRect",
   "getComputedStyle",
   "requestAnimationFrame",
@@ -93,6 +94,97 @@ async function actAsAgent(steps: Parameters<typeof agent.act>[0]["steps"]) {
   }
 }
 const Icon = () => <svg aria-hidden="true" />;
+
+test("placement popovers dismiss before the editor and Cancel keeps dirty text", async () => {
+  const { CompositionEditor } = await import("./workflow-controls");
+  const { StudioDialogHost } = await import("./studio-dialogs");
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  let closes = 0;
+  const escape = async (target: Element) =>
+    act(async () => {
+      target.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Escape",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+  try {
+    await act(async () =>
+      root.render(
+        <>
+          <StudioDialogHost />
+          <CompositionEditor
+            source={{ id: "fixture", title: "Jacket", url: "/fixture.png" }}
+            assets={[]}
+            initial={{}}
+            busy={false}
+            onSave={async () => {}}
+            onError={() => {}}
+            onClose={() => {
+              closes++;
+            }}
+          />
+        </>,
+      ),
+    );
+    const trigger = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Choose text color"]',
+    )!;
+    await act(async () => {
+      trigger.focus();
+      trigger.click();
+    });
+    const area = container.querySelector<HTMLElement>(
+      '[data-slot="color-picker-area"]',
+    )!;
+    assert.ok(
+      area,
+      "The actual placement editor must open its SDK color popover",
+    );
+    await escape(area);
+    assert.equal(
+      closes,
+      0,
+      "Escape in a nested color popover must not close the placement editor",
+    );
+    assert.equal(
+      container.querySelector('[data-slot="popover-content"][data-open]'),
+      null,
+    );
+    assert.equal(document.activeElement, trigger);
+    await escape(trigger);
+    assert.equal(closes, 1, "Escape in the clean editor still closes it");
+
+    const textField = agent
+      .snapshot()
+      .find((item) => item.component === "input" && item.label === "Text");
+    assert.ok(textField);
+    const changed = await actAsAgent([
+      { ref: textField.ref, action: "setValue", args: ["Keep this note"] },
+    ]);
+    assert.equal(changed.ok, true, JSON.stringify(changed));
+    const input = container.querySelector<HTMLInputElement>(
+      '.composition-controls input:not([type="hidden"])',
+    )!;
+    await act(async () => input.focus());
+    await escape(input);
+    const cancel = [
+      ...container.querySelectorAll<HTMLButtonElement>(
+        ".studio-confirm button",
+      ),
+    ].find((button) => button.textContent === "Cancel");
+    assert.ok(cancel, "Dirty placement asks before discarding");
+    await act(async () => cancel.click());
+    assert.equal(closes, 1);
+    assert.equal(input.value, "Keep this note");
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+  }
+});
 
 test("searchable choices show only matches and an honest empty state", async () => {
   const { StudioSelect } = await import("./studio-controls");
