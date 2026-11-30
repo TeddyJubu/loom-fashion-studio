@@ -180,6 +180,7 @@ export function StudioAssistant({
                     "How can I make a utility jacket feel more refined?",
                   ].map((suggestion) => (
                     <Suggestion
+                      className="h-auto w-full min-w-0 justify-between whitespace-normal text-left"
                       key={suggestion}
                       suggestion={suggestion}
                       onClick={setInput}
