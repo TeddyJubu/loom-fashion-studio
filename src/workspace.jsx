@@ -152,7 +152,7 @@ export function LibraryPage({ api, onUse, onSaved }) {
           </StudioSelect>
         )}
       </div>
-      <div className="mode-tabs compact-tabs">
+      <div className="mode-tabs compact-tabs help-tabs">
         <StudioButton
           className={category === "all" ? "active" : ""}
           onClick={() => setCategory("all")}

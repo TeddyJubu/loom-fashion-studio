@@ -566,6 +566,10 @@ main {
   background: var(--primary-action);
   color: var(--primary-action-fg);
 }
+.mode-tabs.help-tabs {
+  flex-wrap: wrap;
+  overflow: visible;
+}
 .flat-workflow-toggle {
   display: inline-flex;
   background: var(--hover);
