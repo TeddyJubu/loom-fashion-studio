@@ -94,6 +94,72 @@ async function actAsAgent(steps: Parameters<typeof agent.act>[0]["steps"]) {
 }
 const Icon = () => <svg aria-hidden="true" />;
 
+test("searchable choices show only matches and an honest empty state", async () => {
+  const { StudioSelect } = await import("./studio-controls");
+  const { readFileSync } = await import("node:fs");
+  const stylesheet = document.head.appendChild(document.createElement("style"));
+  stylesheet.textContent = readFileSync(
+    new URL("./studio-controls.css", import.meta.url),
+    "utf8",
+  );
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  try {
+    await act(async () =>
+      root.render(
+        <StudioSelect
+          label="Art direction"
+          value="Quiet luxury"
+          onValueChange={() => {}}
+        >
+          {[
+            "Quiet luxury",
+            "Studio",
+            "Modern magazine",
+            "Streetwear",
+            "Black and white",
+            "35mm street",
+            "Polaroid editorial",
+            "E-commerce",
+          ].map((label) => (
+            <option key={label}>{label}</option>
+          ))}
+        </StudioSelect>,
+      ),
+    );
+    await act(async () =>
+      container.querySelector<HTMLElement>('[role="combobox"]')!.click(),
+    );
+    const queried = await actAsAgent([
+      { ref: "Art direction", action: "setQuery", args: ["Polaroid"] },
+    ]);
+    assert.equal(queried.ok, true, JSON.stringify(queried));
+    const visible = () =>
+      [...container.querySelectorAll<HTMLElement>('[role="option"]')]
+        .filter((option) => getComputedStyle(option).display !== "none")
+        .map((option) => option.textContent?.trim());
+    assert.deepEqual(visible(), ["Polaroid editorial"]);
+    assert.equal(
+      (
+        await actAsAgent([
+          {
+            ref: "Art direction",
+            action: "setQuery",
+            args: ["no matching style"],
+          },
+        ])
+      ).ok,
+      true,
+    );
+    assert.deepEqual(visible(), []);
+    assert.match(container.textContent || "", /No matching choices/);
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    stylesheet.remove();
+  }
+});
+
 test("SDK confirmations cancel safely and issue dialogs return the edited note", async () => {
   const { StudioDialogHost, confirmAction, requestText } = await import(
     "./studio-dialogs"

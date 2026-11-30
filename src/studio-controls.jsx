@@ -109,19 +109,22 @@ export function StudioSelect({
           No matching choices.
         </SelectEmpty>
         <SelectList className="studio-select-list">
-          {options.map((item) => (
-            <SelectItem
-              key={item.value}
-              value={item.value}
-              disabled={item.disabled}
-              className="studio-select-item"
-            >
-              <span>{item.label}</span>
-              <SelectItemIndicator>
-                <Check size={15} aria-hidden="true" />
-              </SelectItemIndicator>
-            </SelectItem>
-          ))}
+          {(state) =>
+            state.items.map((item) => (
+              <SelectItem
+                key={item.value}
+                value={item.value}
+                label={item.label}
+                disabled={item.disabled}
+                className="studio-select-item"
+              >
+                <span>{item.label}</span>
+                <SelectItemIndicator>
+                  <Check size={15} aria-hidden="true" />
+                </SelectItemIndicator>
+              </SelectItem>
+            ))
+          }
         </SelectList>
       </SelectContent>
     </Select>
