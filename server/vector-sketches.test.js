@@ -17,6 +17,7 @@ import {
   installVectorSketches,
   renderVectorSketch,
   vectorDocumentSchema,
+  vectorPrompt,
 } from "./vector-sketches.js";
 
 function garment() {
@@ -60,6 +61,13 @@ function garment() {
     notes: ["Confirm hidden construction with the maker."],
   };
 }
+
+test("a separate back photo unambiguously identifies the first photo as front", () => {
+  const prompt = vectorPrompt({ backAssetId: "back", sourceViews: "front-back", notes: "" });
+  assert.match(prompt, /primary photo shows FRONT\./);
+  assert.match(prompt, /second photo provides the BACK/);
+  assert.doesNotMatch(prompt, /primary photo shows FRONT AND BACK/);
+});
 
 test("vector exports contain editable geometry, escaped labels and explicitly inferred views", async () => {
   const doc = garment();
