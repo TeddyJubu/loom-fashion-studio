@@ -76,3 +76,19 @@ test("dark backgrounds and ambiguous combined arrangements do not pretend to be 
     [],
   );
 });
+
+test("midpoint-crossing sleeves cannot be accepted as complete contours", async () => {
+  const image = await sharp(
+    Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400"><rect width="800" height="400" fill="white"/><path d="M80 100H320L420 260L380 300L310 220V300H100V220L60 280L20 250Z" fill="#8fa3b5"/></svg>`,
+    ),
+  )
+    .png()
+    .toBuffer();
+  assert.deepEqual(
+    await prepareVectorReferences([block(image)], {
+      sourceViews: "front-back",
+    }),
+    [],
+  );
+});

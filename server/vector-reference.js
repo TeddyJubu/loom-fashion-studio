@@ -28,6 +28,22 @@ async function frame(block, region, name) {
     .toBuffer();
   for (const i of [0, 31, 31 * 32, 32 * 32 - 1])
     if (Math.min(...check.subarray(i * 3, i * 3 + 3)) < 235) return null;
+  // Reject clipped objects BEFORE trimming/adding margins. Testing corners
+  // alone misses a sleeve that crosses a combined photo's midpoint crop.
+  const { data: original, info } = await input
+    .clone()
+    .toColourspace("srgb")
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const foreground = (x, y) => {
+    const i = (y * info.width + x) * 3;
+    return Math.min(original[i], original[i + 1], original[i + 2]) < 225;
+  };
+  for (let x = 0; x < info.width; x++)
+    if (foreground(x, 0) || foreground(x, info.height - 1)) return null;
+  for (let y = 0; y < info.height; y++)
+    if (foreground(0, y) || foreground(info.width - 1, y)) return null;
   const photo = await input
     .trim({ background: "#ffffff", threshold: 25 })
     .resize(352, 452, { fit: "contain", background: "white" })
