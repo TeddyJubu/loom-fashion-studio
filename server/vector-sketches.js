@@ -341,7 +341,7 @@ export function installVectorSketches(
             g.lowerImage,
           ]),
         ],
-        10000,
+        20000,
         RESERVATIONS.vectorSketch,
         generatedDocumentSchema,
         "high",

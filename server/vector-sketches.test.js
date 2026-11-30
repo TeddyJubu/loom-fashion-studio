@@ -324,6 +324,7 @@ test("conversion saves a private vector pair, exports SVGs and reserves exactly 
   assert.equal(calls, 1);
   assert.equal(requests[0].thinking.type, "adaptive");
   assert.equal(requests[0].output_config.effort, "high");
+  assert.equal(requests[0].max_tokens, 20000);
   assert.equal(counted, 1);
   assert.equal(
     requests[0].messages[0].content.filter((c) => c.type === "image").length,
