@@ -98,6 +98,9 @@ test("vector exports contain editable geometry, escaped labels and explicitly in
 });
 
 test("model geometry rejects executable payloads, oversized coordinates and missing views", () => {
+  const compact = garment();
+  compact.views[0].paths[2].d = "M0 0 A5 5 0 0110 10";
+  assert.equal(vectorDocumentSchema.safeParse(compact).success, true);
   for (const change of [
     (d) => {
       d.views[0].paths[0].d = "M0 0LZ";
