@@ -17,7 +17,7 @@ import {
   DialogDescription,
   createDialogController,
 } from "@ui-sdk/react/dialog";
-import { Field, FieldLabel } from "@ui-sdk/react/field";
+import { Field, FieldLabel, FieldDescription } from "@ui-sdk/react/field";
 import { Textarea } from "@ui-sdk/react/textarea";
 import { Button } from "@ui-sdk/react/button";
 
@@ -136,9 +136,13 @@ function TextEntry({ payload }) {
           onValueChange={setValue}
           readOnly={payload?.copy}
           required
-          maxLength={1000}
+          minLength={5}
+          maxLength={2000}
           rows={4}
         />
+        {!payload?.copy && (
+          <FieldDescription>5–2,000 characters.</FieldDescription>
+        )}
       </Field>
       <div className="studio-dialog-actions">
         <DialogClose className="secondary">Cancel</DialogClose>

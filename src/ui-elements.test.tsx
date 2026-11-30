@@ -186,11 +186,17 @@ test("SDK confirmations cancel safely and issue dialogs return the edited note",
     await act(async () => {
       note = requestText("Describe the image issue");
     });
+    const report = "The cuff needs a seam. ".repeat(70).trim();
+    const reportField = document.querySelector("textarea")!;
+    assert.ok(
+      reportField.maxLength < 0 || reportField.maxLength >= report.length,
+      "The browser must accept a valid report longer than 1,000 characters without truncation",
+    );
     const changed = await actAsAgent([
       {
         ref: "Describe what needs fixing",
         action: "setValue",
-        args: ["The cuff needs a seam."],
+        args: [report],
       },
     ]);
     assert.equal(changed.ok, true, JSON.stringify(changed));
@@ -201,7 +207,7 @@ test("SDK confirmations cancel safely and issue dialogs return the edited note",
           new Event("submit", { bubbles: true, cancelable: true }),
         ),
     );
-    assert.equal(await note!, "The cuff needs a seam.");
+    assert.equal(await note!, report);
   } finally {
     await act(async () => root.unmount());
     container.remove();
