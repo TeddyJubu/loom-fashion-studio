@@ -89,3 +89,17 @@ test("invalid assistant submissions make no API request", async () => {
   }
   assert.equal(calls, 0);
 });
+
+test("answers remain available when secure-context UUIDs are unavailable", async (context) => {
+  context.mock.method(crypto, "randomUUID", () => {
+    throw new Error("Unavailable over HTTP");
+  });
+  const stream = await send(
+    createBloomTransport(async () => ({ answer: "Preserve the silhouette." })),
+    [user("Keep this silhouette")],
+  );
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  assert.ok(chunks[0].messageId);
+  assert.equal(chunks[2].delta, "Preserve the silhouette.");
+});

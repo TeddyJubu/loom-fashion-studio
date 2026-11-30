@@ -1,4 +1,9 @@
-import type { ChatTransport, UIMessage, UIMessageChunk } from "ai";
+import {
+  generateId,
+  type ChatTransport,
+  type UIMessage,
+  type UIMessageChunk,
+} from "ai";
 
 type AssistantRequest = (
   path: string,
@@ -36,7 +41,7 @@ export function createBloomTransport(
         );
       return new ReadableStream<UIMessageChunk>({
         start(controller) {
-          controller.enqueue({ type: "start", messageId: crypto.randomUUID() });
+          controller.enqueue({ type: "start", messageId: generateId() });
           controller.enqueue({ type: "text-start", id: "answer" });
           controller.enqueue({
             type: "text-delta",
