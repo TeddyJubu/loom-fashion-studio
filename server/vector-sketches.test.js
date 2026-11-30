@@ -99,6 +99,11 @@ test("combined-photo guide positions are independent of front/back view names", 
   assert.equal(doc.views[0].paths[0].d, front);
   assert.equal(doc.views[1].paths[0].d, back);
   assert.deepEqual(sourceContourViews, ["front", "back"]);
+  assert.equal(
+    doc.views[0].paths[1].fill,
+    "fabric",
+    "An overlapping folded component keeps its occluding fill",
+  );
   response.views[1].sourceGuide = "right";
   assert.throws(() => applySourceGuides(response, guides), /view mapping/);
 });

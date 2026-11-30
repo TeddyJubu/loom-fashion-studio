@@ -96,9 +96,27 @@ async function frame(block, region, name) {
     .composite([{ input: Buffer.from(grid) }])
     .jpeg({ quality: 92 })
     .toBuffer();
+  // A higher-resolution view of small upper-center construction helps vision
+  // distinguish overlapping leaves/flaps. It is NOT a new garment view;
+  // the accompanying bounds retain the exact original drawing coordinates.
+  const detailRegion = { left: 100, top: 20, width: 200, height: 280 };
+  const detail = await sharp(guide)
+    .extract(detailRegion)
+    .resize(800, 1120)
+    .jpeg({ quality: 95 })
+    .toBuffer();
   return {
     name,
     d,
+    detailRegion,
+    detailImage: {
+      type: "image",
+      source: {
+        type: "base64",
+        media_type: "image/jpeg",
+        data: detail.toString("base64"),
+      },
+    },
     image: {
       type: "image",
       source: {

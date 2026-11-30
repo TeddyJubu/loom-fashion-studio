@@ -46,6 +46,17 @@ test("source contours preserve wide cropped silhouettes and their front/back coo
     ).metadata();
     assert.equal(metadata.width, 400);
     assert.equal(metadata.height, 500);
+    assert.deepEqual(guide.detailRegion, {
+      left: 100,
+      top: 20,
+      width: 200,
+      height: 280,
+    });
+    const detail = await sharp(
+      Buffer.from(guide.detailImage.source.data, "base64"),
+    ).metadata();
+    assert.equal(detail.width, 800);
+    assert.equal(detail.height, 1120);
   }
   const separate = await prepareVectorReferences([block(image), block(image)], {
     backAssetId: "back",
