@@ -351,12 +351,6 @@ select,
   box-shadow: var(--shadow);
 }
 .mode-tabs {
-  scrollbar-width: none;
-}
-.mode-tabs::-webkit-scrollbar {
-  display: none;
-}
-.mode-tabs.compact-tabs {
   flex-wrap: wrap;
   overflow: visible;
 }
