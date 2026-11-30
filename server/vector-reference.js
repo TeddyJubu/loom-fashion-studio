@@ -44,12 +44,19 @@ async function frame(block, region, name) {
     if (foreground(x, 0) || foreground(x, info.height - 1)) return null;
   for (let y = 0; y < info.height; y++)
     if (foreground(0, y) || foreground(info.width - 1, y)) return null;
-  const photo = await input
-    .trim({ background: "#ffffff", threshold: 25 })
-    .resize(352, 452, { fit: "contain", background: "white" })
-    .extend({ top: 24, bottom: 24, left: 24, right: 24, background: "white" })
-    .png()
-    .toBuffer();
+  const normalized = (scale = 1) =>
+    input
+      .clone()
+      .trim({ background: "#ffffff", threshold: 25 })
+      .resize(352 * scale, 452 * scale, { fit: "contain", background: "white" })
+      .extend({
+        top: 24 * scale,
+        bottom: 24 * scale,
+        left: 24 * scale,
+        right: 24 * scale,
+        background: "white",
+      });
+  const photo = await normalized().png().toBuffer();
   const pixels = await sharp(photo)
     .toColourspace("srgb")
     .removeAlpha()
@@ -100,9 +107,15 @@ async function frame(block, region, name) {
   // distinguish overlapping leaves/flaps. It is NOT a new garment view;
   // the accompanying bounds retain the exact original drawing coordinates.
   const detailRegion = { left: 100, top: 20, width: 200, height: 280 };
-  const detail = await sharp(guide)
-    .extract(detailRegion)
-    .resize(800, 1120)
+  // Reframe directly from the original source at 4x, rather than enlarging
+  // the 400px JPEG and its grid; otherwise small edges are already lost.
+  const highResolution = await normalized(4).png().toBuffer();
+  const detail = await sharp(highResolution)
+    .extract(
+      Object.fromEntries(
+        Object.entries(detailRegion).map(([k, v]) => [k, v * 4]),
+      ),
+    )
     .jpeg({ quality: 95 })
     .toBuffer();
   return {
