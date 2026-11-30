@@ -1,3 +1,12 @@
+import { confirmAction, StudioModal } from "./studio-dialogs";
+import {
+  StudioSelect,
+  StudioCheckbox,
+  StudioSlider,
+  StudioColorPicker,
+} from "./studio-controls";
+import { Button as StudioButton } from "@ui-sdk/react/button";
+import { Input as StudioInput } from "@ui-sdk/react/input";
 import React, { useEffect, useRef, useState } from "react";
 import {
   X,
@@ -50,7 +59,7 @@ export function DictationButton({ onText, onError }) {
     }
   }
   return (
-    <button
+    <StudioButton
       className="text-button"
       type="button"
       onClick={toggle}
@@ -63,7 +72,7 @@ export function DictationButton({ onText, onError }) {
     >
       {listening ? <MicOff size={15} /> : <Mic size={15} />}
       {listening ? "Stop dictation" : "Dictate"}
-    </button>
+    </StudioButton>
   );
 }
 
@@ -84,14 +93,18 @@ export function ReferenceInputs({
       </p>
       <label>
         Reference shelf
-        <select value={shelf} onChange={(e) => setShelf(e.target.value)}>
+        <StudioSelect
+          label="Reference shelf"
+          value={shelf}
+          onValueChange={(nextValue) => setShelf(nextValue)}
+        >
           <option value="all">All owned images</option>
           <option value="upload">Uploads</option>
           <option value="avatar">Saved avatars</option>
           <option value="fabric">Fabrics</option>
           <option value="graphic">Graphics</option>
           <option value="garment">Garments</option>
-        </select>
+        </StudioSelect>
       </label>
       {["garment", "fabric", "graphic", "avatar"].map((role) => {
         const chosen = assets.find((a) => a.id === references[role]);
@@ -112,10 +125,12 @@ export function ReferenceInputs({
               {role === "avatar"
                 ? "Avatar / model appearance"
                 : role[0].toUpperCase() + role.slice(1)}
-              <select
+              <StudioSelect
                 aria-label={`${role} reference`}
                 value={references[role] || ""}
-                onChange={(e) => onChange(role, e.target.value || undefined)}
+                onValueChange={(nextValue) =>
+                  onChange(role, nextValue || undefined)
+                }
               >
                 <option value="">No {role} reference</option>
                 {references[role] && !chosen && (
@@ -124,20 +139,20 @@ export function ReferenceInputs({
                   </option>
                 )}
                 {options.map((a) => (
-                  <option key={a.id} value={a.id}>
+                  <option key={a.id} value={a.id} data-preview={a.url}>
                     {a.title}
                   </option>
                 ))}
-              </select>
+              </StudioSelect>
             </label>
-            <button
+            <StudioButton
               className="icon-button"
               title={`Upload ${role}`}
               aria-label={`Upload ${role} reference`}
               onClick={() => onUpload(role)}
             >
               <Upload size={16} />
-            </button>
+            </StudioButton>
             {chosen && (
               <img src={chosen.url} alt={`${role} reference preview`} />
             )}
@@ -167,11 +182,15 @@ export function ShotControls({
     <div className="shot-controls">
       <label>
         What are we changing?
-        <select value={operation} onChange={(e) => onOperation(e.target.value)}>
+        <StudioSelect
+          label="Scene edit"
+          value={operation}
+          onValueChange={(nextValue) => onOperation(nextValue)}
+        >
           <option value="create">Create a scene</option>
           <option value="change-outfit">Change outfit</option>
           <option value="change-avatar">Change avatar</option>
-        </select>
+        </StudioSelect>
       </label>
       {operation === "change-outfit" && (
         <p className="info-note">
@@ -187,10 +206,9 @@ export function ShotControls({
       )}
       {operation === "create" && mode === "catalog" && (
         <label className="check-label">
-          <input
-            type="checkbox"
+          <StudioCheckbox
             checked={onModel}
-            onChange={(e) => setOnModel(e.target.checked)}
+            onCheckedChange={(checked) => setOnModel(checked)}
           />
           On model · show the garment being worn
         </label>
@@ -214,7 +232,7 @@ const TOUR = [
   ],
   [
     "Refine without losing your trail",
-    "Open a result to annotate, place graphics or text, use it as another reference and compare revisions. Local composition does not call an AI provider.",
+    "Open a result to annotate, place graphics or text, use it as another reference and compare revisions. Placing graphics and text does not use your AI allowance.",
   ],
   [
     "Build a scene or explore angles",
@@ -224,58 +242,54 @@ const TOUR = [
 export function TutorialModal({ onClose, onStart }) {
   const [step, setStep] = useState(0);
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <section
-        className="workflow-modal tutorial-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Bloom quick start"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="modal-heading">
-          <span className="eyebrow">
-            BLOOM QUICK START · {step + 1}/{TOUR.length}
-          </span>
-          <button
-            className="icon-button"
-            aria-label="Close tutorial"
-            onClick={onClose}
-          >
-            <X size={20} />
-          </button>
-        </div>
-        <h2>{TOUR[step][0]}</h2>
-        <p>{TOUR[step][1]}</p>
-        <div className="tutorial-progress">
-          {TOUR.map((_, i) => (
-            <button
-              key={i}
-              aria-label={`Tutorial step ${i + 1}`}
-              className={i === step ? "active" : ""}
-              onClick={() => setStep(i)}
-            />
-          ))}
-        </div>
-        <div className="detail-actions">
-          <button
-            className="secondary"
-            disabled={!step}
-            onClick={() => setStep(step - 1)}
-          >
-            Back
-          </button>
-          {step < TOUR.length - 1 ? (
-            <button className="primary" onClick={() => setStep(step + 1)}>
-              Next <ChevronRight size={16} />
-            </button>
-          ) : (
-            <button className="primary" onClick={onStart}>
-              Start designing
-            </button>
-          )}
-        </div>
-      </section>
-    </div>
+    <StudioModal
+      label="Bloom quick start"
+      className="workflow-modal tutorial-modal"
+      onClose={onClose}
+    >
+      <div className="modal-heading">
+        <span className="eyebrow">
+          BLOOM QUICK START · {step + 1}/{TOUR.length}
+        </span>
+        <StudioButton
+          className="icon-button"
+          aria-label="Close tutorial"
+          onClick={onClose}
+        >
+          <X size={20} />
+        </StudioButton>
+      </div>
+      <h2>{TOUR[step][0]}</h2>
+      <p>{TOUR[step][1]}</p>
+      <div className="tutorial-progress">
+        {TOUR.map((_, i) => (
+          <StudioButton
+            key={i}
+            aria-label={`Tutorial step ${i + 1}`}
+            className={i === step ? "active" : ""}
+            onClick={() => setStep(i)}
+          />
+        ))}
+      </div>
+      <div className="detail-actions">
+        <StudioButton
+          className="secondary"
+          disabled={!step}
+          onClick={() => setStep(step - 1)}
+        >
+          Back
+        </StudioButton>
+        {step < TOUR.length - 1 ? (
+          <StudioButton className="primary" onClick={() => setStep(step + 1)}>
+            Next <ChevronRight size={16} />
+          </StudioButton>
+        ) : (
+          <StudioButton className="primary" onClick={onStart}>
+            Start designing
+          </StudioButton>
+        )}
+      </div>
+    </StudioModal>
   );
 }
 
@@ -325,31 +339,31 @@ export function RotationViewer({ asset }) {
         draggable="false"
       />
       <div className="angle-controls">
-        <button
+        <StudioButton
           className="icon-button"
           aria-label="Previous angle"
           onClick={() => move(-1)}
         >
           <ChevronLeft size={20} />
-        </button>
+        </StudioButton>
         <strong aria-live="polite">{frames[index]?.angle}°</strong>
-        <button
+        <StudioButton
           className="icon-button"
           aria-label="Next angle"
           onClick={() => move(1)}
         >
           <ChevronRight size={20} />
-        </button>
+        </StudioButton>
       </div>
       <div className="angle-tabs">
         {frames.map((f, i) => (
-          <button
+          <StudioButton
             key={f.angle}
             aria-pressed={i === index}
             onClick={() => setIndex(i)}
           >
             {f.angle}°
-          </button>
+          </StudioButton>
         ))}
       </div>
       <small>
@@ -384,13 +398,17 @@ export function RevisionCompare({ assets, mode }) {
           <figure key={label}>
             <label>
               {label}
-              <select value={id} onChange={(e) => change(e.target.value)}>
+              <StudioSelect
+                label="Comparison image"
+                value={id}
+                onValueChange={(nextValue) => change(nextValue)}
+              >
                 {choices.map((a) => (
-                  <option key={a.id} value={a.id}>
+                  <option key={a.id} value={a.id} data-preview={a.url}>
                     {a.title}
                   </option>
                 ))}
-              </select>
+              </StudioSelect>
             </label>
             {asset && <img src={asset.url} alt={`${label}: ${asset.title}`} />}
             <figcaption>
@@ -431,7 +449,7 @@ export function RevisionTrail({ assets, asset, onSelect }) {
     <section className="revision-trail">
       <h3>Revision trail</h3>
       {rows.map(({ item, depth }) => (
-        <button
+        <StudioButton
           key={item.id}
           className={item.id === asset.id ? "current" : ""}
           style={{ marginLeft: Math.min(depth, 5) * 12 }}
@@ -440,7 +458,7 @@ export function RevisionTrail({ assets, asset, onSelect }) {
           {depth ? "↳ " : ""}
           {item.title}
           {item.id === asset.id ? " · current" : ""}
-        </button>
+        </StudioButton>
       ))}
     </section>
   );
@@ -491,13 +509,13 @@ export function CompositionEditor({
     setDirty(true);
     setRecipe((r) => ({ ...r, [field]: value }));
   }
-  const close = () => {
+  const close = async () => {
     if (
       !busy &&
       (!dirty ||
-        confirm(
+        (await confirmAction(
           "Close without saving your composition? You can download a PNG first.",
-        ))
+        )))
     )
       onClose();
   };
@@ -508,20 +526,11 @@ export function CompositionEditor({
         e.returnValue = "";
       }
     };
-    const escape = (e) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        close();
-      }
-    };
     window.addEventListener("beforeunload", beforeUnload);
-    window.addEventListener("keydown", escape, true);
     return () => {
       window.removeEventListener("beforeunload", beforeUnload);
-      window.removeEventListener("keydown", escape, true);
     };
-  }, [dirty, busy, onClose]);
+  }, [dirty]);
   useEffect(() => {
     if (ready) return;
     let live = true;
@@ -601,152 +610,149 @@ export function CompositionEditor({
     ["fontSize", "Text size", 8, 200],
   ];
   return (
-    <div className="modal-backdrop composition-backdrop" onClick={close}>
-      <section
-        className="workflow-modal composition-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Graphic and text placement"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="modal-heading">
-          <h2>Place your artwork</h2>
-          <button
-            className="icon-button"
-            onClick={close}
-            aria-label="Close placement editor"
-          >
-            <X size={20} />
-          </button>
+    <StudioModal
+      label="Graphic and text placement"
+      className="workflow-modal composition-modal"
+      onClose={close}
+    >
+      <div className="modal-heading">
+        <h2>Place your artwork</h2>
+        <StudioButton
+          className="icon-button"
+          onClick={close}
+          aria-label="Close placement editor"
+        >
+          <X size={20} />
+        </StudioButton>
+      </div>
+      <div className="composition-layout">
+        <div>
+          {!ready && (
+            <div
+              className="empty"
+              role={loadError?.key === imageKey ? "alert" : "status"}
+            >
+              <p>
+                {loadError?.key === imageKey
+                  ? "This artwork could not be loaded. Retry to update the preview."
+                  : "Loading artwork…"}
+              </p>
+              {loadError?.key === imageKey && (
+                <StudioButton
+                  className="secondary"
+                  onClick={() => setLoadAttempt((n) => n + 1)}
+                >
+                  Retry artwork
+                </StudioButton>
+              )}
+            </div>
+          )}
+          <canvas
+            ref={canvas}
+            hidden={!ready}
+            aria-label="Composition preview"
+            onPointerDown={(e) => {
+              drag.current = true;
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              if (!drag.current) return;
+              setDirty(true);
+              const rect = e.currentTarget.getBoundingClientRect();
+              setRecipe((r) => ({
+                ...r,
+                x: Math.max(
+                  0,
+                  Math.min(100, ((e.clientX - rect.left) / rect.width) * 100),
+                ),
+                y: Math.max(
+                  0,
+                  Math.min(100, ((e.clientY - rect.top) / rect.height) * 100),
+                ),
+              }));
+            }}
+            onPointerUp={() => (drag.current = false)}
+            onPointerCancel={() => (drag.current = false)}
+          />
+          <small>
+            Drag your graphic or use the controls. PNG downloads combine all
+            layers, up to 2048px. Save your composition to keep its placement
+            editable.
+          </small>
         </div>
-        <div className="composition-layout">
-          <div>
-            {!ready && (
-              <div
-                className="empty"
-                role={loadError?.key === imageKey ? "alert" : "status"}
-              >
-                <p>
-                  {loadError?.key === imageKey
-                    ? "This artwork could not be loaded. Retry to update the preview."
-                    : "Loading artwork…"}
-                </p>
-                {loadError?.key === imageKey && (
-                  <button
-                    className="secondary"
-                    onClick={() => setLoadAttempt((n) => n + 1)}
-                  >
-                    Retry artwork
-                  </button>
-                )}
-              </div>
-            )}
-            <canvas
-              ref={canvas}
-              hidden={!ready}
-              aria-label="Composition preview"
-              onPointerDown={(e) => {
-                drag.current = true;
-                e.currentTarget.setPointerCapture(e.pointerId);
-              }}
-              onPointerMove={(e) => {
-                if (!drag.current) return;
-                setDirty(true);
-                const rect = e.currentTarget.getBoundingClientRect();
-                setRecipe((r) => ({
-                  ...r,
-                  x: Math.max(
-                    0,
-                    Math.min(100, ((e.clientX - rect.left) / rect.width) * 100),
-                  ),
-                  y: Math.max(
-                    0,
-                    Math.min(100, ((e.clientY - rect.top) / rect.height) * 100),
-                  ),
-                }));
-              }}
-              onPointerUp={() => (drag.current = false)}
-              onPointerCancel={() => (drag.current = false)}
+        <div className="composition-controls">
+          <label>
+            Graphic layer
+            <StudioSelect
+              label="Graphic layer"
+              value={recipe.graphicId}
+              onValueChange={(nextValue) => update("graphicId", nextValue)}
+            >
+              <option value="">Text only</option>
+              {assets
+                .filter((a) => a.id !== source.id)
+                .map((a) => (
+                  <option key={a.id} value={a.id} data-preview={a.url}>
+                    {a.title}
+                  </option>
+                ))}
+            </StudioSelect>
+          </label>
+          <label>
+            Text
+            <StudioInput
+              maxLength={300}
+              value={recipe.text}
+              onValueChange={(nextValue) => update("text", nextValue)}
             />
-            <small>
-              Drag artwork or use the controls. Export is a flattened PNG, up to
-              2048px; the placement recipe is saved for reopening.
-            </small>
-          </div>
-          <div className="composition-controls">
-            <label>
-              Graphic layer
-              <select
-                value={recipe.graphicId}
-                onChange={(e) => update("graphicId", e.target.value)}
-              >
-                <option value="">Text only</option>
-                {assets
-                  .filter((a) => a.id !== source.id)
-                  .map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.title}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <label>
-              Text
-              <input
-                maxLength={300}
-                value={recipe.text}
-                onChange={(e) => update("text", e.target.value)}
+          </label>
+          <label>
+            Text color
+            <StudioColorPicker
+              label="Text color"
+              value={recipe.color}
+              onValueChange={(nextValue) => update("color", nextValue)}
+            />
+          </label>
+          {ranges.map(([key, label, min, max]) => (
+            <label key={key}>
+              {label} · {Math.round(recipe[key])}
+              <StudioSlider
+                aria-label={label}
+                min={min}
+                max={max}
+                value={recipe[key]}
+                onValueChange={(nextValue) => update(key, Number(nextValue))}
               />
             </label>
-            <label>
-              Text color
-              <input
-                type="color"
-                value={recipe.color}
-                onChange={(e) => update("color", e.target.value)}
-              />
-            </label>
-            {ranges.map(([key, label, min, max]) => (
-              <label key={key}>
-                {label} · {Math.round(recipe[key])}
-                <input
-                  aria-label={label}
-                  type="range"
-                  min={min}
-                  max={max}
-                  value={recipe[key]}
-                  onChange={(e) => update(key, Number(e.target.value))}
-                />
-              </label>
-            ))}
-            <button
-              className="primary"
-              disabled={
-                !rendered || busy || (!recipe.graphicId && !recipe.text.trim())
-              }
-              onClick={save}
-            >
-              Save composition
-            </button>
-            <button
-              className="secondary"
-              disabled={!rendered}
-              onClick={() => {
-                const a = document.createElement("a");
-                a.href = canvas.current.toDataURL("image/png");
-                a.download = "bloom-composition.png";
-                a.click();
-              }}
-            >
-              Download PNG
-            </button>
-            <small>
-              Local composition · no AI charge. For AI integration, use the
-              saved composition as a reference.
-            </small>
-          </div>
+          ))}
+          <StudioButton
+            className="primary"
+            disabled={
+              !rendered || busy || (!recipe.graphicId && !recipe.text.trim())
+            }
+            onClick={save}
+          >
+            Save composition
+          </StudioButton>
+          <StudioButton
+            className="secondary"
+            disabled={!rendered}
+            onClick={() => {
+              const a = document.createElement("a");
+              a.href = canvas.current.toDataURL("image/png");
+              a.download = "bloom-composition.png";
+              a.click();
+            }}
+          >
+            Download PNG
+          </StudioButton>
+          <small>
+            No AI charge. Use your saved composition as a reference when
+            generating a design.
+          </small>
         </div>
-      </section>
-    </div>
+      </div>
+    </StudioModal>
   );
 }

@@ -1,6 +1,23 @@
+import {
+  confirmAction,
+  requestText,
+  StudioDialogHost,
+  StudioModal,
+  StudioNavigation,
+} from "./studio-dialogs";
+import {
+  StudioSelect,
+  StudioCheckbox,
+  StudioColorPicker,
+  StudioDisclosure,
+} from "./studio-controls";
+import { Card } from "./components/ui/card";
+import { Button as StudioButton } from "@ui-sdk/react/button";
+import { Textarea as StudioTextarea } from "@ui-sdk/react/textarea";
+import { Input as StudioInput } from "@ui-sdk/react/input";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { useDialogFocus, topDialog } from "./dialog-focus.js";
+
 import {
   ArrowUpRight,
   ArrowRight,
@@ -39,13 +56,20 @@ import {
   Copy,
   SlidersHorizontal,
 } from "lucide-react";
-import "./style.css";
-import "./workspace.css";
-import "./vector-sketches.css";
+import "./ui.css";
+import { TooltipProvider } from "./components/ui/tooltip";
+import { Badge } from "./components/ui/badge";
+import { StudioModes, DesignBrief } from "./studio-elements";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "@ui-sdk/react/segmented-control";
+import "./ui-agent";
 import { VectorSketchPanel } from "./vector-sketches.jsx";
 import { ProviderBudgets } from "./provider-budgets.jsx";
 import { TechPackBuilder, TechPackDocument } from "./techpacks.jsx";
 import { studioStorage, setStorageScope, getStorageScope } from "./storage.js";
+import { StudioAssistantHost } from "./assistant-loader";
 import {
   LibraryPage,
   WorkspaceGallery,
@@ -296,7 +320,6 @@ function Logo() {
   );
 }
 function App({ account, initialState }) {
-  useDialogFocus();
   const [draft] = useState(() => {
     try {
       return (
@@ -363,8 +386,7 @@ function App({ account, initialState }) {
     [sessionChanged, setSessionChanged] = useState(false),
     [openPack, setOpenPack] = useState(null),
     [assistant, setAssistant] = useState(false),
-    [question, setQuestion] = useState(""),
-    [messages, setMessages] = useState([]),
+    [assistantMounted, setAssistantMounted] = useState(false),
     [showHistory, setShowHistory] = useState(false),
     [compare, setCompare] = useState(false),
     [editPaint, setEditPaint] = useState(false);
@@ -503,30 +525,9 @@ function App({ account, initialState }) {
       return () => clearTimeout(t);
     }
   }, [notice]);
+
   useEffect(() => {
-    const handler = (e) => {
-      if (e.key === "Escape") {
-        const dialog = topDialog();
-        if (
-          dialog &&
-          !dialog.matches(
-            ".history-modal,.asset-modal,.tutorial-modal,.composition-modal,.sidebar.mobile-open",
-          )
-        )
-          return;
-        setTutorial(false);
-        setComposer(null);
-        setSelected(null);
-        setAssistant(false);
-        setMobileNav(false);
-        setShowHistory(false);
-      }
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, []);
-  useEffect(() => {
-    const desktop = matchMedia("(min-width: 761px)");
+    const desktop = matchMedia("(min-width: 901px)");
     const closeDrawer = () => {
       if (desktop.matches) setMobileNav(false);
     };
@@ -677,20 +678,6 @@ function App({ account, initialState }) {
       await refresh();
     });
   }
-  async function send() {
-    const q = question.trim();
-    if (!q) return;
-    setQuestion("");
-    setMessages((m) => [...m, { role: "you", text: q }]);
-    await act("assistant", async () => {
-      const { answer } = await api("/assistant", {
-        method: "POST",
-        body: { prompt: q, purpose: "assistant" },
-      });
-      setMessages((m) => [...m, { role: "bloom", text: answer }]);
-      await refresh();
-    });
-  }
   function paint(e) {
     if (!painting.current) return;
     const c = canvas.current,
@@ -764,14 +751,14 @@ function App({ account, initialState }) {
       a.title.toLowerCase().includes(query.toLowerCase()),
   );
   const ButtonIcon = ({ icon: Icon, children, ...props }) => (
-    <button {...props}>
+    <StudioButton {...props}>
       <Icon size={16} />
       {children}
-    </button>
+    </StudioButton>
   );
   const assetCard = (a) => (
     <article className="asset-card" key={a.id}>
-      <button
+      <StudioButton
         className="asset-image"
         onClick={() => {
           setSelected(a);
@@ -779,14 +766,14 @@ function App({ account, initialState }) {
         }}
       >
         <img src={a.url} alt={a.title} loading="lazy" />
-      </button>
-      <button
+      </StudioButton>
+      <StudioButton
         className={"favorite " + (a.favorite ? "is-favorite" : "")}
         aria-label={a.favorite ? "Remove favorite" : "Add favorite"}
         onClick={() => patch(a, { favorite: !a.favorite })}
       >
         <Heart size={16} fill={a.favorite ? "currentColor" : "none"} />
-      </button>
+      </StudioButton>
       <div className="asset-info">
         <span>
           {MODES[a.mode]?.name || "Upload"} · {date(a.createdAt)}
@@ -814,25 +801,19 @@ function App({ account, initialState }) {
           e.target.value = "";
         }}
       />
-      <aside
-        id="workspace-navigation"
-        className={"sidebar " + (mobileNav ? "mobile-open" : "")}
-        role={mobileNav ? "dialog" : undefined}
-        aria-modal={mobileNav ? true : undefined}
-        aria-label="Workspace navigation"
-      >
+      <StudioNavigation open={mobileNav} onOpenChange={setMobileNav}>
         {mobileNav && (
-          <button
+          <StudioButton
             className="icon-button navigation-close"
             aria-label="Close navigation"
             onClick={() => setMobileNav(false)}
           >
             <X size={18} />
-          </button>
+          </StudioButton>
         )}
-        <button className="brand-button" onClick={() => go("home")}>
+        <StudioButton className="brand-button" onClick={() => go("home")}>
           <Logo />
-        </button>
+        </StudioButton>
         <div className="workspace-label">
           <span className="workspace-avatar">
             {state.assets.find((a) => a.id === state.profile.logoAssetId) ? (
@@ -856,8 +837,13 @@ function App({ account, initialState }) {
         <p className="nav-label">WORKSPACE</p>
         <nav>
           {nav.map(([id, label, Icon]) => (
-            <button
+            <StudioButton
               key={id}
+              aria-current={
+                page === id || (page === "studio" && mode === id)
+                  ? "page"
+                  : undefined
+              }
               className={
                 page === id || (page === "studio" && mode === id)
                   ? "active"
@@ -874,51 +860,47 @@ function App({ account, initialState }) {
               <Icon size={18} />
               <span>{label}</span>
               {id === "studio" && <span className="nav-new">NEW</span>}
-            </button>
+            </StudioButton>
           ))}
         </nav>
         <div className="sidebar-bottom">
           <div className="budget-card">
-            <div>
-              <span>Creative room</span>
-              <span>
-                {money(Math.max(0, state.budget.limit - state.budget.reserved))}
-              </span>
+            <p className="budget-caption">Test allowance remaining</p>
+            <strong className="budget-remaining">
+              {money(Math.max(0, state.budget.limit - state.budget.reserved))}
+              <span>left</span>
+            </strong>
+            <small>of {money(state.budget.limit)} total allowance</small>
+            <div className="budget-provider-list">
+              {Object.entries(state.budget.providers || {}).map(
+                ([provider, allowance]) => (
+                  <div key={provider}>
+                    <span>
+                      {provider === "anthropic" ? "Anthropic" : "fal.ai"}
+                    </span>
+                    <strong>
+                      {money(Math.max(0, allowance.limit - allowance.reserved))}{" "}
+                      left
+                    </strong>
+                  </div>
+                ),
+              )}
             </div>
-            <div className="meter">
-              <span
-                style={{
-                  width: `${Math.min(100, (state.budget.reserved / state.budget.limit) * 100 || 0)}%`,
-                }}
-              />
-            </div>
-            <small>
-              of {money(state.budget.limit)} test allowance remaining
-            </small>
-            {Object.entries(state.budget.providers || {}).map(
-              ([provider, allowance]) => (
-                <small key={provider}>
-                  {provider === "anthropic" ? "Anthropic" : "fal.ai"}:{" "}
-                  {money(Math.max(0, allowance.limit - allowance.reserved))}{" "}
-                  left
-                </small>
-              ),
-            )}
-            <button onClick={() => go("usage")}>
+            <StudioButton onClick={() => go("usage")}>
               View usage <ArrowUpRight size={13} />
-            </button>
+            </StudioButton>
           </div>
-          <button onClick={() => go("plans")}>
+          <StudioButton onClick={() => go("plans")}>
             <Wallet size={17} /> Plans & usage
-          </button>
-          <button onClick={() => go("settings")}>
+          </StudioButton>
+          <StudioButton onClick={() => go("settings")}>
             <Settings size={17} />
             Studio settings
-          </button>
-          <button onClick={() => go("more")}>
+          </StudioButton>
+          <StudioButton onClick={() => go("more")}>
             <CircleHelp size={17} />
             Help & more
-          </button>
+          </StudioButton>
           <a
             href="https://app.devin.ai/sessions/aefde5bc8d6c46de937b3c299c8cc6fc"
             target="_blank"
@@ -927,18 +909,12 @@ function App({ account, initialState }) {
             Request changes <ArrowUpRight size={12} />
           </a>
         </div>
-      </aside>
-      {mobileNav && (
-        <div
-          className="navigation-backdrop"
-          aria-hidden="true"
-          onClick={() => setMobileNav(false)}
-        />
-      )}
+      </StudioNavigation>
+
       <div className="app-shell">
         <header className="topbar">
           <div>
-            <button
+            <StudioButton
               className="mobile-menu icon-button"
               aria-label="Open navigation"
               aria-expanded={mobileNav}
@@ -946,7 +922,7 @@ function App({ account, initialState }) {
               onClick={() => setMobileNav(!mobileNav)}
             >
               <Menu size={20} />
-            </button>
+            </StudioButton>
             <span className="breadcrumb">
               Workspace <ChevronRight size={12} />
               <strong>
@@ -968,20 +944,23 @@ function App({ account, initialState }) {
             </span>
           </div>
           <div className="topbar-actions">
-            <button className="text-button" onClick={() => setTutorial(true)}>
+            <StudioButton
+              className="text-button"
+              onClick={() => setTutorial(true)}
+            >
               Quick start
-            </button>
+            </StudioButton>
             <span className="provider-status">
               <i /> {account ? "Private studio" : "Shared guest studio"}
             </span>
-            <button
+            <StudioButton
               className="icon-button"
               onClick={() => setTheme(theme === "light" ? "dark" : "light")}
               aria-label="Toggle theme"
             >
               {theme === "light" ? <Moon size={17} /> : <Sun size={17} />}
-            </button>
-            <button
+            </StudioButton>
+            <StudioButton
               className="avatar"
               aria-label={
                 account ? "Open account" : "Sign in or create account"
@@ -989,7 +968,7 @@ function App({ account, initialState }) {
               onClick={() => go("account")}
             >
               {state.profile.name?.[0] || "S"}
-            </button>
+            </StudioButton>
           </div>
         </header>
         <main>
@@ -997,28 +976,30 @@ function App({ account, initialState }) {
             <div className="home-page">
               <div className="page-intro">
                 <div>
-                  <p className="eyebrow">YOUR NEXT COLLECTION STARTS HERE</p>
-                  <h1>A little idea. A whole new look.</h1>
-                  <p>
-                    From the first sketch to the final story. Make it yours.
-                  </p>
+                  <p className="eyebrow">THE BLOOM WORKSPACE</p>
+                  <h1>A new day. A new collection.</h1>
+                  <p>A considered space for everything you’re imagining.</p>
                 </div>
-                <span className="edition">THE STUDIO EDIT / 01</span>
+                <Badge variant="outline" className="edition">
+                  THE STUDIO EDIT / 01
+                </Badge>
               </div>
               <section className="hero">
                 <div className="hero-copy">
-                  <span className="overline">MEET YOUR CREATIVE WORKBENCH</span>
+                  <span className="overline">
+                    FROM YOUR FIRST SPARK TO YOUR NEXT SIGNATURE
+                  </span>
                   <h2>
-                    Less friction.
+                    An idea today.
                     <br />
-                    More <em>possibility.</em>
+                    Your next <em>signature.</em>
                   </h2>
                   <p>
-                    Turn the thing in your head into something
-                    <br className="desktop-only" /> you can see, refine, and
-                    make.
+                    Explore the silhouette. Find the texture.
+                    <br className="desktop-only" /> Give your next collection a
+                    place to begin.
                   </p>
-                  <button
+                  <StudioButton
                     className="primary light"
                     onClick={() => {
                       setMode("mockup");
@@ -1026,7 +1007,7 @@ function App({ account, initialState }) {
                     }}
                   >
                     Create a design <ArrowUpRight size={17} />
-                  </button>
+                  </StudioButton>
                   <small>
                     <span /> Your ideas. Your aesthetic. Your studio.
                   </small>
@@ -1046,57 +1027,36 @@ function App({ account, initialState }) {
                   <span className="hero-index">01 — 04</span>
                 </div>
               </section>
-              <section className="panel home-composer">
-                <div className="section-heading">
-                  <h2>Start with a brief</h2>
-                  <button
-                    className="text-button"
-                    onClick={() => setTutorial(true)}
-                  >
-                    Take the studio tour
-                  </button>
-                </div>
-                <textarea
-                  aria-label="Home design brief"
-                  rows={3}
-                  maxLength={2500}
-                  placeholder="Describe your next garment, fabric or campaign…"
+              <section className="home-composer">
+                <DesignBrief
                   value={prompt}
-                  onChange={(e) => setPrompt(e.target.value)}
+                  onChange={setPrompt}
+                  onContinue={() => go("studio")}
+                  onAttach={() => chooseUpload()}
+                  onTour={() => setTutorial(true)}
+                  hasReference={!!reference}
+                  tools={
+                    <DictationButton
+                      onText={(text) =>
+                        setPrompt((p) => `${p} ${text}`.trim().slice(0, 2500))
+                      }
+                      onError={(text) => setNotice({ error: true, text })}
+                    />
+                  }
                 />
-                <div className="home-composer-actions">
-                  <DictationButton
-                    onText={(text) =>
-                      setPrompt((p) => `${p} ${text}`.trim().slice(0, 2500))
-                    }
-                    onError={(text) => setNotice({ error: true, text })}
-                  />
-                  <button className="secondary" onClick={() => chooseUpload()}>
-                    Add reference
-                  </button>
-                  <button className="primary" onClick={() => go("studio")}>
-                    {prompt || reference
-                      ? "Continue this brief"
-                      : "Open Design studio"}
-                    <ArrowRight size={16} />
-                  </button>
-                </div>
                 {reference && (
                   <div className="home-reference">
                     <img src={reference.url} alt="Home reference" />
                     <span>{reference.title}</span>
-                    <button
+                    <StudioButton
                       className="icon-button"
                       aria-label="Clear Home reference"
                       onClick={() => setReference(null)}
                     >
                       <X size={15} />
-                    </button>
+                    </StudioButton>
                   </div>
                 )}
-                <small>
-                  Your brief and selected references stay saved in this browser.
-                </small>
               </section>
               <section className="quick-start">
                 <div className="section-heading">
@@ -1130,7 +1090,7 @@ function App({ account, initialState }) {
                       FileText,
                     ],
                   ].map(([id, title, desc, Icon]) => (
-                    <button
+                    <StudioButton
                       className="tool-card"
                       key={id}
                       onClick={() => (id === "techpack" ? go(id) : studio(id))}
@@ -1141,7 +1101,7 @@ function App({ account, initialState }) {
                       <ArrowUpRight className="tool-arrow" size={17} />
                       <h3>{title}</h3>
                       <p>{desc}</p>
-                    </button>
+                    </StudioButton>
                   ))}
                 </div>
               </section>
@@ -1153,13 +1113,16 @@ function App({ account, initialState }) {
                       Original concept studies to get your imagination moving.
                     </p>
                   </div>
-                  <button className="text-button" onClick={() => go("library")}>
+                  <StudioButton
+                    className="text-button"
+                    onClick={() => go("library")}
+                  >
                     Explore the library <ArrowRight size={15} />
-                  </button>
+                  </StudioButton>
                 </div>
                 <div className="inspiration-grid">
                   {TEMPLATES.map((t) => (
-                    <button
+                    <StudioButton
                       className="inspiration-card"
                       key={t.id}
                       onClick={() => studio(t.mode, t.prompt)}
@@ -1175,7 +1138,7 @@ function App({ account, initialState }) {
                       </div>
                       <small>{t.kind.toUpperCase()} / CONCEPT STUDY</small>
                       <h3>{t.title}</h3>
-                    </button>
+                    </StudioButton>
                   ))}
                 </div>
               </section>
@@ -1183,9 +1146,12 @@ function App({ account, initialState }) {
                 <section>
                   <div className="section-heading">
                     <h2>Fresh from your studio</h2>
-                    <button className="text-button" onClick={() => go("area")}>
+                    <StudioButton
+                      className="text-button"
+                      onClick={() => go("area")}
+                    >
                       View workspace <ArrowRight size={15} />
-                    </button>
+                    </StudioButton>
                   </div>
                   <div className="asset-grid">
                     {state.assets.slice(0, 4).map(assetCard)}
@@ -1206,47 +1172,38 @@ function App({ account, initialState }) {
                   <p className="eyebrow">THE CREATIVE WORKBENCH</p>
                   <h1>{MODES[mode].label}</h1>
                 </div>
-                <button
+                <StudioButton
                   className="secondary"
                   onClick={() => setShowHistory(true)}
                 >
                   <Clock size={16} /> History{" "}
                   {state.jobs.length > 0 && `(${state.jobs.length})`}
-                </button>
+                </StudioButton>
               </div>
-              <div className="mode-tabs">
-                {Object.entries(MODES).map(([id, m]) => (
-                  <button
-                    key={id}
-                    className={mode === id ? "active" : ""}
-                    onClick={() => {
-                      setMode(id);
-                      setCompare(false);
-                    }}
-                  >
-                    <m.icon size={15} />
-                    {m.name}
-                  </button>
-                ))}
-              </div>
+              <StudioModes
+                modes={MODES}
+                value={mode}
+                onChange={(id) => {
+                  setMode(id);
+                  setCompare(false);
+                }}
+              />
               {mode === "cad" && (
-                <div
+                <SegmentedControl
                   className="flat-workflow-toggle"
                   aria-label="Technical flat workflow"
+                  value={cadWorkflow}
+                  onValueChange={(value) => {
+                    if (value) setCadWorkflow(value);
+                  }}
                 >
-                  <button
-                    aria-pressed={cadWorkflow === "vector"}
-                    onClick={() => setCadWorkflow("vector")}
-                  >
+                  <SegmentedControlItem value="vector">
                     Photo to vector
-                  </button>
-                  <button
-                    aria-pressed={cadWorkflow === "raster"}
-                    onClick={() => setCadWorkflow("raster")}
-                  >
-                    AI raster concept
-                  </button>
-                </div>
+                  </SegmentedControlItem>
+                  <SegmentedControlItem value="raster">
+                    AI concept image
+                  </SegmentedControlItem>
+                </SegmentedControl>
               )}
               {mode === "cad" && cadWorkflow === "vector" ? (
                 <VectorSketchPanel
@@ -1271,12 +1228,12 @@ function App({ account, initialState }) {
                         ? "Describe the new background"
                         : "Describe your vision"}
                     </label>
-                    <textarea
+                    <StudioTextarea
                       id="design-prompt"
                       rows="7"
                       placeholder={startingPrompt}
                       value={prompt}
-                      onChange={(e) => setPrompt(e.target.value)}
+                      onValueChange={(nextValue) => setPrompt(nextValue)}
                       maxLength={2500}
                     />
                     <div className="prompt-tools">
@@ -1286,7 +1243,7 @@ function App({ account, initialState }) {
                         }
                         onError={(text) => setNotice({ error: true, text })}
                       />
-                      <button
+                      <StudioButton
                         className="text-button"
                         disabled={
                           !state.providers.claude ||
@@ -1294,6 +1251,7 @@ function App({ account, initialState }) {
                           prompt.trim().length < 3
                         }
                         onClick={enhance}
+                        data-agent-confirm="Reserves $0.03 of the Anthropic allowance to enhance this brief"
                       >
                         {busy === "enhance" ? (
                           <LoaderCircle className="spin" size={14} />
@@ -1301,12 +1259,13 @@ function App({ account, initialState }) {
                           <WandSparkles size={14} />
                         )}{" "}
                         Refine with Claude
-                      </button>
+                      </StudioButton>
                       <span>{prompt.length}/2500</span>
                     </div>
                     {!state.providers.claude && (
                       <p className="info-note">
-                        Writing tools are currently unavailable.
+                        Prompt suggestions aren’t available right now. You can
+                        still write and edit your brief.
                       </p>
                     )}
                     <ShotControls
@@ -1341,48 +1300,47 @@ function App({ account, initialState }) {
                               : "Image-guided · MAI 2.7 Edit"}
                           </small>
                         </div>
-                        <button
+                        <StudioButton
                           className="icon-button"
                           aria-label="Remove reference"
                           onClick={() => setReference(null)}
                         >
                           <X size={15} />
-                        </button>
+                        </StudioButton>
                       </div>
                     ) : (
-                      <button
+                      <StudioButton
                         className="upload-zone"
                         onClick={() => chooseUpload()}
                       >
                         <Upload size={21} />
                         <strong>Bring your own reference</strong>
                         <small>PNG, JPG or WebP · up to 8 MB</small>
-                      </button>
+                      </StudioButton>
                     )}
                     {referenceId && !reference && (
                       <p className="info-note">
                         Your saved reference is loading or no longer available.{" "}
-                        <button
+                        <StudioButton
                           className="text-button"
                           onClick={() => setReference(null)}
                         >
                           Clear selection
-                        </button>
+                        </StudioButton>
                       </p>
                     )}
                     {reference && ["campaign", "catalog"].includes(mode) && (
                       <div className="background-edit-option">
                         <label>
-                          <input
-                            type="checkbox"
+                          <StudioCheckbox
                             checked={protectGarment}
                             disabled={
                               Object.values(references).some(Boolean) ||
                               operation !== "create" ||
                               effectiveOnModel
                             }
-                            onChange={(e) => {
-                              const enabled = e.target.checked;
+                            onCheckedChange={(checked) => {
+                              const enabled = checked;
                               setBackgroundOnly(enabled);
                               setPrompt((p) =>
                                 promptForProtection(mode, p, enabled),
@@ -1418,9 +1376,10 @@ function App({ account, initialState }) {
                     <div className="select-grid">
                       <label>
                         Art direction
-                        <select
+                        <StudioSelect
+                          label="Art direction"
                           value={style}
-                          onChange={(e) => setStyle(e.target.value)}
+                          onValueChange={(nextValue) => setStyle(nextValue)}
                         >
                           {[
                             "Quiet luxury",
@@ -1434,14 +1393,15 @@ function App({ account, initialState }) {
                           ].map((v) => (
                             <option key={v}>{v}</option>
                           ))}
-                        </select>
+                        </StudioSelect>
                       </label>
                       <label>
                         Aspect ratio
-                        <select
+                        <StudioSelect
+                          label="Aspect ratio"
                           value={aspect}
                           disabled={protectGarment}
-                          onChange={(e) => setAspect(e.target.value)}
+                          onValueChange={(nextValue) => setAspect(nextValue)}
                         >
                           {protectGarment && (
                             <option value={aspect}>
@@ -1455,21 +1415,24 @@ function App({ account, initialState }) {
                               <option value="landscape">Landscape · 4:3</option>
                             </>
                           )}
-                        </select>
+                        </StudioSelect>
                       </label>
                       <label>
                         Images
-                        <select
+                        <StudioSelect
+                          label="Images per request"
                           value={count}
-                          onChange={(e) => setCount(Number(e.target.value))}
+                          onValueChange={(nextValue) =>
+                            setCount(Number(nextValue))
+                          }
                         >
                           {[1, 2, 3, 4].map((n) => (
                             <option key={n}>{n}</option>
                           ))}
-                        </select>
+                        </StudioSelect>
                       </label>
                       <label>
-                        Engine
+                        Image model
                         <div className="static-field">
                           {protectGarment
                             ? "MAI 2.7 Edit · protected"
@@ -1480,22 +1443,23 @@ function App({ account, initialState }) {
                       </label>
                       <label>
                         Output resolution
-                        <select
+                        <StudioSelect
                           aria-label="Output resolution"
                           value={resolution}
-                          onChange={(e) => setResolution(e.target.value)}
+                          onValueChange={(nextValue) =>
+                            setResolution(nextValue)
+                          }
                         >
                           <option value="1K">1K · draft</option>
                           <option value="2K">2K · detailed</option>
-                        </select>
+                        </StudioSelect>
                       </label>
                     </div>
                     {mode === "graphic" && (
                       <label className="check-label">
-                        <input
-                          type="checkbox"
+                        <StudioCheckbox
                           checked={transparent}
-                          onChange={(e) => setTransparent(e.target.checked)}
+                          onCheckedChange={(checked) => setTransparent(checked)}
                         />
                         Transparent PNG background
                       </label>
@@ -1511,7 +1475,7 @@ function App({ account, initialState }) {
                       <span>Budget reservation</span>
                       <strong>{money(reservation)}</strong>
                     </div>
-                    <button
+                    <StudioButton
                       className="primary full"
                       disabled={
                         !state.providers.fal ||
@@ -1523,6 +1487,7 @@ function App({ account, initialState }) {
                         !canReserve(state.budget, "fal", reservation)
                       }
                       onClick={generate}
+                      data-agent-confirm="Reserves provider allowance and generates images from this brief"
                     >
                       {busy === "generate" ? (
                         <LoaderCircle className="spin" size={16} />
@@ -1531,7 +1496,7 @@ function App({ account, initialState }) {
                       )}{" "}
                       Generate {count > 1 ? `${count} images` : "design"}{" "}
                       <ArrowRight size={16} />
-                    </button>
+                    </StudioButton>
                     {formError && <p className="info-note">{formError}</p>}
                     {!state.providers.fal && (
                       <p className="info-note" role="status">
@@ -1541,25 +1506,25 @@ function App({ account, initialState }) {
                     )}
                     <small className="model-note">
                       {protectGarment
-                        ? "The original subject is composited onto a new scene. Mask edges and scene lighting may need refinement."
+                        ? "Your original subject is kept over a new background. Check the cutout edges and lighting before using the result."
                         : hasReferences
                           ? "Your reference guides the image. Fine details can change."
                           : `Prompt-only generation · ${resolution} output.`}
                       <br />
-                      Reservations are conservative ceilings, not provider
-                      invoices.
+                      The amount shown is set aside before starting. Actual AI
+                      charges can be lower.
                     </small>
                   </section>
                   <section className="output-panel">
                     <div className="panel-heading">
                       <span>02 / THE POSSIBILITIES</span>
-                      <button
+                      <StudioButton
                         className="text-button"
                         disabled={state.assets.length < 2}
                         onClick={() => setCompare(!compare)}
                       >
                         {compare ? "Gallery" : "Compare revisions"}
-                      </button>
+                      </StudioButton>
                     </div>
                     {active.some((j) => j.mode === mode) && (
                       <div className="generating">
@@ -1610,35 +1575,36 @@ function App({ account, initialState }) {
                           <br />
                           and see where your imagination takes you.
                         </p>
-                        <button
+                        <StudioButton
                           className="text-button"
                           onClick={() => setPrompt(startingPrompt)}
                         >
                           Try a starting prompt <ArrowRight size={14} />
-                        </button>
+                        </StudioButton>
                       </div>
                     )}
                   </section>
                   <aside className="reference-shelf">
                     <div className="panel-heading">
                       <span>YOUR SHELF</span>
-                      <button
+                      <StudioButton
                         className="icon-button"
                         aria-label="Upload to shelf"
                         onClick={() => chooseUpload()}
                       >
                         <Plus size={16} />
-                      </button>
+                      </StudioButton>
                     </div>
                     <p>Use an image as your starting point.</p>
                     {state.assets.length ? (
                       <div className="shelf-grid">
-                        {state.assets.slice(0, 16).map((a) => (
-                          <button
+                        {state.assets.slice(0, 16).map((a, index) => (
+                          <StudioButton
                             key={a.id}
                             className={reference?.id === a.id ? "selected" : ""}
+                            aria-label={`Use ${a.title} (shelf image ${index + 1})`}
                             onClick={() => setReference(a)}
-                            title={a.title}
+                            title={`${a.title} (shelf image ${index + 1})`}
                           >
                             <img src={a.url} alt={a.title} />
                             {reference?.id === a.id && (
@@ -1646,7 +1612,7 @@ function App({ account, initialState }) {
                                 <Check size={12} />
                               </span>
                             )}
-                          </button>
+                          </StudioButton>
                         ))}
                       </div>
                     ) : (
@@ -1655,12 +1621,12 @@ function App({ account, initialState }) {
                         <p>Your uploads and generations will live here.</p>
                       </div>
                     )}
-                    <button
+                    <StudioButton
                       className="text-button"
                       onClick={() => go("library")}
                     >
                       Browse concepts <ArrowUpRight size={14} />
-                    </button>
+                    </StudioButton>
                   </aside>
                 </div>
               )}
@@ -1711,7 +1677,7 @@ function App({ account, initialState }) {
                     specification with your factory.
                   </p>
                 </div>
-                <button
+                <StudioButton
                   className="secondary"
                   onClick={() => {
                     go("area");
@@ -1719,7 +1685,7 @@ function App({ account, initialState }) {
                   }}
                 >
                   <FolderOpen size={16} /> Saved packs
-                </button>
+                </StudioButton>
               </div>
               <TechPackBuilder
                 initialSource={packSource}
@@ -1777,51 +1743,48 @@ function App({ account, initialState }) {
                   <h1>Creative freedom. A clear limit.</h1>
                   <p>
                     No subscriptions, credit packs or checkout. Your connected
-                    APIs power this workspace.
+                    AI tools power this workspace.
                   </p>
                 </div>
               </div>
               <div className="usage-grid">
-                <section className="panel">
-                  <span className="eyebrow">WORKSPACE API CAP</span>
+                <Card className="panel gap-0 p-6">
+                  <span className="eyebrow">AI ALLOWANCE</span>
                   <h2 className="big-number">{money(state.budget.limit)}</h2>
-                  <p>
-                    Hard reservation limit. Increased only with owner
-                    permission.
-                  </p>
-                </section>
-                <section className="panel">
+                  <p>Only the owner can raise this limit.</p>
+                </Card>
+                <Card className="panel gap-0 p-6">
                   <span className="eyebrow">RESERVED SO FAR</span>
                   <h2 className="big-number">{money(state.budget.reserved)}</h2>
                   <p>
-                    Conservative ceilings, including failed or uncertain
-                    requests.
+                    Amounts set aside for AI work, including failed or
+                    incomplete requests.
                   </p>
-                </section>
-                <section className="panel">
+                </Card>
+                <Card className="panel gap-0 p-6">
                   <span className="eyebrow">ROOM TO EXPLORE</span>
                   <h2 className="big-number">
                     {money(
                       Math.max(0, state.budget.limit - state.budget.reserved),
                     )}
                   </h2>
-                  <p>Remaining allowance for all connected API features.</p>
-                </section>
+                  <p>Remaining allowance for all connected AI tools.</p>
+                </Card>
               </div>
               <ProviderBudgets budget={state.budget} />
-              <section className="panel">
-                <h2>How reservations work</h2>
+              <Card className="panel gap-0 p-6">
+                <h2>How amounts are set aside</h2>
                 <p>
-                  Before every paid request, Bloom reserves a conservative
-                  amount in a persistent, atomic ledger. No automatic retries.
-                  If the request fails or the server restarts, the reservation
-                  remains to avoid accidental overspending.
+                  Before each paid request, Bloom sets aside an estimated
+                  maximum charge to protect your spending limit. This amount
+                  stays set aside if the request fails or the server restarts.
+                  Failed requests are never retried automatically.
                 </p>
                 <table>
                   <thead>
                     <tr>
                       <th>Workflow</th>
-                      <th>Reservation ceiling</th>
+                      <th>Amount set aside</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1859,7 +1822,7 @@ function App({ account, initialState }) {
                   balance. Spending outside this app is not tracked. Published
                   provider pricing can change.
                 </p>
-              </section>
+              </Card>
             </>
           )}
           {page === "help" && (
@@ -1871,7 +1834,7 @@ function App({ account, initialState }) {
                   <p>A few things to know about your independent studio.</p>
                 </div>
               </div>
-              <section className="panel help-panel">
+              <Card className="panel help-panel gap-0 p-6">
                 {[
                   [
                     "How do I start?",
@@ -1879,7 +1842,7 @@ function App({ account, initialState }) {
                   ],
                   [
                     "How do references work?",
-                    "Upload a PNG, JPEG or WebP, or select an image from your shelf. Campaign and E-commerce default to Protect garment: MAI 2.7 Edit changes the scene and the original subject is composited on top. Pose and framing stay fixed; inspect cutout edges and shadows. Turn protection off for creative MAI edits, which can change garment details.",
+                    "Upload a PNG, JPEG or WebP, or choose an image from your shelf. In Campaign and E-commerce, Protect garment is on by default: Bloom changes the background while keeping the original subject, pose and framing. Check the cutout edges and shadows. Turn protection off to let AI change the subject too, but review the result because garment details can change.",
                   ],
                   [
                     "Can I edit part of an image?",
@@ -1902,16 +1865,12 @@ function App({ account, initialState }) {
                     "Signed-in accounts have separate private workspaces. The original guest studio remains intentionally shared. Share links expose chosen snapshots until expiry or revocation. Hosting access is still required; keep the session available while using the preview.",
                   ],
                 ].map(([q, a]) => (
-                  <details key={q}>
-                    <summary>
-                      {q}
-                      <Plus size={16} />
-                    </summary>
+                  <StudioDisclosure key={q} title={<>{q}</>}>
                     <p>{a}</p>
-                  </details>
+                  </StudioDisclosure>
                 ))}
-              </section>
-              <section className="panel workspace-reports">
+              </Card>
+              <Card className="panel workspace-reports gap-0 p-6">
                 <h2>Workspace image issues</h2>
                 <p>
                   Saved for this workspace's owner, not sent to an external
@@ -1934,551 +1893,491 @@ function App({ account, initialState }) {
                     here.
                   </p>
                 )}
-              </section>
+              </Card>
             </>
           )}
         </main>
       </div>
-      <button
+      <StudioButton
         className="assistant-launcher"
-        onClick={() => setAssistant(!assistant)}
+        id="bloom-assistant-launcher"
+        aria-haspopup="dialog"
+        aria-expanded={assistant}
+        onClick={() => {
+          setAssistantMounted(true);
+          setAssistant(!assistant);
+        }}
       >
         <Sparkles size={17} />
         <span>Ask Bloom</span>
-      </button>
+      </StudioButton>
       {notice && (
         <div className={"toast " + (notice.error ? "error" : "")} role="status">
           {notice.error ? <CircleHelp size={18} /> : <Check size={18} />}
           <span>{notice.text}</span>
-          <button
+          <StudioButton
             aria-label="Dismiss notification"
             onClick={() => setNotice(null)}
           >
             <X size={15} />
-          </button>
+          </StudioButton>
         </div>
       )}
-      {assistant && (
-        <aside className="assistant-panel">
-          <div className="modal-heading">
-            <div>
-              <Sparkles size={18} />
-              <h2>Your studio partner</h2>
-            </div>
-            <button
-              className="icon-button"
-              aria-label="Close assistant"
-              onClick={() => setAssistant(false)}
-            >
-              <X size={18} />
-            </button>
-          </div>
-          <p className="assistant-intro">
-            A second pair of eyes, powered by Claude. Ask about silhouettes,
-            materials, or your next direction.
-          </p>
-          <div className="messages">
-            {!messages.length && (
-              <div className="suggestions">
-                {[
-                  "What fabric works for a structured summer jacket?",
-                  "Help me plan a cohesive five-piece capsule.",
-                ].map((t) => (
-                  <button key={t} onClick={() => setQuestion(t)}>
-                    {t}
-                    <ArrowUpRight size={14} />
-                  </button>
-                ))}
-              </div>
-            )}
-            {messages.map((m, i) => (
-              <div key={i} className={"message " + m.role}>
-                <small>{m.role === "you" ? "YOU" : "BLOOM"}</small>
-                <p>{m.text}</p>
-              </div>
-            ))}
-            {busy === "assistant" && (
-              <LoaderCircle className="spin" size={18} />
-            )}
-          </div>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              send();
-            }}
-          >
-            <textarea
-              rows={2}
-              aria-label="Ask Bloom"
-              placeholder="What’s on your mind?"
-              value={question}
-              maxLength={3000}
-              onChange={(e) => setQuestion(e.target.value)}
-            />
-            <button
-              className="primary"
-              aria-label="Send question"
-              disabled={
-                !state.providers.claude || !!busy || question.trim().length < 3
-              }
-            >
-              <Send size={17} />
-            </button>
-          </form>
-          <small className="model-note">
-            {!state.providers.claude &&
-              "Writing tools are currently unavailable. "}
-            $0.03 reserved per request. Advice is not a production guarantee.
-          </small>
-        </aside>
+      {assistantMounted && (
+        <StudioAssistantHost
+          open={assistant}
+          onOpenChange={setAssistant}
+          api={api}
+          available={!!state.providers.claude}
+          busy={busy}
+          setBusy={setBusy}
+          onSettled={() =>
+            refresh().catch((e) => setNotice({ error: true, text: e.message }))
+          }
+        />
       )}
       {showHistory && (
-        <div className="modal-backdrop" onClick={() => setShowHistory(false)}>
-          <section
-            className="modal history-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Generation history"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="modal-heading">
-              <h2>On your cutting table</h2>
-              <button
-                className="icon-button"
-                aria-label="Close history"
-                onClick={() => setShowHistory(false)}
-              >
-                <X size={19} />
-              </button>
-            </div>
-            {state.jobs.some((j) =>
-              ["completed", "failed"].includes(j.status),
-            ) && (
-              <div className="inline-actions">
-                <button
-                  className="text-button danger"
-                  disabled={!!busy}
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        "Clear finished generation history? Saved designs, tech packs and spending totals stay unchanged. In-progress jobs are kept.",
-                      )
+        <StudioModal
+          label="Generation history"
+          className="modal history-modal"
+          onClose={() => setShowHistory(false)}
+        >
+          <div className="modal-heading">
+            <h2>On your cutting table</h2>
+            <StudioButton
+              className="icon-button"
+              aria-label="Close history"
+              onClick={() => setShowHistory(false)}
+            >
+              <X size={19} />
+            </StudioButton>
+          </div>
+          {state.jobs.some((j) =>
+            ["completed", "failed"].includes(j.status),
+          ) && (
+            <div className="inline-actions">
+              <StudioButton
+                data-agent-confirm="Removes saved studio content"
+                className="text-button danger"
+                disabled={!!busy}
+                onClick={async () => {
+                  if (
+                    await confirmAction(
+                      "Clear finished generation history? Saved designs, tech packs and spending totals stay unchanged. In-progress jobs are kept.",
                     )
-                      act("clear-history", async () => {
-                        await api("/history", { method: "DELETE" });
-                        await refresh();
-                        setNotice({
-                          text: "Finished history cleared. Your saved work and spending totals are unchanged.",
-                        });
+                  )
+                    act("clear-history", async () => {
+                      await api("/history", { method: "DELETE" });
+                      await refresh();
+                      setNotice({
+                        text: "Finished history cleared. Your saved work and spending totals are unchanged.",
                       });
-                  }}
-                >
-                  <Trash2 size={14} /> Clear finished history
-                </button>
-              </div>
-            )}
-            {state.jobs.length ? (
-              state.jobs.map((j) => (
-                <div className="job-row" key={j.id}>
-                  <span className={"job-status " + j.status}>
-                    {j.status === "running" ? (
-                      <LoaderCircle size={16} className="spin" />
-                    ) : j.status === "completed" ? (
-                      <Check size={16} />
-                    ) : j.status === "failed" ? (
-                      <X size={16} />
-                    ) : (
-                      <Clock size={16} />
-                    )}
-                  </span>
-                  <div>
-                    <strong>{j.prompt.slice(0, 90)}</strong>
-                    <small>
-                      {MODES[j.mode]?.name} · {date(j.createdAt)} · {j.status}
-                    </small>
-                    {j.error && <p>{j.error}</p>}
-                  </div>
-                  {j.assetIds?.some((id) =>
-                    state.assets.some((a) => a.id === id),
-                  ) && (
-                    <button
-                      className="secondary"
-                      onClick={() => {
-                        const a = j.assetIds
-                          .map((id) => state.assets.find((a) => a.id === id))
-                          .find(Boolean);
-                        if (a) {
-                          setSelected(a);
-                          setShowHistory(false);
-                        }
-                      }}
-                    >
-                      Open
-                    </button>
-                  )}
-                </div>
-              ))
-            ) : (
-              <div className="empty-state">
-                <Clock size={30} />
-                <h3>A fresh start.</h3>
-                <p>Your generation history will appear here.</p>
-              </div>
-            )}
-          </section>
-        </div>
-      )}
-      {selected && (
-        <div className="modal-backdrop" onClick={() => setSelected(null)}>
-          <section
-            className="modal asset-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Asset detail"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="asset-preview">
-              {editPaint ? (
-                <canvas
-                  ref={canvas}
-                  onPointerDown={(e) => {
-                    painting.current = true;
-                    last.current = null;
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    paint(e);
-                  }}
-                  onPointerMove={paint}
-                  onPointerUp={() => {
-                    painting.current = false;
-                    last.current = null;
-                  }}
-                  onPointerCancel={() => {
-                    painting.current = false;
-                    last.current = null;
-                  }}
-                />
-              ) : (
-                <RotationViewer key={selected.id} asset={selected} />
-              )}
-            </div>
-            <div className="asset-detail">
-              <div className="modal-heading">
-                <span className="eyebrow">
-                  {MODES[selected.mode]?.name || "REFERENCE"}
-                </span>
-                <button
-                  className="icon-button"
-                  aria-label="Close asset"
-                  onClick={() => setSelected(null)}
-                >
-                  <X size={19} />
-                </button>
-              </div>
-              <h2>{selected.title}</h2>
-              <p className="muted">
-                {date(selected.createdAt)} · Saved in your workspace
-              </p>
-              {selected.backgroundOnly && (
-                <p className="info-note">
-                  Background-only edit · original subject pixels retained inside
-                  the cutout. Pose and garment are not regenerated.
-                </p>
-              )}
-              <label>
-                Design notes
-                <textarea rows={4} value={selected.prompt} readOnly />
-              </label>
-              <RevisionTrail
-                asset={selected}
-                assets={state.assets}
-                onSelect={(asset) => {
-                  setSelected(asset);
-                  setEditPaint(false);
+                    });
                 }}
-              />
-              <div className="detail-actions">
-                {editPaint ? (
-                  <>
-                    <label>
-                      Annotation color
-                      <input
-                        type="color"
-                        value={paintColor}
-                        onChange={(e) => setPaintColor(e.target.value)}
-                      />
-                    </label>
-                    <button
-                      className="primary"
-                      disabled={!!busy}
-                      onClick={usePaint}
-                    >
-                      Use marked-up reference <ArrowRight size={15} />
-                    </button>
-                    <button className="secondary" onClick={startPaint}>
-                      <RotateCcw size={15} /> Clear marks
-                    </button>
-                    <button
-                      className="text-button"
-                      onClick={() => setEditPaint(false)}
-                    >
-                      Cancel annotation
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      className="primary"
-                      onClick={() => {
-                        studio("mockup", "", selected);
-                        setSelected(null);
-                      }}
-                    >
-                      Use as reference <ArrowRight size={16} />
-                    </button>
-                    <button className="secondary" onClick={startPaint}>
-                      <Brush size={16} /> Annotate & edit
-                    </button>
-                    <button
-                      className="secondary"
-                      onClick={() => {
-                        setComposer(selected);
-                        setSelected(null);
-                      }}
-                    >
-                      Place graphics & text
-                    </button>
-                    <button
-                      className="secondary"
-                      onClick={() => {
-                        studio(
-                          "multiview",
-                          "Generate the four standard angles of this exact garment.",
-                          selected,
-                        );
-                        setSelected(null);
-                      }}
-                    >
-                      Create rotation views
-                    </button>
-                    <button
-                      className="secondary"
-                      onClick={() => {
-                        studio(
-                          "campaign",
-                          "Dress the model in the garment reference, keeping the original scene.",
-                          selected,
-                        );
-                        setOperation("change-outfit");
-                        setBackgroundOnly(false);
-                        setSelected(null);
-                      }}
-                    >
-                      Change outfit
-                    </button>
-                    <button
-                      className="secondary"
-                      onClick={() => {
-                        studio(
-                          "campaign",
-                          "Use the avatar reference for the model, retaining this outfit and scene.",
-                          selected,
-                        );
-                        setOperation("change-avatar");
-                        setBackgroundOnly(false);
-                        setSelected(null);
-                      }}
-                    >
-                      Change avatar
-                    </button>
-                    <button
-                      className="secondary"
-                      onClick={() =>
-                        act("avatar", async () => {
-                          await api("/assets/" + selected.id, {
-                            method: "PATCH",
-                            body: { kind: "avatar" },
-                          });
-                          setReferences((r) => ({ ...r, avatar: selected.id }));
-                          setMode("campaign");
-                          setOperation("create");
-                          setOnModel(false);
-                          setBackgroundOnly(false);
-                          setPrompt(
-                            "Create an editorial image using this avatar's appearance and the described garment.",
-                          );
-                          setSelected(null);
-                          go("studio");
-                          await refresh();
-                          setNotice({
-                            text: "Avatar saved for reuse. Choose a garment or describe the outfit.",
-                          });
-                        })
+              >
+                <Trash2 size={14} /> Clear finished history
+              </StudioButton>
+            </div>
+          )}
+          {state.jobs.length ? (
+            state.jobs.map((j) => (
+              <div className="job-row" key={j.id}>
+                <span className={"job-status " + j.status}>
+                  {j.status === "running" ? (
+                    <LoaderCircle size={16} className="spin" />
+                  ) : j.status === "completed" ? (
+                    <Check size={16} />
+                  ) : j.status === "failed" ? (
+                    <X size={16} />
+                  ) : (
+                    <Clock size={16} />
+                  )}
+                </span>
+                <div>
+                  <strong>{j.prompt.slice(0, 90)}</strong>
+                  <small>
+                    {MODES[j.mode]?.name} · {date(j.createdAt)} · {j.status}
+                  </small>
+                  {j.error && <p>{j.error}</p>}
+                </div>
+                {j.assetIds?.some((id) =>
+                  state.assets.some((a) => a.id === id),
+                ) && (
+                  <StudioButton
+                    className="secondary"
+                    onClick={() => {
+                      const a = j.assetIds
+                        .map((id) => state.assets.find((a) => a.id === id))
+                        .find(Boolean);
+                      if (a) {
+                        setSelected(a);
+                        setShowHistory(false);
                       }
-                    >
-                      Use as reusable avatar
-                    </button>
-                    <button
-                      className="secondary"
-                      onClick={() =>
-                        act("share", async () => {
-                          const link = new URL(selected.url, location.origin)
-                            .href;
-                          if (navigator.clipboard?.writeText)
-                            await navigator.clipboard.writeText(link);
-                          else
-                            window.prompt(
-                              "Copy this workspace image link",
-                              link,
-                            );
-                          setNotice({
-                            text: "Workspace image link ready. The recipient needs access to this workspace.",
-                          });
-                        })
-                      }
-                    >
-                      Copy image link
-                    </button>
-                    <button
-                      className="secondary"
-                      onClick={() => {
-                        const message = window.prompt(
-                          "Describe the image issue (saved for the workspace owner; not sent to a provider).",
-                        );
-                        if (message?.trim())
-                          act("report", async () => {
-                            await api("/reports", {
-                              method: "POST",
-                              body: { assetId: selected.id, message },
-                            });
-                            await refresh();
-                            setNotice({
-                              text: "Issue saved. Find it under Help → Workspace image issues.",
-                            });
-                          });
-                      }}
-                    >
-                      Report image issue
-                    </button>
-                    <button
-                      className="secondary"
-                      onClick={() => {
-                        setPackSource(selected);
-                        setSelected(null);
-                        go("techpack");
-                      }}
-                    >
-                      <FileText size={16} /> Make a tech pack
-                    </button>
-                    <button
-                      className="secondary"
-                      onClick={() => {
-                        studio(
-                          "campaign",
-                          SHOT_PROMPTS.campaign[
-                            backgroundOnly ? "protected" : "creative"
-                          ],
-                          selected,
-                        );
-                        setSelected(null);
-                      }}
-                    >
-                      <Image size={16} /> Create campaign
-                    </button>
-                    <button
-                      className="secondary"
-                      onClick={() => {
-                        studio(
-                          "catalog",
-                          SHOT_PROMPTS.catalog[
-                            backgroundOnly ? "protected" : "creative"
-                          ],
-                          selected,
-                        );
-                        setSelected(null);
-                      }}
-                    >
-                      <Shirt size={16} /> E-commerce shot
-                    </button>
-                    <button
-                      className="secondary"
-                      onClick={() => {
-                        setShareTarget({ type: "asset", id: selected.id });
-                        setSelected(null);
-                      }}
-                    >
-                      <ArrowUpRight size={16} /> Share snapshot
-                    </button>
-                    {selected.vectorUrl && (
-                      <a
-                        className="secondary button-link"
-                        href={selected.vectorUrl}
-                        download={`${selected.id}.svg`}
-                      >
-                        <Download size={16} /> Download editable SVG
-                      </a>
-                    )}
-                    <a
-                      className="secondary button-link"
-                      href={selected.url}
-                      download={`${selected.title.replace(/[^a-z0-9]/gi, "-")}.png`}
-                    >
-                      <Download size={16} /> Download image
-                    </a>
-                    <button
-                      className="secondary"
-                      onClick={() =>
-                        patch(selected, { favorite: !selected.favorite })
-                      }
-                    >
-                      <Heart
-                        size={16}
-                        fill={selected.favorite ? "currentColor" : "none"}
-                      />
-                      {selected.favorite ? "Favorited" : "Add favorite"}
-                    </button>
-                    <label>
-                      Add to collection
-                      <select
-                        value={selected.collectionId || ""}
-                        onChange={(e) =>
-                          patch(selected, {
-                            collectionId: e.target.value || null,
-                          })
-                        }
-                      >
-                        <option value="">Unfiled</option>
-                        {state.collections.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <button
-                      className="text-button danger"
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            "Remove this asset from the workspace? Saved tech pack text is kept.",
-                          )
-                        )
-                          act("delete", async () => {
-                            await api("/assets/" + selected.id, {
-                              method: "DELETE",
-                            });
-                            setSelected(null);
-                            await refresh();
-                          });
-                      }}
-                    >
-                      <Trash2 size={14} /> Delete from workspace
-                    </button>
-                  </>
+                    }}
+                  >
+                    Open
+                  </StudioButton>
                 )}
               </div>
+            ))
+          ) : (
+            <div className="empty-state">
+              <Clock size={30} />
+              <h3>A fresh start.</h3>
+              <p>Your generation history will appear here.</p>
             </div>
-          </section>
-        </div>
+          )}
+        </StudioModal>
+      )}
+      {selected && (
+        <StudioModal
+          label="Asset detail"
+          className="modal asset-modal"
+          onClose={() => setSelected(null)}
+        >
+          <div className="asset-preview">
+            {editPaint ? (
+              <canvas
+                ref={canvas}
+                onPointerDown={(e) => {
+                  painting.current = true;
+                  last.current = null;
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  paint(e);
+                }}
+                onPointerMove={paint}
+                onPointerUp={() => {
+                  painting.current = false;
+                  last.current = null;
+                }}
+                onPointerCancel={() => {
+                  painting.current = false;
+                  last.current = null;
+                }}
+              />
+            ) : (
+              <RotationViewer key={selected.id} asset={selected} />
+            )}
+          </div>
+          <div className="asset-detail">
+            <div className="modal-heading">
+              <span className="eyebrow">
+                {MODES[selected.mode]?.name || "REFERENCE"}
+              </span>
+              <StudioButton
+                className="icon-button"
+                aria-label="Close asset"
+                onClick={() => setSelected(null)}
+              >
+                <X size={19} />
+              </StudioButton>
+            </div>
+            <h2>{selected.title}</h2>
+            <p className="muted">
+              {date(selected.createdAt)} · Saved in your workspace
+            </p>
+            {selected.backgroundOnly && (
+              <p className="info-note">
+                Background-only edit · original subject pixels retained inside
+                the cutout. Pose and garment are not regenerated.
+              </p>
+            )}
+            <label>
+              Design notes
+              <StudioTextarea rows={4} value={selected.prompt} readOnly />
+            </label>
+            <RevisionTrail
+              asset={selected}
+              assets={state.assets}
+              onSelect={(asset) => {
+                setSelected(asset);
+                setEditPaint(false);
+              }}
+            />
+            <div className="detail-actions">
+              {editPaint ? (
+                <>
+                  <label>
+                    Annotation color
+                    <StudioColorPicker
+                      label="Annotation color"
+                      value={paintColor}
+                      onValueChange={(nextValue) => setPaintColor(nextValue)}
+                    />
+                  </label>
+                  <StudioButton
+                    className="primary"
+                    disabled={!!busy}
+                    onClick={usePaint}
+                  >
+                    Use marked-up reference <ArrowRight size={15} />
+                  </StudioButton>
+                  <StudioButton className="secondary" onClick={startPaint}>
+                    <RotateCcw size={15} /> Clear marks
+                  </StudioButton>
+                  <StudioButton
+                    className="text-button"
+                    onClick={() => setEditPaint(false)}
+                  >
+                    Cancel annotation
+                  </StudioButton>
+                </>
+              ) : (
+                <>
+                  <StudioButton
+                    className="primary"
+                    onClick={() => {
+                      studio("mockup", "", selected);
+                      setSelected(null);
+                    }}
+                  >
+                    Use as reference <ArrowRight size={16} />
+                  </StudioButton>
+                  <StudioButton className="secondary" onClick={startPaint}>
+                    <Brush size={16} /> Annotate & edit
+                  </StudioButton>
+                  <StudioButton
+                    className="secondary"
+                    onClick={() => {
+                      setComposer(selected);
+                      setSelected(null);
+                    }}
+                  >
+                    Place graphics & text
+                  </StudioButton>
+                  <StudioButton
+                    className="secondary"
+                    onClick={() => {
+                      studio(
+                        "multiview",
+                        "Generate the four standard angles of this exact garment.",
+                        selected,
+                      );
+                      setSelected(null);
+                    }}
+                  >
+                    Create rotation views
+                  </StudioButton>
+                  <StudioButton
+                    className="secondary"
+                    onClick={() => {
+                      studio(
+                        "campaign",
+                        "Dress the model in the garment reference, keeping the original scene.",
+                        selected,
+                      );
+                      setOperation("change-outfit");
+                      setBackgroundOnly(false);
+                      setSelected(null);
+                    }}
+                  >
+                    Change outfit
+                  </StudioButton>
+                  <StudioButton
+                    className="secondary"
+                    onClick={() => {
+                      studio(
+                        "campaign",
+                        "Use the avatar reference for the model, retaining this outfit and scene.",
+                        selected,
+                      );
+                      setOperation("change-avatar");
+                      setBackgroundOnly(false);
+                      setSelected(null);
+                    }}
+                  >
+                    Change avatar
+                  </StudioButton>
+                  <StudioButton
+                    className="secondary"
+                    onClick={() =>
+                      act("avatar", async () => {
+                        await api("/assets/" + selected.id, {
+                          method: "PATCH",
+                          body: { kind: "avatar" },
+                        });
+                        setReferences((r) => ({ ...r, avatar: selected.id }));
+                        setMode("campaign");
+                        setOperation("create");
+                        setOnModel(false);
+                        setBackgroundOnly(false);
+                        setPrompt(
+                          "Create an editorial image using this avatar's appearance and the described garment.",
+                        );
+                        setSelected(null);
+                        go("studio");
+                        await refresh();
+                        setNotice({
+                          text: "Avatar saved for reuse. Choose a garment or describe the outfit.",
+                        });
+                      })
+                    }
+                  >
+                    Use as reusable avatar
+                  </StudioButton>
+                  <StudioButton
+                    className="secondary"
+                    onClick={() =>
+                      act("share", async () => {
+                        const link = new URL(selected.url, location.origin)
+                          .href;
+                        if (navigator.clipboard?.writeText)
+                          await navigator.clipboard.writeText(link);
+                        else
+                          await requestText(
+                            "Copy this workspace image link",
+                            link,
+                          );
+                        setNotice({
+                          text: "Workspace image link ready. The recipient needs access to this workspace.",
+                        });
+                      })
+                    }
+                  >
+                    Copy image link
+                  </StudioButton>
+                  <StudioButton
+                    className="secondary"
+                    onClick={async () => {
+                      const message = await requestText(
+                        "Describe the image issue (saved for the workspace owner; not sent to a provider).",
+                      );
+                      if (message?.trim())
+                        act("report", async () => {
+                          await api("/reports", {
+                            method: "POST",
+                            body: { assetId: selected.id, message },
+                          });
+                          await refresh();
+                          setNotice({
+                            text: "Issue saved. Find it under Help → Workspace image issues.",
+                          });
+                        });
+                    }}
+                  >
+                    Report image issue
+                  </StudioButton>
+                  <StudioButton
+                    className="secondary"
+                    onClick={() => {
+                      setPackSource(selected);
+                      setSelected(null);
+                      go("techpack");
+                    }}
+                  >
+                    <FileText size={16} /> Make a tech pack
+                  </StudioButton>
+                  <StudioButton
+                    className="secondary"
+                    onClick={() => {
+                      studio(
+                        "campaign",
+                        SHOT_PROMPTS.campaign[
+                          backgroundOnly ? "protected" : "creative"
+                        ],
+                        selected,
+                      );
+                      setSelected(null);
+                    }}
+                  >
+                    <Image size={16} /> Create campaign
+                  </StudioButton>
+                  <StudioButton
+                    className="secondary"
+                    onClick={() => {
+                      studio(
+                        "catalog",
+                        SHOT_PROMPTS.catalog[
+                          backgroundOnly ? "protected" : "creative"
+                        ],
+                        selected,
+                      );
+                      setSelected(null);
+                    }}
+                  >
+                    <Shirt size={16} /> E-commerce shot
+                  </StudioButton>
+                  <StudioButton
+                    className="secondary"
+                    onClick={() => {
+                      setShareTarget({ type: "asset", id: selected.id });
+                      setSelected(null);
+                    }}
+                  >
+                    <ArrowUpRight size={16} /> Share snapshot
+                  </StudioButton>
+                  {selected.vectorUrl && (
+                    <a
+                      className="secondary button-link"
+                      href={selected.vectorUrl}
+                      download={`${selected.id}.svg`}
+                    >
+                      <Download size={16} /> Download editable SVG
+                    </a>
+                  )}
+                  <a
+                    className="secondary button-link"
+                    href={selected.url}
+                    download={`${selected.title.replace(/[^a-z0-9]/gi, "-")}.png`}
+                  >
+                    <Download size={16} /> Download image
+                  </a>
+                  <StudioButton
+                    className="secondary"
+                    onClick={() =>
+                      patch(selected, { favorite: !selected.favorite })
+                    }
+                  >
+                    <Heart
+                      size={16}
+                      fill={selected.favorite ? "currentColor" : "none"}
+                    />
+                    {selected.favorite ? "Favorited" : "Add favorite"}
+                  </StudioButton>
+                  <label>
+                    Add to collection
+                    <StudioSelect
+                      label="Add to collection"
+                      value={selected.collectionId || ""}
+                      onValueChange={(nextValue) =>
+                        patch(selected, {
+                          collectionId: nextValue || null,
+                        })
+                      }
+                    >
+                      <option value="">Unfiled</option>
+                      {state.collections.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </StudioSelect>
+                  </label>
+                  <StudioButton
+                    data-agent-confirm="Removes saved studio content"
+                    className="text-button danger"
+                    onClick={async () => {
+                      if (
+                        await confirmAction(
+                          "Remove this asset from the workspace? Saved tech pack text is kept.",
+                        )
+                      )
+                        act("delete", async () => {
+                          await api("/assets/" + selected.id, {
+                            method: "DELETE",
+                          });
+                          setSelected(null);
+                          await refresh();
+                        });
+                    }}
+                  >
+                    <Trash2 size={14} /> Delete from workspace
+                  </StudioButton>
+                </>
+              )}
+            </div>
+          </div>
+        </StudioModal>
       )}
       {tutorial && (
         <TutorialModal
@@ -2555,11 +2454,9 @@ function App({ account, initialState }) {
         />
       )}
       {accountRecoveryCode && (
-        <div
-          className="recovery-gate"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Save account recovery code"
+        <StudioModal
+          label="Save account recovery code"
+          className="modal small-modal"
         >
           <RecoveryCode
             value={accountRecoveryCode}
@@ -2568,7 +2465,7 @@ function App({ account, initialState }) {
               location.reload();
             }}
           />
-        </div>
+        </StudioModal>
       )}
       {sessionChanged && (
         <section className="session-notice no-print" role="alert">
@@ -2577,7 +2474,7 @@ function App({ account, initialState }) {
             This tab keeps your current work, but cannot save to another
             workspace. Export unsaved edits before reloading.
           </p>
-          <button
+          <StudioButton
             className="primary"
             onClick={() => {
               location.hash = "account";
@@ -2585,7 +2482,7 @@ function App({ account, initialState }) {
             }}
           >
             Reload studio
-          </button>
+          </StudioButton>
         </section>
       )}
     </>
@@ -2618,34 +2515,36 @@ function SettingsForm({ profile, busy, onSave }) {
       <div className="select-grid">
         <label>
           Your name
-          <input
+          <StudioInput
             value={form.name}
             maxLength={100}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            onValueChange={(nextValue) => setForm({ ...form, name: nextValue })}
           />
         </label>
         <label>
           Brand name
-          <input
+          <StudioInput
             value={form.brand}
             maxLength={100}
-            onChange={(e) => setForm({ ...form, brand: e.target.value })}
+            onValueChange={(nextValue) =>
+              setForm({ ...form, brand: nextValue })
+            }
           />
         </label>
       </div>
       <label className="stack-label">
         Brand notes
-        <textarea
+        <StudioTextarea
           rows={4}
           value={form.notes}
           maxLength={1500}
-          onChange={(e) => setForm({ ...form, notes: e.target.value })}
+          onValueChange={(nextValue) => setForm({ ...form, notes: nextValue })}
           placeholder="Your aesthetic, materials, point of view… included in tech pack drafts."
         />
       </label>
-      <button className="primary" disabled={!!busy}>
+      <StudioButton type="submit" className="primary" disabled={!!busy}>
         <Check size={16} /> Save studio profile
-      </button>
+      </StudioButton>
     </form>
   );
 }
@@ -2653,7 +2552,11 @@ function PackList({ packs, open, create }) {
   return packs.length ? (
     <div className="collection-grid">
       {packs.map((p) => (
-        <button className="collection-card" key={p.id} onClick={() => open(p)}>
+        <StudioButton
+          className="collection-card"
+          key={p.id}
+          onClick={() => open(p)}
+        >
           <FileText size={28} />
           <h3>{p.title}</h3>
           <p>
@@ -2662,7 +2565,7 @@ function PackList({ packs, open, create }) {
           <span className="text-button">
             Open draft <ArrowRight size={14} />
           </span>
-        </button>
+        </StudioButton>
       ))}
     </div>
   ) : (
@@ -2670,9 +2573,9 @@ function PackList({ packs, open, create }) {
       <FileText size={30} />
       <h2>Your design has a story to tell.</h2>
       <p>Turn a garment image into your first production draft.</p>
-      <button className="primary" onClick={create}>
+      <StudioButton className="primary" onClick={create}>
         Build a tech pack <ArrowRight size={16} />
-      </button>
+      </StudioButton>
     </div>
   );
 }
@@ -2701,12 +2604,17 @@ function Boot() {
         <h1>Bloom</h1>
         <p>{error || "Opening your studio…"}</p>
         {error && (
-          <button className="primary" onClick={() => location.reload()}>
+          <StudioButton className="primary" onClick={() => location.reload()}>
             Try again
-          </button>
+          </StudioButton>
         )}
       </div>
     );
   return <App account={initialState.account} initialState={initialState} />;
 }
-createRoot(document.getElementById("root")).render(<Boot />);
+createRoot(document.getElementById("root")).render(
+  <TooltipProvider>
+    <Boot />
+    <StudioDialogHost />
+  </TooltipProvider>,
+);

@@ -1,4 +1,12 @@
+import { StudioSelect } from "./studio-controls";
+import { Button as StudioButton } from "@ui-sdk/react/button";
+import { Textarea as StudioTextarea } from "@ui-sdk/react/textarea";
 import React, { useState } from "react";
+import {
+  Artifact,
+  ArtifactHeader,
+  ArtifactTitle,
+} from "./components/ai-elements/artifact";
 import {
   Upload,
   ArrowRight,
@@ -103,19 +111,20 @@ export function VectorSketchPanel({
           light background. Check all construction details against the original.
         </p>
         <label htmlFor="vector-source">Source photo</label>
-        <select
+        <StudioSelect
+          label="Source photo"
           id="vector-source"
           value={sourceId}
-          onChange={(e) => setSourceId(e.target.value)}
+          onValueChange={(nextValue) => setSourceId(nextValue)}
           disabled={!!busy}
         >
           <option value="">Choose a saved garment image</option>
           {assets.map((a) => (
-            <option key={a.id} value={a.id}>
+            <option key={a.id} value={a.id} data-preview={a.url}>
               {a.title}
             </option>
           ))}
-        </select>
+        </StudioSelect>
         <label className="secondary vector-upload">
           <Upload size={15} /> Upload garment photo
           <input
@@ -138,34 +147,36 @@ export function VectorSketchPanel({
         <label htmlFor="vector-source-views">
           What does the source photo show?
         </label>
-        <select
+        <StudioSelect
+          label="What does the source photo show?"
           id="vector-source-views"
           value={backId ? "front" : sourceViews}
-          onChange={(e) => setSourceViews(e.target.value)}
+          onValueChange={(nextValue) => setSourceViews(nextValue)}
           disabled={!!busy || !!backId}
         >
           <option value="front-back">Front and back together</option>
           <option value="front">Front only</option>
           <option value="back">Back only</option>
-        </select>
+        </StudioSelect>
         <label htmlFor="vector-back">
           Separate back photo <span className="optional">optional</span>
         </label>
-        <select
+        <StudioSelect
+          label="Separate back photo"
           id="vector-back"
           value={backId}
-          onChange={(e) => setBackId(e.target.value)}
+          onValueChange={(nextValue) => setBackId(nextValue)}
           disabled={!!busy}
         >
           <option value="">No separate back photo</option>
           {assets
             .filter((a) => a.id !== sourceId)
             .map((a) => (
-              <option key={a.id} value={a.id}>
+              <option key={a.id} value={a.id} data-preview={a.url}>
                 {a.title}
               </option>
             ))}
-        </select>
+        </StudioSelect>
         <label className="secondary vector-upload">
           <Upload size={15} /> Upload back photo
           <input
@@ -185,12 +196,12 @@ export function VectorSketchPanel({
         <label htmlFor="vector-notes">
           Construction notes <span className="optional">optional</span>
         </label>
-        <textarea
+        <StudioTextarea
           id="vector-notes"
           rows={3}
           maxLength={1200}
           value={notes}
-          onChange={(e) => setNotes(e.target.value)}
+          onValueChange={(nextValue) => setNotes(nextValue)}
           placeholder="Details to preserve or confirmed construction specifications…"
           disabled={!!busy}
         />
@@ -198,9 +209,10 @@ export function VectorSketchPanel({
           <span>Both SVGs + PNG previews</span>
           <strong>${reservation.toFixed(2)} reservation</strong>
         </div>
-        <button
+        <StudioButton
           className="primary full"
           onClick={convert}
+          data-agent-confirm="Reserves $0.20 of the Anthropic allowance to convert this garment"
           disabled={
             !source || !providers.claude || !!busy || overBudget || mismatch
           }
@@ -214,26 +226,26 @@ export function VectorSketchPanel({
             ? "Drawing your garment…"
             : "Convert to vector sketches"}
           <ArrowRight size={16} />
-        </button>
+        </StudioButton>
         <p className="info-note" role="status">
           {!providers.claude
-            ? "Photo conversion is unavailable until Claude is configured. Saved vectors remain downloadable."
+            ? "Photo conversion isn’t available right now. You can still download your saved vector sketches."
             : overBudget
-              ? "Not enough API allowance for this conversion. Ask the studio owner."
+              ? "Not enough AI allowance for this conversion. Ask the studio owner."
               : mismatch
                 ? "Choose a different back photo or clear it to use the combined-view photo."
-                : "One Claude vision call; no fal image generation. No automatic paid retries. AI redraws can miss details—check against the photograph."}
+                : "Uses Anthropic only. No automatic retries. AI redraws can miss details—check against your photograph."}
         </p>
       </section>
-      <section
+      <Artifact
         className="output-panel vector-results"
         aria-label="Vector sketch results"
         aria-live="polite"
       >
-        <div className="panel-heading">
-          <span>02 / BEFORE & AFTER</span>
+        <ArtifactHeader className="panel-heading">
+          <ArtifactTitle>02 / BEFORE & AFTER</ArtifactTitle>
           <span>SVG + PNG</span>
-        </div>
+        </ArtifactHeader>
         {results.length ? (
           <>
             <h2>Latest saved conversion</h2>
@@ -297,7 +309,7 @@ export function VectorSketchPanel({
             </p>
           </div>
         )}
-      </section>
+      </Artifact>
     </div>
   );
 }

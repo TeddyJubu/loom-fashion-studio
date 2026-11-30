@@ -1,3 +1,13 @@
+import { confirmAction, StudioModal } from "./studio-dialogs";
+import {
+  StudioSelect,
+  StudioCheckbox,
+  StudioDisclosure,
+} from "./studio-controls";
+import { Card } from "./components/ui/card";
+import { Button as StudioButton } from "@ui-sdk/react/button";
+import { Textarea as StudioTextarea } from "@ui-sdk/react/textarea";
+import { Input as StudioInput } from "@ui-sdk/react/input";
 import React, { useState, useEffect, useRef } from "react";
 import {
   Search,
@@ -20,6 +30,7 @@ import { ProviderBudgets } from "./provider-budgets.jsx";
 
 const money = (n) => `$${Number(n || 0).toFixed(2)}`;
 const date = (value) => new Date(value).toLocaleDateString();
+const imageCount = (count) => `${count} image${count === 1 ? "" : "s"}`;
 function saveBlob(blob, name) {
   const url = URL.createObjectURL(blob),
     a = document.createElement("a");
@@ -114,61 +125,61 @@ export function LibraryPage({ api, onUse, onSaved }) {
       <div className="filter-bar workspace-filters">
         <label className="search-field">
           <Search size={16} />
-          <input
+          <StudioInput
             aria-label="Search library"
             placeholder="Search the library"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onValueChange={(nextValue) => setQuery(nextValue)}
           />
         </label>
-        <select
+        <StudioSelect
           aria-label="Library shelf"
           value={shelf}
-          onChange={(e) => setShelf(e.target.value)}
+          onValueChange={(nextValue) => setShelf(nextValue)}
         >
           <option value="all">All resources</option>
           <option value="favorites">Favorites</option>
           <option value="owned">My resources</option>
-        </select>
+        </StudioSelect>
         {category !== "brushes" && (
-          <select
+          <StudioSelect
             aria-label="Image download format"
             value={downloadFormat}
-            onChange={(e) => setDownloadFormat(e.target.value)}
+            onValueChange={(nextValue) => setDownloadFormat(nextValue)}
           >
             <option value="png">PNG images</option>
             <option value="svg">SVG vectors</option>
-          </select>
+          </StudioSelect>
         )}
       </div>
       <div className="mode-tabs compact-tabs">
-        <button
+        <StudioButton
           className={category === "all" ? "active" : ""}
           onClick={() => setCategory("all")}
         >
           All
-        </button>
+        </StudioButton>
         {Object.entries(LIBRARY_CATEGORIES).map(([id, title]) => (
-          <button
+          <StudioButton
             key={id}
             className={category === id ? "active" : ""}
             onClick={() => setCategory(id)}
           >
             {title}
-          </button>
+          </StudioButton>
         ))}
       </div>
       <Status task={task} />
       <div className="resource-grid">
         {items.map((i) => (
-          <article className="resource-card" key={i.id}>
+          <Card className="resource-card gap-0 p-0" key={i.id}>
             <div className="resource-preview">
               <img
                 src={`/api/library/${i.id}/image`}
                 alt={i.alt || i.title}
                 loading="lazy"
               />
-              <button
+              <StudioButton
                 className="icon-button resource-favorite"
                 aria-label={`${data.favorites.includes(i.id) ? "Unfavorite" : "Favorite"} ${i.title}`}
                 disabled={task.busy}
@@ -186,7 +197,7 @@ export function LibraryPage({ api, onUse, onSaved }) {
                   size={17}
                   fill={data.favorites.includes(i.id) ? "currentColor" : "none"}
                 />
-              </button>
+              </StudioButton>
             </div>
             <div className="resource-info">
               <small>
@@ -211,7 +222,7 @@ export function LibraryPage({ api, onUse, onSaved }) {
                 </p>
               )}
               <div className="inline-actions">
-                <button
+                <StudioButton
                   className="primary"
                   disabled={task.busy}
                   onClick={() =>
@@ -222,8 +233,8 @@ export function LibraryPage({ api, onUse, onSaved }) {
                   }
                 >
                   Use reference
-                </button>
-                <button
+                </StudioButton>
+                <StudioButton
                   className="secondary"
                   disabled={task.busy}
                   onClick={() =>
@@ -241,10 +252,10 @@ export function LibraryPage({ api, onUse, onSaved }) {
                 >
                   <Download size={15} />{" "}
                   {data.owned.includes(i.id) ? "Download again" : "Get free"}
-                </button>
+                </StudioButton>
               </div>
             </div>
-          </article>
+          </Card>
         ))}
       </div>
       {!items.length && !task.busy && (
@@ -252,7 +263,7 @@ export function LibraryPage({ api, onUse, onSaved }) {
           <BookOpen />
           <h2>No matching resources.</h2>
           <p>Try another search or shelf.</p>
-          <button
+          <StudioButton
             className="secondary"
             onClick={() => {
               setQuery("");
@@ -261,7 +272,7 @@ export function LibraryPage({ api, onUse, onSaved }) {
             }}
           >
             Clear filters
-          </button>
+          </StudioButton>
         </div>
       )}
       <p className="info-note">
@@ -276,81 +287,68 @@ export function LibraryPage({ api, onUse, onSaved }) {
 export function ShareDialog({ target, api, onClose, onRefresh }) {
   const [link, setLink] = useState(""),
     task = useAction();
-  useEffect(() => {
-    const key = (e) => {
-      if (e.key === "Escape" && !task.busy) onClose();
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, [task.busy]);
+
   return (
-    <div className="modal-backdrop">
-      <section
-        className="modal small-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="share-heading"
-      >
-        <div className="modal-heading">
-          <h2 id="share-heading">Share a read-only copy</h2>
-          <button
-            className="icon-button"
-            aria-label="Close share dialog"
-            onClick={onClose}
-          >
-            <X />
-          </button>
-        </div>
-        <p>
-          Anyone with the link and access to this app can view the snapshot for
-          seven days. You can revoke it in My work → Links. Factory brief and
-          account details are excluded.
-        </p>
-        {link ? (
-          <>
-            <label className="stack-label">
-              Share link
-              <input
-                aria-label="Share link"
-                value={link}
-                readOnly
-                onFocus={(e) => e.target.select()}
-              />
-            </label>
-            <button
-              className="primary"
-              onClick={() =>
-                task.run(async () => {
-                  await navigator.clipboard.writeText(link);
-                }, "Link copied.")
-              }
-            >
-              Copy link
-            </button>
-          </>
-        ) : (
-          <button
+    <StudioModal
+      label="Share a read-only copy"
+      className="modal small-modal"
+      onClose={onClose}
+    >
+      <div className="modal-heading">
+        <h2 id="share-heading">Share a read-only copy</h2>
+        <StudioButton
+          className="icon-button"
+          aria-label="Close share dialog"
+          onClick={onClose}
+        >
+          <X />
+        </StudioButton>
+      </div>
+      <p>
+        Anyone with the link and access to this app can view the snapshot for
+        seven days. You can revoke it in My work → Links. Factory brief and
+        account details are excluded.
+      </p>
+      {link ? (
+        <>
+          <label className="stack-label">
+            Share link
+            <StudioInput
+              aria-label="Share link"
+              value={link}
+              readOnly
+              onFocus={(e) => e.target.select()}
+            />
+          </label>
+          <StudioButton
             className="primary"
-            disabled={task.busy}
             onClick={() =>
               task.run(async () => {
-                const result = await post(api, "/shares", target);
-                setLink(location.origin + result.path);
-                await onRefresh();
-              })
+                await navigator.clipboard.writeText(link);
+              }, "Link copied.")
             }
           >
-            {task.busy ? (
-              <LoaderCircle className="spin" />
-            ) : (
-              <Share2 size={16} />
-            )}{" "}
-            Create link
-          </button>
-        )}
-        <Status task={task} />
-      </section>
-    </div>
+            Copy link
+          </StudioButton>
+        </>
+      ) : (
+        <StudioButton
+          className="primary"
+          disabled={task.busy}
+          onClick={() =>
+            task.run(async () => {
+              const result = await post(api, "/shares", target);
+              setLink(location.origin + result.path);
+              await onRefresh();
+            })
+          }
+        >
+          {task.busy ? <LoaderCircle className="spin" /> : <Share2 size={16} />}{" "}
+          Create link
+        </StudioButton>
+      )}
+      <Status task={task} />
+    </StudioModal>
   );
 }
 
@@ -390,7 +388,7 @@ export function SharedView({ token, api }) {
             ))}
           </div>
           {data.sections?.map((s, i) => (
-            <section className="panel" key={i}>
+            <Card className="panel gap-0 p-6" key={i}>
               <h2>{s.title}</h2>
               <p className="preserve-lines">{s.content}</p>
               {s.table && (
@@ -428,7 +426,7 @@ export function SharedView({ token, api }) {
                     </figure>
                   ),
               )}
-            </section>
+            </Card>
           ))}
         </>
       )}
@@ -500,9 +498,9 @@ export function WorkspaceGallery({
     task.run(async () => {
       if (
         action === "archive" &&
-        !confirm(
+        !(await confirmAction(
           `Archive ${selected.length} selected images? Saved packs keep their images.`,
-        )
+        ))
       )
         return;
       await post(api, "/assets/bulk", { ids: selected, action, collectionId });
@@ -523,22 +521,22 @@ export function WorkspaceGallery({
         description="Your images, collections and production drafts."
       >
         <div className="inline-actions">
-          <button className="secondary" onClick={onUpload}>
+          <StudioButton className="secondary" onClick={onUpload}>
             Upload
-          </button>
-          <button className="primary" onClick={onCreate}>
+          </StudioButton>
+          <StudioButton className="primary" onClick={onCreate}>
             <Plus size={16} /> Create
-          </button>
+          </StudioButton>
         </div>
       </Intro>
       <div className="workspace-filters">
         <label className="search-field">
           <Search size={16} />
-          <input
+          <StudioInput
             aria-label="Search my work"
             placeholder="Search your work"
             value={query}
-            onChange={(e) => onQueryChange(e.target.value)}
+            onValueChange={(nextValue) => onQueryChange(nextValue)}
           />
         </label>
       </div>
@@ -551,13 +549,13 @@ export function WorkspaceGallery({
           ["techpacks", "Tech packs"],
           ["shares", "Links"],
         ].map(([id, title]) => (
-          <button
+          <StudioButton
             key={id}
             className={tab === id ? "active" : ""}
             onClick={() => setTab(id)}
           >
             {title}
-          </button>
+          </StudioButton>
         ))}
       </div>
       <Status task={task} />
@@ -584,19 +582,23 @@ export function WorkspaceGallery({
               );
             }}
           >
-            <input
+            <StudioInput
               aria-label="Collection name"
               placeholder="Collection name"
               maxLength={80}
               required
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onValueChange={(nextValue) => setName(nextValue)}
             />
-            <button className="primary" disabled={task.busy}>
+            <StudioButton
+              type="submit"
+              className="primary"
+              disabled={task.busy}
+            >
               {editing ? "Save name" : "New collection"}
-            </button>
+            </StudioButton>
             {editing && (
-              <button
+              <StudioButton
                 className="secondary"
                 type="button"
                 onClick={() => {
@@ -605,13 +607,13 @@ export function WorkspaceGallery({
                 }}
               >
                 Cancel
-              </button>
+              </StudioButton>
             )}
           </form>
           <div className="collection-grid">
             {matchingCollections.map((c) => (
-              <article className="panel collection-tile" key={c.id}>
-                <button
+              <Card className="panel collection-tile gap-0 p-6" key={c.id}>
+                <StudioButton
                   className="collection-open"
                   onClick={() => {
                     setCollection(c.id);
@@ -621,12 +623,14 @@ export function WorkspaceGallery({
                 >
                   <h2>{c.name}</h2>
                   <p>
-                    {state.assets.filter((a) => a.collectionId === c.id).length}{" "}
-                    images
+                    {imageCount(
+                      state.assets.filter((a) => a.collectionId === c.id)
+                        .length,
+                    )}
                   </p>
-                </button>
+                </StudioButton>
                 <div className="inline-actions">
-                  <button
+                  <StudioButton
                     className="secondary"
                     onClick={() => {
                       setEditing(c.id);
@@ -634,23 +638,23 @@ export function WorkspaceGallery({
                     }}
                   >
                     Rename
-                  </button>
-                  <button
+                  </StudioButton>
+                  <StudioButton
                     className="icon-button"
                     aria-label={`Share ${c.name}`}
                     onClick={() => onShare({ type: "collection", id: c.id })}
                   >
                     <Share2 size={16} />
-                  </button>
-                  <button
+                  </StudioButton>
+                  <StudioButton
                     className="icon-button"
                     disabled={collections.indexOf(c) === 0 || task.busy}
                     aria-label={`Move ${c.name} up`}
                     onClick={() => reorder(collections.indexOf(c), -1)}
                   >
                     <ArrowUp size={16} />
-                  </button>
-                  <button
+                  </StudioButton>
+                  <StudioButton
                     className="icon-button"
                     disabled={
                       collections.indexOf(c) === collections.length - 1 ||
@@ -660,17 +664,18 @@ export function WorkspaceGallery({
                     onClick={() => reorder(collections.indexOf(c), 1)}
                   >
                     <ArrowDown size={16} />
-                  </button>
-                  <button
+                  </StudioButton>
+                  <StudioButton
+                    data-agent-confirm="Removes saved studio content"
                     className="icon-button"
                     aria-label={`Delete ${c.name}`}
                     disabled={task.busy}
                     onClick={() =>
                       task.run(async () => {
                         if (
-                          !confirm(
+                          !(await confirmAction(
                             "Delete this collection? Its images will remain in My work.",
-                          )
+                          ))
                         )
                           return;
                         await api(`/collections/${c.id}`, {
@@ -682,9 +687,9 @@ export function WorkspaceGallery({
                     }
                   >
                     <Trash2 size={16} />
-                  </button>
+                  </StudioButton>
                 </div>
-              </article>
+              </Card>
             ))}
             {!matchingCollections.length && (
               <div className="empty-state">
@@ -694,12 +699,12 @@ export function WorkspaceGallery({
                     : "No collections yet. Create one above."}
                 </p>
                 {query && (
-                  <button
+                  <StudioButton
                     className="secondary"
                     onClick={() => onQueryChange("")}
                   >
                     Clear search
-                  </button>
+                  </StudioButton>
                 )}
               </div>
             )}
@@ -708,20 +713,23 @@ export function WorkspaceGallery({
       ) : tab === "techpacks" ? (
         <div className="collection-grid">
           {matchingPacks.map((p) => (
-            <article className="panel" key={p.id}>
-              <button className="collection-open" onClick={() => onOpenPack(p)}>
+            <Card className="panel gap-0 p-6" key={p.id}>
+              <StudioButton
+                className="collection-open"
+                onClick={() => onOpenPack(p)}
+              >
                 <h2>{p.title}</h2>
                 <p>
                   {p.sections.length} sections · {date(p.createdAt)}
                 </p>
-              </button>
-              <button
+              </StudioButton>
+              <StudioButton
                 className="text-button"
                 onClick={() => onShare({ type: "pack", id: p.id })}
               >
                 <Share2 size={15} /> Share snapshot
-              </button>
-            </article>
+              </StudioButton>
+            </Card>
           ))}
           {!matchingPacks.length && (
             <div className="empty-state">
@@ -731,15 +739,18 @@ export function WorkspaceGallery({
                   : "No packs yet. Start one in Tech packs."}
               </p>
               {query && (
-                <button className="secondary" onClick={() => onQueryChange("")}>
+                <StudioButton
+                  className="secondary"
+                  onClick={() => onQueryChange("")}
+                >
                   Clear search
-                </button>
+                </StudioButton>
               )}
             </div>
           )}
         </div>
       ) : tab === "shares" ? (
-        <section className="panel">
+        <Card className="panel gap-0 p-6">
           <h2>Shared snapshots</h2>
           <p>
             Links expire after seven days. Create a new snapshot to share later
@@ -758,7 +769,7 @@ export function WorkspaceGallery({
                         : `Active until ${date(s.expiresAt)}`}
                   </small>
                 </span>
-                <button
+                <StudioButton
                   className="secondary"
                   disabled={s.revoked || task.busy}
                   onClick={() =>
@@ -769,7 +780,7 @@ export function WorkspaceGallery({
                   }
                 >
                   Revoke
-                </button>
+                </StudioButton>
               </article>
             ))
           ) : (
@@ -778,14 +789,14 @@ export function WorkspaceGallery({
               snapshot.
             </p>
           )}
-        </section>
+        </Card>
       ) : (
         <>
           <div className="filter-bar workspace-filters">
-            <select
+            <StudioSelect
               aria-label="Image type"
               value={kind}
-              onChange={(e) => setKind(e.target.value)}
+              onValueChange={(nextValue) => setKind(nextValue)}
             >
               <option value="all">All types</option>
               {[
@@ -803,11 +814,11 @@ export function WorkspaceGallery({
                   {text}
                 </option>
               ))}
-            </select>
-            <select
+            </StudioSelect>
+            <StudioSelect
               aria-label="Filter collection"
               value={collection}
-              onChange={(e) => setCollection(e.target.value)}
+              onValueChange={(nextValue) => setCollection(nextValue)}
             >
               <option value="all">All collections</option>
               {collections.map((c) => (
@@ -815,15 +826,15 @@ export function WorkspaceGallery({
                   {c.name}
                 </option>
               ))}
-            </select>
-            <button
+            </StudioSelect>
+            <StudioButton
               className={favorites ? "secondary active" : "secondary"}
               aria-pressed={favorites}
               onClick={() => setFavorites(!favorites)}
             >
               <Heart size={15} /> Favorites
-            </button>
-            <button
+            </StudioButton>
+            <StudioButton
               className="secondary"
               onClick={() => {
                 setSelecting(!selecting);
@@ -831,8 +842,8 @@ export function WorkspaceGallery({
               }}
             >
               {selecting ? "Done selecting" : "Select"}
-            </button>
-            <span className="muted">{images.length} images</span>
+            </StudioButton>
+            <span className="muted">{imageCount(images.length)}</span>
           </div>
           {selecting && (
             <section
@@ -840,7 +851,7 @@ export function WorkspaceGallery({
               aria-label="Selected image actions"
             >
               <strong>{selected.length} selected</strong>
-              <button
+              <StudioButton
                 className="text-button"
                 onClick={() =>
                   setSelected(
@@ -853,30 +864,27 @@ export function WorkspaceGallery({
                 {selected.length
                   ? "Clear selection"
                   : "Select shown (up to 100)"}
-              </button>
-              <button
+              </StudioButton>
+              <StudioButton
                 className="secondary"
                 disabled={!selected.length || task.busy}
                 onClick={() => bulk("favorite")}
               >
                 Favorite
-              </button>
-              <button
+              </StudioButton>
+              <StudioButton
                 className="secondary"
                 disabled={!selected.length || task.busy}
                 onClick={() => bulk("unfavorite")}
               >
                 Unfavorite
-              </button>
-              <select
+              </StudioButton>
+              <StudioSelect
                 aria-label="Move selected images"
                 value=""
                 disabled={!selected.length || task.busy}
-                onChange={(e) =>
-                  bulk(
-                    "move",
-                    e.target.value === "none" ? null : e.target.value,
-                  )
+                onValueChange={(nextValue) =>
+                  bulk("move", nextValue === "none" ? null : nextValue)
                 }
               >
                 <option value="" disabled>
@@ -888,8 +896,8 @@ export function WorkspaceGallery({
                     {c.name}
                   </option>
                 ))}
-              </select>
-              <button
+              </StudioSelect>
+              <StudioButton
                 className="secondary"
                 disabled={!selected.length || selected.length > 20 || task.busy}
                 title="Up to 20 images / 64 MB"
@@ -903,14 +911,14 @@ export function WorkspaceGallery({
                 }
               >
                 Download ZIP
-              </button>
-              <button
+              </StudioButton>
+              <StudioButton
                 className="secondary"
                 disabled={!selected.length || task.busy}
                 onClick={() => bulk("archive")}
               >
                 Archive
-              </button>
+              </StudioButton>
             </section>
           )}
           <div className="asset-grid">
@@ -918,13 +926,12 @@ export function WorkspaceGallery({
               <div className="selectable-asset" key={a.id}>
                 {selecting && (
                   <label className="asset-checkbox">
-                    <input
-                      type="checkbox"
+                    <StudioCheckbox
                       aria-label={`Select ${a.title}`}
                       checked={selected.includes(a.id)}
-                      onChange={(e) =>
+                      onCheckedChange={(checked) =>
                         setSelected(
-                          e.target.checked
+                          checked
                             ? [...selected, a.id]
                             : selected.filter((id) => id !== a.id),
                         )
@@ -940,7 +947,7 @@ export function WorkspaceGallery({
             <div className="empty-state">
               <h2>No images here yet.</h2>
               <p>Clear a filter, upload an image or start a design.</p>
-              <button
+              <StudioButton
                 className="secondary"
                 onClick={() => {
                   setKind("all");
@@ -950,7 +957,7 @@ export function WorkspaceGallery({
                 }}
               >
                 Clear filters
-              </button>
+              </StudioButton>
             </div>
           )}
         </>
@@ -975,8 +982,8 @@ export function RecoveryCode({ value, onDone }) {
     return () => window.removeEventListener("beforeunload", beforeUnload);
   }, [saved]);
   return (
-    <section
-      className="panel recovery-panel"
+    <Card
+      className="panel recovery-panel gap-0 p-6"
       ref={panel}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
@@ -1004,7 +1011,7 @@ export function RecoveryCode({ value, onDone }) {
       </p>
       <code className="recovery-code">{value}</code>
       <div className="inline-actions">
-        <button
+        <StudioButton
           className="secondary"
           onClick={() => {
             saveBlob(
@@ -1020,8 +1027,8 @@ export function RecoveryCode({ value, onDone }) {
           }}
         >
           Download code
-        </button>
-        <button
+        </StudioButton>
+        <StudioButton
           className="primary"
           onClick={() => {
             proceeding.current = true;
@@ -1029,9 +1036,9 @@ export function RecoveryCode({ value, onDone }) {
           }}
         >
           {saved ? "Continue" : "I've saved the code"}
-        </button>
+        </StudioButton>
       </div>
-    </section>
+    </Card>
   );
 }
 const enterStudio = () => {
@@ -1056,7 +1063,7 @@ export function AccountPage({
   const field = (key, label, type = "text") => (
     <label className="stack-label">
       {label}
-      <input
+      <StudioInput
         type={type}
         value={form[key]}
         autoComplete={
@@ -1071,7 +1078,7 @@ export function AccountPage({
         minLength={key === "password" ? 12 : undefined}
         maxLength={key === "password" ? 200 : key === "name" ? 100 : 254}
         required
-        onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+        onValueChange={(nextValue) => setForm({ ...form, [key]: nextValue })}
       />
     </label>
   );
@@ -1088,12 +1095,12 @@ export function AccountPage({
       {code ? (
         <RecoveryCode value={code} onDone={enterStudio} />
       ) : account ? (
-        <section className="panel">
+        <Card className="panel gap-0 p-6">
           <p>
             <Lock size={16} /> Your new work is private to this account unless
             you create a share link. The original guest studio remains shared.
           </p>
-          <button
+          <StudioButton
             className="secondary"
             disabled={task.busy}
             onClick={() =>
@@ -1104,9 +1111,9 @@ export function AccountPage({
             }
           >
             Sign out
-          </button>
+          </StudioButton>
           <Status task={task} />
-        </section>
+        </Card>
       ) : (
         <form
           className="panel auth-form"
@@ -1131,20 +1138,20 @@ export function AccountPage({
           }}
         >
           <div className="mode-tabs">
-            <button
+            <StudioButton
               type="button"
               className={mode === "login" ? "active" : ""}
               onClick={() => setMode("login")}
             >
               Sign in
-            </button>
-            <button
+            </StudioButton>
+            <StudioButton
               type="button"
               className={mode === "signup" ? "active" : ""}
               onClick={() => setMode("signup")}
             >
               Create account
-            </button>
+            </StudioButton>
           </div>
           {mode === "signup" && field("name", "Your name")}
           {field("email", "Email", "email")}
@@ -1159,7 +1166,7 @@ export function AccountPage({
             verified. Google sign-in and recovery emails are not connected.
           </small>
           <Status task={task} />
-          <button className="primary" disabled={task.busy}>
+          <StudioButton type="submit" className="primary" disabled={task.busy}>
             {task.busy
               ? "Please wait…"
               : mode === "signup"
@@ -1167,14 +1174,14 @@ export function AccountPage({
                 : mode === "recover"
                   ? "Reset password"
                   : "Sign in"}
-          </button>
-          <button
+          </StudioButton>
+          <StudioButton
             className="text-button"
             type="button"
             onClick={() => setMode(mode === "recover" ? "login" : "recover")}
           >
             {mode === "recover" ? "Back to sign in" : "Recover with saved code"}
-          </button>
+          </StudioButton>
         </form>
       )}
     </>
@@ -1218,9 +1225,12 @@ export function AccountSettings({ account, state, api, onRefresh, onAccount }) {
         }
       />
       {!account && (
-        <button className="primary account-invitation" onClick={onAccount}>
+        <StudioButton
+          className="primary account-invitation"
+          onClick={onAccount}
+        >
           Sign in or create an account
-        </button>
+        </StudioButton>
       )}
       <Status task={task} />
       <form
@@ -1243,49 +1253,40 @@ export function AccountSettings({ account, state, api, onRefresh, onAccount }) {
           ].map(([key, label, length]) => (
             <label key={key}>
               {label}
-              <input
+              <StudioInput
                 value={form[key]}
                 maxLength={length}
-                onChange={(e) => edit(key, e.target.value)}
+                onValueChange={(nextValue) => edit(key, nextValue)}
               />
             </label>
           ))}
         </div>
         <label className="stack-label">
           Bio
-          <textarea
+          <StudioTextarea
             value={form.bio}
             maxLength={700}
             rows={2}
-            onChange={(e) => edit("bio", e.target.value)}
+            onValueChange={(nextValue) => edit("bio", nextValue)}
           />
         </label>
         <label className="stack-label">
           Brand notes
-          <textarea
+          <StudioTextarea
             value={form.notes}
             maxLength={1500}
             rows={3}
-            onChange={(e) => edit("notes", e.target.value)}
+            onValueChange={(nextValue) => edit("notes", nextValue)}
             placeholder="Aesthetic, materials and direction for your tech packs."
           />
         </label>
         <div className="logo-control">
           {logo && <img src={logo.url} alt="Brand logo" />}
-          <label>
-            Brand logo
-            <select
-              value={form.logoAssetId || ""}
-              onChange={(e) => edit("logoAssetId", e.target.value || null)}
-            >
-              <option value="">No logo</option>
-              {state.assets.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.title}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="logo-description">
+            <strong>Brand logo</strong>
+            <p>{logo ? logo.title : "No logo selected."}</p>
+            <small>Upload your logo as a PNG, JPEG or WebP under 8 MB.</small>
+          </div>
           <input
             ref={logoInput}
             type="file"
@@ -1319,22 +1320,32 @@ export function AccountSettings({ account, state, api, onRefresh, onAccount }) {
               }, "Logo uploaded. Save your profile to apply it.");
             }}
           />
-          <button
+          <StudioButton
             className="secondary"
             type="button"
             disabled={task.busy}
             onClick={() => logoInput.current.click()}
           >
-            Upload logo image
-          </button>
+            {logo ? "Replace logo" : "Upload logo"}
+          </StudioButton>
+          {form.logoAssetId && (
+            <StudioButton
+              className="text-button"
+              type="button"
+              disabled={task.busy}
+              onClick={() => edit("logoAssetId", null)}
+            >
+              Remove logo
+            </StudioButton>
+          )}
         </div>
-        <button className="primary" disabled={task.busy}>
+        <StudioButton type="submit" className="primary" disabled={task.busy}>
           Save profile
-        </button>
+        </StudioButton>
       </form>
       {account && (
         <>
-          <section className="panel security-panel">
+          <Card className="panel security-panel gap-0 p-6">
             <h2>Security</h2>
             <p>
               {sessions.length} active session{sessions.length === 1 ? "" : "s"}
@@ -1342,30 +1353,30 @@ export function AccountSettings({ account, state, api, onRefresh, onAccount }) {
             </p>
             <label className="stack-label">
               Current password
-              <input
+              <StudioInput
                 type="password"
                 autoComplete="current-password"
                 value={security.currentPassword}
-                onChange={(e) =>
-                  setSecurity({ ...security, currentPassword: e.target.value })
+                onValueChange={(nextValue) =>
+                  setSecurity({ ...security, currentPassword: nextValue })
                 }
               />
             </label>
             <label className="stack-label">
               New password
-              <input
+              <StudioInput
                 type="password"
                 autoComplete="new-password"
                 minLength={12}
                 maxLength={200}
                 value={security.password}
-                onChange={(e) =>
-                  setSecurity({ ...security, password: e.target.value })
+                onValueChange={(nextValue) =>
+                  setSecurity({ ...security, password: nextValue })
                 }
               />
             </label>
             <div className="inline-actions">
-              <button
+              <StudioButton
                 className="primary"
                 disabled={
                   task.busy ||
@@ -1388,8 +1399,8 @@ export function AccountSettings({ account, state, api, onRefresh, onAccount }) {
                 }
               >
                 Change password
-              </button>
-              <button
+              </StudioButton>
+              <StudioButton
                 className="secondary"
                 disabled={task.busy || !security.currentPassword}
                 onClick={() =>
@@ -1403,8 +1414,8 @@ export function AccountSettings({ account, state, api, onRefresh, onAccount }) {
                 }
               >
                 Sign out other sessions
-              </button>
-              <button
+              </StudioButton>
+              <StudioButton
                 className="secondary"
                 disabled={task.busy || !security.currentPassword}
                 onClick={() =>
@@ -1418,17 +1429,17 @@ export function AccountSettings({ account, state, api, onRefresh, onAccount }) {
                 }
               >
                 New recovery code
-              </button>
+              </StudioButton>
             </div>
             {code && <RecoveryCode value={code} onDone={() => setCode("")} />}
-          </section>
-          <section className="panel">
+          </Card>
+          <Card className="panel gap-0 p-6">
             <h2>Your data</h2>
             <p>
               Export private workspace metadata as JSON. Download selected image
               files from My work.
             </p>
-            <button
+            <StudioButton
               className="secondary"
               disabled={task.busy}
               onClick={() =>
@@ -1438,25 +1449,28 @@ export function AccountSettings({ account, state, api, onRefresh, onAccount }) {
               }
             >
               <Download size={15} /> Export account data
-            </button>
-            <details className="danger-zone">
-              <summary>Delete account and private workspace</summary>
+            </StudioButton>
+            <StudioDisclosure
+              className="danger-zone"
+              title={<>Delete account and private workspace</>}
+            >
               <p>
                 This removes your private account, saved work and share links.
-                Shared guest work is untouched. API reservation amounts remain
-                to enforce the shared spending cap. Export your work first.
+                Shared guest work is untouched. Amounts already set aside for AI
+                work remain to enforce the shared spending cap. Export your work
+                first.
               </p>
               <label className="stack-label">
                 Type DELETE
-                <input
+                <StudioInput
                   value={security.confirm}
-                  onChange={(e) =>
-                    setSecurity({ ...security, confirm: e.target.value })
+                  onValueChange={(nextValue) =>
+                    setSecurity({ ...security, confirm: nextValue })
                   }
                 />
               </label>
               <p>Enter your current password in Security above.</p>
-              <button
+              <StudioButton
                 className="secondary danger"
                 disabled={
                   task.busy ||
@@ -1466,9 +1480,9 @@ export function AccountSettings({ account, state, api, onRefresh, onAccount }) {
                 onClick={() =>
                   task.run(async () => {
                     if (
-                      !confirm(
+                      !(await confirmAction(
                         "Permanently delete your account and private work?",
-                      )
+                      ))
                     )
                       return;
                     await api("/account", {
@@ -1483,15 +1497,15 @@ export function AccountSettings({ account, state, api, onRefresh, onAccount }) {
                 }
               >
                 Permanently delete account
-              </button>
-            </details>
-          </section>
+              </StudioButton>
+            </StudioDisclosure>
+          </Card>
         </>
       )}
-      <section className="panel">
+      <Card className="panel connected-tools gap-0 p-6">
         <h2>Connected tools</h2>
         <div className="list-row">
-          <span>MAI 2.7 Flash & Edit</span>
+          <span>Images · MAI 2.7 Flash & Edit</span>
           <strong>{state.providers.fal ? "Connected" : "Not connected"}</strong>
         </div>
         <div className="list-row">
@@ -1501,10 +1515,10 @@ export function AccountSettings({ account, state, api, onRefresh, onAccount }) {
           </strong>
         </div>
         <p className="muted">
-          Provider keys stay on the server. All studios share the owner's API
-          spending cap.
+          Your connections are managed securely. These test allowances are
+          shared across all workspaces.
         </p>
-      </section>
+      </Card>
     </>
   );
 }
@@ -1529,18 +1543,18 @@ export function PlansPage({ state, api }) {
       />
       <Status task={task} />
       <div className="mode-tabs">
-        <button
+        <StudioButton
           className={period === "monthly" ? "active" : ""}
           onClick={() => setPeriod("monthly")}
         >
           Monthly
-        </button>
-        <button
+        </StudioButton>
+        <StudioButton
           className={period === "yearly" ? "active" : ""}
           onClick={() => setPeriod("yearly")}
         >
           Yearly
-        </button>
+        </StudioButton>
       </div>
       <div className="plan-grid">
         {[
@@ -1563,7 +1577,7 @@ export function PlansPage({ state, api }) {
             "A preference for a future team plan; no seats or credits granted.",
           ],
         ].map(([id, title, price, description]) => (
-          <article className="panel plan-card" key={id}>
+          <Card className="panel plan-card gap-0 p-6" key={id}>
             <h2>{title}</h2>
             <h3>{price}</h3>
             <p>{description}</p>
@@ -1571,7 +1585,7 @@ export function PlansPage({ state, api }) {
               {period === "monthly" ? "Monthly" : "Yearly"} preference · preview
               only
             </small>
-            <button
+            <StudioButton
               className="secondary"
               disabled={task.busy}
               onClick={() =>
@@ -1589,29 +1603,28 @@ export function PlansPage({ state, api }) {
               ) : (
                 "Save preference"
               )}
-            </button>
-          </article>
+            </StudioButton>
+          </Card>
         ))}
       </div>
       <ProviderBudgets budget={state.budget} />
-      <section className="panel">
+      <Card className="panel gap-0 p-6">
         <h2>Combined test allowance</h2>
         <p className="big-number">
           {money(Math.max(0, state.budget.limit - state.budget.reserved))}{" "}
           remaining
         </p>
         <p>
-          {money(state.budget.reserved)} reserved of the owner's{" "}
-          {money(state.budget.limit)} combined allowance across all studios,
-          subject to each provider's separate limit. This is not a wallet,
-          purchased credits or a provider invoice.
+          {money(state.budget.reserved)} set aside from the owner's{" "}
+          {money(state.budget.limit)} total AI test allowance, shared across
+          every workspace. Each AI service has its own limit. These amounts are
+          not purchased credits or a final bill.
         </p>
         <p>
           No automatic retries. Failed or uncertain calls retain their
           reservation. Top-ups do not change this cap.
         </p>
-        <details>
-          <summary>Reservation history for this studio</summary>
+        <StudioDisclosure title={<>Reservation history for this studio</>}>
           {data?.usage.length ? (
             data.usage.map((v, i) => (
               <div className="list-row" key={i}>
@@ -1627,11 +1640,11 @@ export function PlansPage({ state, api }) {
               </div>
             ))
           ) : (
-            <p>No provider reservations for this studio.</p>
+            <p>No amounts have been set aside for AI work in this workspace.</p>
           )}
-        </details>
-      </section>
-      <section className="panel">
+        </StudioDisclosure>
+      </Card>
+      <Card className="panel gap-0 p-6">
         <h2>Wallet, invoices & resource orders</h2>
         <p>
           Payments are not connected. No payment methods, paid orders or
@@ -1643,16 +1656,16 @@ export function PlansPage({ state, api }) {
               <strong>{o.title}</strong>
               <small>Free resource · {date(o.createdAt)}</small>
             </span>
-            <button
+            <StudioButton
               className="text-button"
               onClick={() => saveJSON(o, `bloom-resource-${o.id}.json`)}
             >
               Download receipt
-            </button>
+            </StudioButton>
           </div>
         ))}
         <div className="inline-actions">
-          <button
+          <StudioButton
             className="secondary"
             disabled={task.busy}
             onClick={() =>
@@ -1662,16 +1675,16 @@ export function PlansPage({ state, api }) {
                     type: "topup",
                     subject: "Top-up interest",
                     message:
-                      "Please share information about future additional API allowance. No purchase or budget change is authorized.",
+                      "Please share information about future additional AI allowance. No purchase or budget change is authorized.",
                   }),
                 "Interest saved locally. No credits added, payment taken or budget changed.",
               )
             }
           >
             Register top-up interest
-          </button>
+          </StudioButton>
         </div>
-      </section>
+      </Card>
     </>
   );
 }
@@ -1689,7 +1702,7 @@ const GUIDES = [
     "Edit without losing your source",
     [
       "Open an image and choose a reference or annotation action.",
-      "For scene changes, keep Protect garment on to preserve opaque subject pixels.",
+      "For a new background, keep Protect garment on to keep your original subject, pose and framing. Check the cutout edges and shadows.",
       "Use Versions to compare; generative edits can still change details.",
     ],
   ],
@@ -1722,7 +1735,7 @@ export function MorePage({ state, api, onRefresh, onNavigate }) {
         title="Help & more"
         description="Guides, updates, feedback and your privacy choices."
       />
-      <div className="mode-tabs compact-tabs">
+      <div className="mode-tabs compact-tabs help-tabs">
         {[
           ["guides", "Guides"],
           ["updates", "What's new"],
@@ -1730,13 +1743,13 @@ export function MorePage({ state, api, onRefresh, onNavigate }) {
           ["privacy", "Privacy"],
           ["terms", "Terms"],
         ].map(([id, title]) => (
-          <button
+          <StudioButton
             key={id}
             className={tab === id ? "active" : ""}
             onClick={() => setTab(id)}
           >
             {title}
-          </button>
+          </StudioButton>
         ))}
       </div>
       <Status task={task} />
@@ -1744,26 +1757,29 @@ export function MorePage({ state, api, onRefresh, onNavigate }) {
         <>
           <div className="guide-grid">
             {GUIDES.map(([title, steps]) => (
-              <section className="panel" key={title}>
+              <Card className="panel gap-0 p-6" key={title}>
                 <h2>{title}</h2>
                 <ol>
                   {steps.map((step) => (
                     <li key={step}>{step}</li>
                   ))}
                 </ol>
-              </section>
+              </Card>
             ))}
           </div>
-          <section className="panel">
+          <Card className="panel gap-0 p-6">
             <h2>Need more?</h2>
             <p>
               Ask Bloom for fashion advice, or open the detailed FAQ. Assistant
-              requests use the displayed API allowance.
+              questions use the displayed AI allowance.
             </p>
             <div className="inline-actions">
-              <button className="secondary" onClick={() => onNavigate("help")}>
+              <StudioButton
+                className="secondary"
+                onClick={() => onNavigate("help")}
+              >
                 Open FAQ
-              </button>
+              </StudioButton>
               <a
                 className="text-button"
                 href="https://github.com/TeddyJubu/loom-fashion-studio"
@@ -1781,11 +1797,11 @@ export function MorePage({ state, api, onRefresh, onNavigate }) {
                 Hosting help
               </a>
             </div>
-          </section>
+          </Card>
         </>
       )}
       {tab === "updates" && (
-        <section className="panel">
+        <Card className="panel gap-0 p-6">
           <h2>Bloom, a calmer studio</h2>
           <p>
             Original reference downloads, collection/bulk tools, expiring shared
@@ -1799,10 +1815,11 @@ export function MorePage({ state, api, onRefresh, onNavigate }) {
           </p>
           <h3>Design workspace</h3>
           <p>
-            MAI image generation/editing, role-based references, local graphic
-            placement, Campaign/Catalog controls and four-angle turntables.
+            Create and edit fashion images, choose references for each role,
+            place graphics and text, and make Campaign, Catalog or four-angle
+            previews.
           </p>
-        </section>
+        </Card>
       )}
       {tab === "feedback" && (
         <>
@@ -1820,44 +1837,56 @@ export function MorePage({ state, api, onRefresh, onNavigate }) {
             <h2>Contact & feedback</h2>
             <p>
               Save a note here, then export it or open a GitHub issue draft to
-              send it. No external support delivery is configured.
+              send it. To share it with support, download a copy and send it
+              yourself.
             </p>
             <label className="stack-label">
               Topic
-              <select
+              <StudioSelect
+                label="Feedback topic"
                 value={form.type}
-                onChange={(e) => setForm({ ...form, type: e.target.value })}
+                onValueChange={(nextValue) =>
+                  setForm({ ...form, type: nextValue })
+                }
               >
                 <option value="feedback">Product feedback</option>
                 <option value="contact">Contact / help request</option>
-              </select>
+              </StudioSelect>
             </label>
             <label className="stack-label">
               Subject
-              <input
+              <StudioInput
                 required
                 minLength={3}
                 maxLength={120}
                 value={form.subject}
-                onChange={(e) => setForm({ ...form, subject: e.target.value })}
+                onValueChange={(nextValue) =>
+                  setForm({ ...form, subject: nextValue })
+                }
               />
             </label>
             <label className="stack-label">
               Message
-              <textarea
+              <StudioTextarea
                 required
                 minLength={5}
                 maxLength={3000}
                 rows={5}
                 value={form.message}
-                onChange={(e) => setForm({ ...form, message: e.target.value })}
+                onValueChange={(nextValue) =>
+                  setForm({ ...form, message: nextValue })
+                }
               />
             </label>
-            <button className="primary" disabled={task.busy}>
+            <StudioButton
+              type="submit"
+              className="primary"
+              disabled={task.busy}
+            >
               Save note
-            </button>
+            </StudioButton>
           </form>
-          <section className="panel">
+          <Card className="panel gap-0 p-6">
             <h2>Your saved notes</h2>
             {state.feedback?.map((note) => (
               <article className="saved-note" key={note.id}>
@@ -1865,12 +1894,12 @@ export function MorePage({ state, api, onRefresh, onNavigate }) {
                 <p className="preserve-lines">{note.message}</p>
                 <small>{date(note.createdAt)} · Saved locally</small>
                 <div className="inline-actions">
-                  <button
+                  <StudioButton
                     className="text-button"
                     onClick={() => saveJSON(note, "bloom-feedback.json")}
                   >
                     Export note
-                  </button>
+                  </StudioButton>
                   <a
                     className="text-button"
                     href={`https://github.com/TeddyJubu/loom-fashion-studio/issues/new?title=${encodeURIComponent(note.subject)}&body=${encodeURIComponent(note.message)}`}
@@ -1883,12 +1912,12 @@ export function MorePage({ state, api, onRefresh, onNavigate }) {
               </article>
             ))}
             {!state.feedback?.length && <p>No notes saved yet.</p>}
-          </section>
+          </Card>
         </>
       )}
       {tab === "privacy" && (
         <>
-          <section className="panel">
+          <Card className="panel gap-0 p-6">
             <h2>Privacy in this preview</h2>
             <p>
               Private account records and media are scoped to your account. The
@@ -1899,8 +1928,9 @@ export function MorePage({ state, api, onRefresh, onNavigate }) {
             <p>
               Prompts and selected images are sent to fal.ai or Anthropic only
               when you explicitly request their features. Those providers have
-              their own terms and retention. API keys remain server-side. This
-              preview does not load analytics or advertising trackers.
+              their own terms and retention. Connection keys are never sent to
+              your browser. This preview does not load analytics or advertising
+              trackers.
             </p>
             <p>
               A necessary HTTP-only session cookie keeps you signed in for up to
@@ -1911,30 +1941,28 @@ export function MorePage({ state, api, onRefresh, onNavigate }) {
               app's deletion controls. Spending totals remain without an active
               account to preserve the cap.
             </p>
-          </section>
-          <section className="panel">
+          </Card>
+          <Card className="panel gap-0 p-6">
             <h2>On this device</h2>
             <label className="choice-row">
-              <input
-                type="checkbox"
+              <StudioCheckbox
                 checked={privacy.drafts}
-                onChange={(e) =>
-                  setPrivacy({ ...privacy, drafts: e.target.checked })
+                onCheckedChange={(checked) =>
+                  setPrivacy({ ...privacy, drafts: checked })
                 }
               />{" "}
               Remember unfinished drafts
             </label>
             <label className="choice-row">
-              <input
-                type="checkbox"
+              <StudioCheckbox
                 checked={privacy.theme}
-                onChange={(e) =>
-                  setPrivacy({ ...privacy, theme: e.target.checked })
+                onCheckedChange={(checked) =>
+                  setPrivacy({ ...privacy, theme: checked })
                 }
               />{" "}
               Remember theme preference
             </label>
-            <button
+            <StudioButton
               className="primary"
               onClick={() =>
                 task.run(
@@ -1944,17 +1972,17 @@ export function MorePage({ state, api, onRefresh, onNavigate }) {
               }
             >
               Save privacy choices
-            </button>
+            </StudioButton>
             <p className="muted">
               These choices apply to this account on this browser, not to saved
               workspace documents. The sign-in cookie is necessary, not optional
               tracking.
             </p>
-          </section>
+          </Card>
         </>
       )}
       {tab === "terms" && (
-        <section className="panel prose">
+        <Card className="panel prose gap-0 p-6">
           <h2>Preview terms</h2>
           <p>
             Bloom is an experimental fashion-design workspace. You retain your
@@ -1986,15 +2014,16 @@ export function MorePage({ state, api, onRefresh, onNavigate }) {
           </p>
           <p>
             Plan selections express preferences only. No subscription, credit
-            purchase, payment method or tax invoice is created. API reservations
-            enforce the owner's shared testing allowance and are not a customer
-            bill. Access depends on the hosting session being available.
+            purchase, payment method or tax invoice is created. Amounts set
+            aside for AI work enforce the owner's shared testing allowance and
+            are not a customer bill. Access depends on the hosting session being
+            available.
           </p>
           <p>
             For questions, use Contact & feedback above. Review these preview
             terms before relying on this app for production.
           </p>
-        </section>
+        </Card>
       )}
     </>
   );

@@ -209,11 +209,29 @@
   border: 1px solid var(--border);
   border-radius: 8px;
 }
-.logo-control > label {
+.logo-control > .logo-description {
   flex: 1;
   min-width: 180px;
   display: grid;
   gap: 8px;
+}
+.logo-description p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.connected-tools .list-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+.connected-tools .list-row strong {
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .connected-tools .list-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .plan-card {
   display: flex;

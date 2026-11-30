@@ -1,0 +1,37 @@
+@layer ui-sdk;
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700&family=Manrope:wght@400;500;600;650;700;750;800&display=swap");
+@layer theme, base, bloom, components, utilities;
+@import "tailwindcss";
+@import "./style.css" layer(bloom);
+@import "./workspace.css" layer(bloom);
+@import "./vector-sketches.css" layer(bloom);
+@import "./techpacks.css" layer(bloom);
+@import "./redesign.css" layer(bloom);
+@import "./studio-controls.css" layer(bloom);
+
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+@theme inline {
+  --color-background: var(--surface);
+  --color-foreground: var(--text);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--primary-action);
+  --color-primary-foreground: var(--primary-action-fg);
+  --color-secondary: var(--bg);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--bg);
+  --color-muted-foreground: var(--text-muted);
+  --color-accent: var(--bg);
+  --color-accent-foreground: var(--text);
+  --color-destructive: #b33430;
+  --color-border: var(--border);
+  --color-input: var(--border);
+  --color-ring: var(--primary-action);
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+}
