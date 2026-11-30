@@ -57,6 +57,17 @@ test("source contours preserve wide cropped silhouettes and their front/back coo
     ).metadata();
     assert.equal(detail.width, 800);
     assert.equal(detail.height, 1120);
+    const sample = await sharp(
+      Buffer.from(guide.detailImage.source.data, "base64"),
+    )
+      .extract({ left: 200, top: 920, width: 1, height: 1 })
+      .removeAlpha()
+      .raw()
+      .toBuffer();
+    assert.ok(
+      sample[0] > 145 && sample[1] > 165,
+      "Detail zoom retains the source fabric color at a grid intersection, not the guide's blue overlay",
+    );
   }
   const separate = await prepareVectorReferences([block(image), block(image)], {
     backAssetId: "back",
