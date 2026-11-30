@@ -288,7 +288,7 @@ export function installWorkspace(app, { db, ledger, store, dataDir }) {
       orders: all("orders"),
       usage: ledger
         .prepare(
-          "SELECT amount,created_at AS createdAt FROM usage WHERE owner_id=? ORDER BY id DESC LIMIT 100",
+          "SELECT amount,provider,created_at AS createdAt FROM usage WHERE owner_id=? ORDER BY id DESC LIMIT 100",
         )
         .all(owner()),
       paymentsConnected: false,

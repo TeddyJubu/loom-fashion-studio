@@ -43,6 +43,7 @@ import "./style.css";
 import "./workspace.css";
 import "./vector-sketches.css";
 import { VectorSketchPanel } from "./vector-sketches.jsx";
+import { ProviderBudgets } from "./provider-budgets.jsx";
 import { TechPackBuilder, TechPackDocument } from "./techpacks.jsx";
 import { studioStorage, setStorageScope, getStorageScope } from "./storage.js";
 import {
@@ -56,7 +57,7 @@ import {
   SharedView,
   RecoveryCode,
 } from "./workspace.jsx";
-import { RESERVATIONS, imageReservation } from "../models.js";
+import { RESERVATIONS, imageReservation, canReserve } from "../models.js";
 import { SHOT_PROMPTS, promptForProtection } from "./studio-prompts.js";
 import {
   DictationButton,
@@ -315,7 +316,7 @@ function App({ account, initialState }) {
       collections: [],
       packs: [],
       profile: { name: "Syeed", brand: "Bloom studio" },
-      budget: { limit: 8, reserved: 0 },
+      budget: { limit: 15, reserved: 0 },
       providers: {},
     },
   );
@@ -891,7 +892,18 @@ function App({ account, initialState }) {
                 }}
               />
             </div>
-            <small>of {money(state.budget.limit)} API cap remaining</small>
+            <small>
+              of {money(state.budget.limit)} test allowance remaining
+            </small>
+            {Object.entries(state.budget.providers || {}).map(
+              ([provider, allowance]) => (
+                <small key={provider}>
+                  {provider === "anthropic" ? "Anthropic" : "fal.ai"}:{" "}
+                  {money(Math.max(0, allowance.limit - allowance.reserved))}{" "}
+                  left
+                </small>
+              ),
+            )}
             <button onClick={() => go("usage")}>
               View usage <ArrowUpRight size={13} />
             </button>
@@ -1508,7 +1520,7 @@ function App({ account, initialState }) {
                         prompt.trim().length < 8 ||
                         active.length >= 2 ||
                         !!formError ||
-                        state.budget.reserved + reservation > state.budget.limit
+                        !canReserve(state.budget, "fal", reservation)
                       }
                       onClick={generate}
                     >
@@ -1796,6 +1808,7 @@ function App({ account, initialState }) {
                   <p>Remaining allowance for all connected API features.</p>
                 </section>
               </div>
+              <ProviderBudgets budget={state.budget} />
               <section className="panel">
                 <h2>How reservations work</h2>
                 <p>
@@ -1834,6 +1847,10 @@ function App({ account, initialState }) {
                         {money(RESERVATIONS.techpack)} / source image, per
                         analysis or draft
                       </td>
+                    </tr>
+                    <tr>
+                      <td>Claude photo to vector · both sketches</td>
+                      <td>{money(RESERVATIONS.vectorSketch)} / conversion</td>
                     </tr>
                   </tbody>
                 </table>

@@ -6,7 +6,7 @@ import {
   LoaderCircle,
   Scissors,
 } from "lucide-react";
-import { RESERVATIONS } from "../models.js";
+import { RESERVATIONS, canReserve } from "../models.js";
 
 const readImage = (file) =>
   new Promise((resolve, reject) => {
@@ -45,7 +45,7 @@ export function VectorSketchPanel({
     .filter(Boolean);
   const original = assets.find((a) => a.id === results[0]?.referenceId);
   const reservation = RESERVATIONS.vectorSketch;
-  const overBudget = budget.reserved + reservation > budget.limit + 1e-8;
+  const overBudget = !canReserve(budget, "anthropic", reservation);
   const mismatch =
     !!backId && (backId === sourceId || !assets.some((a) => a.id === backId));
   async function upload(file, back = false) {

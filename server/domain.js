@@ -120,32 +120,3 @@ export function assetTitle(prompt) {
   const clipped = clean.slice(0, 62).replace(/\s+\S*$/, "");
   return `${clipped || clean.slice(0, 62)}…`;
 }
-export function reserveBudget(db, amount, limit, ownerId) {
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    const spent = db
-      .prepare("SELECT COALESCE(SUM(amount),0) AS total FROM usage")
-      .get().total;
-    if (spent + amount > limit + 1e-8)
-      throw Object.assign(
-        new Error(
-          "Workspace API budget reached. Ask the owner before increasing the cap.",
-        ),
-        { status: 402 },
-      );
-    if (ownerId)
-      db.prepare(
-        "INSERT INTO usage (amount,created_at,owner_id) VALUES (?,?,?)",
-      ).run(amount, new Date().toISOString(), ownerId);
-    else
-      db.prepare("INSERT INTO usage (amount,created_at) VALUES (?,?)").run(
-        amount,
-        new Date().toISOString(),
-      );
-    db.exec("COMMIT");
-    return spent + amount;
-  } catch (e) {
-    db.exec("ROLLBACK");
-    throw e;
-  }
-}

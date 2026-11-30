@@ -28,12 +28,8 @@ import { installAccounts } from "./accounts.js";
 import { createClaudeRequester } from "./claude.js";
 import { installWorkspace } from "./workspace.js";
 import { installVectorSketches } from "./vector-sketches.js";
-import {
-  generationSchema,
-  reserveBudget,
-  plainPrompt,
-  assetTitle,
-} from "./domain.js";
+import { createProviderBudgets } from "./budgets.js";
+import { generationSchema, plainPrompt, assetTitle } from "./domain.js";
 
 const dataDir = path.resolve(process.env.DATA_DIR || "data");
 fs.mkdirSync(path.join(dataDir, "media"), { recursive: true });
@@ -89,11 +85,7 @@ for (const job of raw("jobs").filter((j) =>
         "Server restarted during generation. The reserved budget is retained; check provider history before retrying.",
     }),
   );
-const budget = Number(process.env.API_BUDGET_USD || 8);
-if (!Number.isFinite(budget) || budget < 0 || budget > 8)
-  throw new Error(
-    "API_BUDGET_USD must be between 0 and 8. Raising the approved $8 total cap requires explicit owner permission and a code change.",
-  );
+const budgets = createProviderBudgets(ledger);
 const app = express();
 // Deliberately submit exactly once. The fal SDK retries queue POSTs even when
 // its global retry setting is zero, which is inappropriate for a strict cap.
@@ -199,12 +191,7 @@ app.get("/api/state", (req, res) =>
       brand: "Bloom studio",
       notes: "",
     },
-    budget: {
-      limit: budget,
-      reserved: ledger
-        .prepare("SELECT COALESCE(SUM(amount),0) AS total FROM usage")
-        .get().total,
-    },
+    budget: budgets.summary(),
     providers: {
       fal: !!process.env.FAL_KEY,
       claude: !!process.env.ANTHROPIC_API_KEY,
@@ -475,7 +462,7 @@ app.post("/api/generate", async (req, res) => {
           "An illustration for this section is already running. Do not resubmit it.",
       });
   }
-  reserveBudget(ledger, body.count * imageReservation(body), budget, owner());
+  budgets.reserve("fal", body.count * imageReservation(body), owner());
   const job = put("jobs", {
     id: randomUUID(),
     ...body,
@@ -608,7 +595,7 @@ const anthropic = process.env.ANTHROPIC_API_KEY
 const askClaude = createClaudeRequester({
   client: anthropic,
   model: MODELS.text,
-  reserve: (amount) => reserveBudget(ledger, amount, budget, owner()),
+  reserve: (amount) => budgets.reserve("anthropic", amount, owner()),
 });
 app.post("/api/assistant", async (req, res) => {
   const body = z

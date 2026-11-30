@@ -10,7 +10,7 @@ import sharp from "sharp";
 import { unzipSync, strFromU8 } from "fflate";
 import { createStore } from "./store.js";
 import { createClaudeRequester } from "./claude.js";
-import { reserveBudget } from "./domain.js";
+import { createProviderBudgets } from "./budgets.js";
 import { workspaceMediaUrls } from "./media.js";
 import { installWorkspace } from "./workspace.js";
 import {
@@ -146,6 +146,7 @@ test("conversion saves a private vector pair, exports SVGs and reserves exactly 
     "CREATE TABLE usage(id INTEGER PRIMARY KEY,amount REAL NOT NULL,created_at TEXT NOT NULL,owner_id TEXT NOT NULL DEFAULT 'guest'); INSERT INTO usage(amount,created_at) VALUES(5.58,'prior')",
   );
   const store = createStore(db);
+  const budgets = createProviderBudgets(db, {});
   const total = () =>
     db.prepare("SELECT SUM(amount) AS amount FROM usage").get().amount;
   const png = await sharp({
@@ -171,7 +172,7 @@ test("conversion saves a private vector pair, exports SVGs and reserves exactly 
   const requests = [];
   const askClaude = createClaudeRequester({
     model: "test-only-model",
-    reserve: (amount) => reserveBudget(db, amount, 8, store.owner()),
+    reserve: (amount) => budgets.reserve("anthropic", amount, store.owner()),
     client: {
       messages: {
         countTokens: async () => {
@@ -324,10 +325,7 @@ test("conversion saves a private vector pair, exports SVGs and reserves exactly 
     Math.abs(total() - 6.18) < 1e-9,
     "Failed submissions retain their reservation",
   );
-  db.prepare("INSERT INTO usage(amount,created_at) VALUES(?,?)").run(
-    1.8,
-    "other spend",
-  );
+  budgets.reserve("anthropic", 9.39);
   assert.equal(
     (await request("/api/vector-sketches", { assetId: "photo-front" })).status,
     402,

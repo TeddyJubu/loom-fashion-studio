@@ -10,8 +10,13 @@ import { parseModelJSON } from "./tech-packs.js";
 const text = (max) => z.string().trim().min(1).max(max);
 function validPath(d) {
   try {
-    return parseSVG(d).every((command) => Object.values(command).every((value) =>
-      typeof value !== "number" || (Number.isFinite(value) && Math.abs(value) <= 4000)));
+    return parseSVG(d).every((command) =>
+      Object.values(command).every(
+        (value) =>
+          typeof value !== "number" ||
+          (Number.isFinite(value) && Math.abs(value) <= 4000),
+      ),
+    );
   } catch {
     return false;
   }
