@@ -1,0 +1,129 @@
+.flat-workflow-toggle {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 20px;
+}
+.flat-workflow-toggle button {
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.flat-workflow-toggle button[aria-pressed="true"] {
+  color: var(--accent-fg);
+  border-color: currentColor;
+  background: var(--accent);
+}
+.vector-workbench {
+  display: grid;
+  grid-template-columns: minmax(280px, 370px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.vector-composer {
+  min-width: 0;
+}
+.vector-composer h2,
+.vector-results h2 {
+  margin: 16px 0 10px;
+  font-size: 21px;
+}
+.vector-composer p,
+.vector-composer small {
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+.vector-composer > label:not(.vector-upload) {
+  display: block;
+  margin: 20px 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.vector-composer > select,
+.vector-composer > textarea {
+  width: 100%;
+  max-width: 100%;
+}
+.vector-upload {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 10px 0;
+  cursor: pointer;
+  position: relative;
+}
+.vector-upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.vector-upload:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.vector-upload:has(input:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
+.vector-source-preview {
+  width: 100%;
+  height: 150px;
+  object-fit: contain;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin: 4px 0 12px;
+}
+.vector-results {
+  min-width: 0;
+}
+.vector-comparison {
+  display: grid;
+  gap: 22px;
+}
+.vector-comparison figure {
+  margin: 0;
+  min-width: 0;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 20px;
+}
+.vector-comparison img {
+  width: 100%;
+  max-height: 350px;
+  object-fit: contain;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.vector-comparison figcaption {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 10px 0;
+}
+.vector-downloads {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.vector-empty {
+  text-align: center;
+  padding: 100px 24px;
+  color: var(--text-muted);
+}
+.vector-empty p {
+  max-width: 420px;
+  margin: 16px auto;
+  line-height: 1.7;
+}
+@media (max-width: 1000px) {
+  .vector-workbench {
+    grid-template-columns: 1fr;
+  }
+  .vector-empty {
+    padding: 50px 20px;
+  }
+}

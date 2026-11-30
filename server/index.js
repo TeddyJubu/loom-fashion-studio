@@ -27,6 +27,7 @@ import { createStore } from "./store.js";
 import { installAccounts } from "./accounts.js";
 import { createClaudeRequester } from "./claude.js";
 import { installWorkspace } from "./workspace.js";
+import { installVectorSketches } from "./vector-sketches.js";
 import {
   generationSchema,
   reserveBudget,
@@ -632,6 +633,7 @@ app.post("/api/assistant", async (req, res) => {
   });
 });
 installTechPacks(app, { all, get, put, source, imageBlock, askClaude });
+installVectorSketches(app, { store, source, imageBlock, askClaude, dataDir });
 installWorkspace(app, { db, ledger, store, dataDir });
 app.use(express.static(path.resolve("dist")));
 app.get("/{*path}", (req, res) =>

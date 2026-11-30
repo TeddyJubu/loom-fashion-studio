@@ -205,8 +205,26 @@ export function installWorkspace(app, { db, ledger, store, dataDir }) {
         fail(413, "Select fewer images; ZIP downloads are limited to 64 MB.");
       const name = `${a.id}${path.extname(file)}`;
       files[name] = fs.readFileSync(file);
+      let vectorFile;
+      if (a.vectorUrl) {
+        vectorFile = `${a.id}.svg`;
+        const svg = fs.readFileSync(
+          path.join(dataDir, "media", path.basename(a.vectorUrl)),
+        );
+        bytes += svg.length;
+        if (bytes > 64 * 1024 * 1024)
+          fail(413, "Select fewer images; ZIP downloads are limited to 64 MB.");
+        files[vectorFile] = svg;
+      }
       manifest.push({
         file: name,
+        ...(vectorFile
+          ? {
+              vectorFile,
+              sourceIds: a.vectorSketch.sourceIds,
+              variant: a.vectorSketch.variant,
+            }
+          : {}),
         title: a.title,
         license:
           a.license ||

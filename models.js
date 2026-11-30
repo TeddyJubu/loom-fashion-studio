@@ -10,6 +10,7 @@ export const RESERVATIONS = {
   protected: 0.25,
   assistant: 0.03,
   techpack: 0.1,
+  vectorSketch: 0.2,
 };
 export function referenceEntries(body) {
   const roles = { ...body.references };

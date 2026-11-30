@@ -5,6 +5,7 @@ export function workspaceMediaUrls(assets, packs = []) {
     [
       ...assets.flatMap((a) => [
         a.url,
+        a.vectorUrl,
         ...(a.frames || []).map((f) => f.url),
         a.preservation?.maskUrl,
         a.preservation?.backgroundUrl,

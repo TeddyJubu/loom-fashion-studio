@@ -41,6 +41,8 @@ import {
 } from "lucide-react";
 import "./style.css";
 import "./workspace.css";
+import "./vector-sketches.css";
+import { VectorSketchPanel } from "./vector-sketches.jsx";
 import { TechPackBuilder, TechPackDocument } from "./techpacks.jsx";
 import { studioStorage, setStorageScope, getStorageScope } from "./storage.js";
 import {
@@ -365,6 +367,7 @@ function App({ account, initialState }) {
     [showHistory, setShowHistory] = useState(false),
     [compare, setCompare] = useState(false),
     [editPaint, setEditPaint] = useState(false);
+  const [cadWorkflow, setCadWorkflow] = useState("vector");
   // Resolve the saved ID against the server's current assets, not a stale copy.
   const reference = state.assets.find((a) => a.id === referenceId) || null;
   const hasReferences =
@@ -1213,402 +1216,441 @@ function App({ account, initialState }) {
                   </button>
                 ))}
               </div>
-              <div className="workbench">
-                <section className="composer">
-                  <div className="panel-heading">
-                    <span>01 / THE IDEA</span>
-                    <Sparkles size={16} />
-                  </div>
-                  <label htmlFor="design-prompt">
-                    {protectGarment
-                      ? "Describe the new background"
-                      : "Describe your vision"}
-                  </label>
-                  <textarea
-                    id="design-prompt"
-                    rows="7"
-                    placeholder={startingPrompt}
-                    value={prompt}
-                    onChange={(e) => setPrompt(e.target.value)}
-                    maxLength={2500}
-                  />
-                  <div className="prompt-tools">
-                    <DictationButton
-                      onText={(text) =>
-                        setPrompt((p) => `${p} ${text}`.trim().slice(0, 2500))
-                      }
-                      onError={(text) => setNotice({ error: true, text })}
+              {mode === "cad" && (
+                <div
+                  className="flat-workflow-toggle"
+                  aria-label="Technical flat workflow"
+                >
+                  <button
+                    aria-pressed={cadWorkflow === "vector"}
+                    onClick={() => setCadWorkflow("vector")}
+                  >
+                    Photo to vector
+                  </button>
+                  <button
+                    aria-pressed={cadWorkflow === "raster"}
+                    onClick={() => setCadWorkflow("raster")}
+                  >
+                    AI raster concept
+                  </button>
+                </div>
+              )}
+              {mode === "cad" && cadWorkflow === "vector" ? (
+                <VectorSketchPanel
+                  assets={state.assets}
+                  providers={state.providers}
+                  budget={state.budget}
+                  api={api}
+                  run={act}
+                  busy={busy}
+                  refresh={refresh}
+                  initialSource={references.garment || referenceId}
+                />
+              ) : (
+                <div className="workbench">
+                  <section className="composer">
+                    <div className="panel-heading">
+                      <span>01 / THE IDEA</span>
+                      <Sparkles size={16} />
+                    </div>
+                    <label htmlFor="design-prompt">
+                      {protectGarment
+                        ? "Describe the new background"
+                        : "Describe your vision"}
+                    </label>
+                    <textarea
+                      id="design-prompt"
+                      rows="7"
+                      placeholder={startingPrompt}
+                      value={prompt}
+                      onChange={(e) => setPrompt(e.target.value)}
+                      maxLength={2500}
                     />
-                    <button
-                      className="text-button"
-                      disabled={
-                        !state.providers.claude ||
-                        !!busy ||
-                        prompt.trim().length < 3
-                      }
-                      onClick={enhance}
-                    >
-                      {busy === "enhance" ? (
-                        <LoaderCircle className="spin" size={14} />
-                      ) : (
-                        <WandSparkles size={14} />
-                      )}{" "}
-                      Refine with Claude
-                    </button>
-                    <span>{prompt.length}/2500</span>
-                  </div>
-                  {!state.providers.claude && (
-                    <p className="info-note">
-                      Writing tools are currently unavailable.
-                    </p>
-                  )}
-                  <ShotControls
-                    mode={mode}
-                    operation={operation}
-                    onOperation={(value) => {
-                      setOperation(value);
-                      setBackgroundOnly(false);
-                      setPrompt((p) => promptForProtection(mode, p, false));
-                    }}
-                    onModel={onModel}
-                    setOnModel={(enabled) => {
-                      setOnModel(enabled);
-                      if (enabled) {
+                    <div className="prompt-tools">
+                      <DictationButton
+                        onText={(text) =>
+                          setPrompt((p) => `${p} ${text}`.trim().slice(0, 2500))
+                        }
+                        onError={(text) => setNotice({ error: true, text })}
+                      />
+                      <button
+                        className="text-button"
+                        disabled={
+                          !state.providers.claude ||
+                          !!busy ||
+                          prompt.trim().length < 3
+                        }
+                        onClick={enhance}
+                      >
+                        {busy === "enhance" ? (
+                          <LoaderCircle className="spin" size={14} />
+                        ) : (
+                          <WandSparkles size={14} />
+                        )}{" "}
+                        Refine with Claude
+                      </button>
+                      <span>{prompt.length}/2500</span>
+                    </div>
+                    {!state.providers.claude && (
+                      <p className="info-note">
+                        Writing tools are currently unavailable.
+                      </p>
+                    )}
+                    <ShotControls
+                      mode={mode}
+                      operation={operation}
+                      onOperation={(value) => {
+                        setOperation(value);
                         setBackgroundOnly(false);
                         setPrompt((p) => promptForProtection(mode, p, false));
-                      }
-                    }}
-                  />
-                  <label>
-                    Base / scene reference{" "}
-                    <span className="optional">optional</span>
-                  </label>
-                  {reference ? (
-                    <div className="reference-selected">
-                      <img src={reference.url} alt="Selected reference" />
-                      <div>
-                        <strong>{reference.title}</strong>
+                      }}
+                      onModel={onModel}
+                      setOnModel={(enabled) => {
+                        setOnModel(enabled);
+                        if (enabled) {
+                          setBackgroundOnly(false);
+                          setPrompt((p) => promptForProtection(mode, p, false));
+                        }
+                      }}
+                    />
+                    <label>
+                      Base / scene reference{" "}
+                      <span className="optional">optional</span>
+                    </label>
+                    {reference ? (
+                      <div className="reference-selected">
+                        <img src={reference.url} alt="Selected reference" />
+                        <div>
+                          <strong>{reference.title}</strong>
+                          <small>
+                            {protectGarment
+                              ? "Original subject · new background"
+                              : "Image-guided · MAI 2.7 Edit"}
+                          </small>
+                        </div>
+                        <button
+                          className="icon-button"
+                          aria-label="Remove reference"
+                          onClick={() => setReference(null)}
+                        >
+                          <X size={15} />
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        className="upload-zone"
+                        onClick={() => chooseUpload()}
+                      >
+                        <Upload size={21} />
+                        <strong>Bring your own reference</strong>
+                        <small>PNG, JPG or WebP · up to 8 MB</small>
+                      </button>
+                    )}
+                    {referenceId && !reference && (
+                      <p className="info-note">
+                        Your saved reference is loading or no longer available.{" "}
+                        <button
+                          className="text-button"
+                          onClick={() => setReference(null)}
+                        >
+                          Clear selection
+                        </button>
+                      </p>
+                    )}
+                    {reference && ["campaign", "catalog"].includes(mode) && (
+                      <div className="background-edit-option">
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={protectGarment}
+                            disabled={
+                              Object.values(references).some(Boolean) ||
+                              operation !== "create" ||
+                              effectiveOnModel
+                            }
+                            onChange={(e) => {
+                              const enabled = e.target.checked;
+                              setBackgroundOnly(enabled);
+                              setPrompt((p) =>
+                                promptForProtection(mode, p, enabled),
+                              );
+                            }}
+                          />
+                          Protect garment · background only
+                        </label>
                         <small>
-                          {protectGarment
-                            ? "Original subject · new background"
-                            : "Image-guided · MAI 2.7 Edit"}
+                          Describe only the new setting. Keeps the original
+                          subject, pose and framing; only the background
+                          changes. Review cutout edges and shadows. Turn off to
+                          change the garment or pose.
                         </small>
                       </div>
-                      <button
-                        className="icon-button"
-                        aria-label="Remove reference"
-                        onClick={() => setReference(null)}
-                      >
-                        <X size={15} />
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      className="upload-zone"
-                      onClick={() => chooseUpload()}
-                    >
-                      <Upload size={21} />
-                      <strong>Bring your own reference</strong>
-                      <small>PNG, JPG or WebP · up to 8 MB</small>
-                    </button>
-                  )}
-                  {referenceId && !reference && (
-                    <p className="info-note">
-                      Your saved reference is loading or no longer available.{" "}
-                      <button
-                        className="text-button"
-                        onClick={() => setReference(null)}
-                      >
-                        Clear selection
-                      </button>
-                    </p>
-                  )}
-                  {reference && ["campaign", "catalog"].includes(mode) && (
-                    <div className="background-edit-option">
+                    )}
+                    <ReferenceInputs
+                      assets={state.assets}
+                      references={references}
+                      mode={mode}
+                      onChange={(role, id) => {
+                        setReferences((r) => ({ ...r, [role]: id }));
+                        if (id) {
+                          setBackgroundOnly(false);
+                          if (["campaign", "catalog"].includes(mode))
+                            setPrompt((p) =>
+                              promptForProtection(mode, p, false),
+                            );
+                        }
+                      }}
+                      onUpload={chooseUpload}
+                    />
+                    <div className="select-grid">
                       <label>
+                        Art direction
+                        <select
+                          value={style}
+                          onChange={(e) => setStyle(e.target.value)}
+                        >
+                          {[
+                            "Quiet luxury",
+                            "Studio",
+                            "Modern magazine",
+                            "Streetwear",
+                            "Black and white",
+                            "35mm street",
+                            "Polaroid editorial",
+                            "E-commerce",
+                          ].map((v) => (
+                            <option key={v}>{v}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        Aspect ratio
+                        <select
+                          value={aspect}
+                          disabled={protectGarment}
+                          onChange={(e) => setAspect(e.target.value)}
+                        >
+                          {protectGarment && (
+                            <option value={aspect}>
+                              Original reference framing
+                            </option>
+                          )}
+                          {!protectGarment && (
+                            <>
+                              <option value="portrait">Portrait · 3:4</option>
+                              <option value="square">Square · 1:1</option>
+                              <option value="landscape">Landscape · 4:3</option>
+                            </>
+                          )}
+                        </select>
+                      </label>
+                      <label>
+                        Images
+                        <select
+                          value={count}
+                          onChange={(e) => setCount(Number(e.target.value))}
+                        >
+                          {[1, 2, 3, 4].map((n) => (
+                            <option key={n}>{n}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        Engine
+                        <div className="static-field">
+                          {protectGarment
+                            ? "MAI 2.7 Edit · protected"
+                            : hasReferences
+                              ? "MAI 2.7 Edit"
+                              : "MAI 2.7 Flash"}
+                        </div>
+                      </label>
+                      <label>
+                        Output resolution
+                        <select
+                          aria-label="Output resolution"
+                          value={resolution}
+                          onChange={(e) => setResolution(e.target.value)}
+                        >
+                          <option value="1K">1K · draft</option>
+                          <option value="2K">2K · detailed</option>
+                        </select>
+                      </label>
+                    </div>
+                    {mode === "graphic" && (
+                      <label className="check-label">
                         <input
                           type="checkbox"
-                          checked={protectGarment}
-                          disabled={
-                            Object.values(references).some(Boolean) ||
-                            operation !== "create" ||
-                            effectiveOnModel
-                          }
-                          onChange={(e) => {
-                            const enabled = e.target.checked;
-                            setBackgroundOnly(enabled);
-                            setPrompt((p) =>
-                              promptForProtection(mode, p, enabled),
-                            );
-                          }}
+                          checked={transparent}
+                          onChange={(e) => setTransparent(e.target.checked)}
                         />
-                        Protect garment · background only
+                        Transparent PNG background
                       </label>
-                      <small>
-                        Describe only the new setting. Keeps the original
-                        subject, pose and framing; only the background changes.
-                        Review cutout edges and shadows. Turn off to change the
-                        garment or pose.
-                      </small>
-                    </div>
-                  )}
-                  <ReferenceInputs
-                    assets={state.assets}
-                    references={references}
-                    mode={mode}
-                    onChange={(role, id) => {
-                      setReferences((r) => ({ ...r, [role]: id }));
-                      if (id) {
-                        setBackgroundOnly(false);
-                        if (["campaign", "catalog"].includes(mode))
-                          setPrompt((p) => promptForProtection(mode, p, false));
-                      }
-                    }}
-                    onUpload={chooseUpload}
-                  />
-                  <div className="select-grid">
-                    <label>
-                      Art direction
-                      <select
-                        value={style}
-                        onChange={(e) => setStyle(e.target.value)}
-                      >
-                        {[
-                          "Quiet luxury",
-                          "Studio",
-                          "Modern magazine",
-                          "Streetwear",
-                          "Black and white",
-                          "35mm street",
-                          "Polaroid editorial",
-                          "E-commerce",
-                        ].map((v) => (
-                          <option key={v}>{v}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Aspect ratio
-                      <select
-                        value={aspect}
-                        disabled={protectGarment}
-                        onChange={(e) => setAspect(e.target.value)}
-                      >
-                        {protectGarment && (
-                          <option value={aspect}>
-                            Original reference framing
-                          </option>
-                        )}
-                        {!protectGarment && (
-                          <>
-                            <option value="portrait">Portrait · 3:4</option>
-                            <option value="square">Square · 1:1</option>
-                            <option value="landscape">Landscape · 4:3</option>
-                          </>
-                        )}
-                      </select>
-                    </label>
-                    <label>
-                      Images
-                      <select
-                        value={count}
-                        onChange={(e) => setCount(Number(e.target.value))}
-                      >
-                        {[1, 2, 3, 4].map((n) => (
-                          <option key={n}>{n}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Engine
-                      <div className="static-field">
-                        {protectGarment
-                          ? "MAI 2.7 Edit · protected"
-                          : hasReferences
-                            ? "MAI 2.7 Edit"
-                            : "MAI 2.7 Flash"}
-                      </div>
-                    </label>
-                    <label>
-                      Output resolution
-                      <select
-                        aria-label="Output resolution"
-                        value={resolution}
-                        onChange={(e) => setResolution(e.target.value)}
-                      >
-                        <option value="1K">1K · draft</option>
-                        <option value="2K">2K · detailed</option>
-                      </select>
-                    </label>
-                  </div>
-                  {mode === "graphic" && (
-                    <label className="check-label">
-                      <input
-                        type="checkbox"
-                        checked={transparent}
-                        onChange={(e) => setTransparent(e.target.checked)}
-                      />
-                      Transparent PNG background
-                    </label>
-                  )}
-                  {mode === "multiview" && (
-                    <p className="info-note">
-                      Creates four discrete garment views with drag, click and
-                      keyboard angle controls. Uses a square 2×2 sheet, not a 3D
-                      mesh. Inspect AI view consistency.
-                    </p>
-                  )}
-                  <div className="generation-cost">
-                    <span>Budget reservation</span>
-                    <strong>{money(reservation)}</strong>
-                  </div>
-                  <button
-                    className="primary full"
-                    disabled={
-                      !state.providers.fal ||
-                      !!busy ||
-                      (!!referenceId && !reference) ||
-                      prompt.trim().length < 8 ||
-                      active.length >= 2 ||
-                      !!formError ||
-                      state.budget.reserved + reservation > state.budget.limit
-                    }
-                    onClick={generate}
-                  >
-                    {busy === "generate" ? (
-                      <LoaderCircle className="spin" size={16} />
-                    ) : (
-                      <Sparkles size={16} />
-                    )}{" "}
-                    Generate {count > 1 ? `${count} images` : "design"}{" "}
-                    <ArrowRight size={16} />
-                  </button>
-                  {formError && <p className="info-note">{formError}</p>}
-                  {!state.providers.fal && (
-                    <p className="info-note" role="status">
-                      Image generation is unavailable. You can still upload,
-                      compose and organize images.
-                    </p>
-                  )}
-                  <small className="model-note">
-                    {protectGarment
-                      ? "The original subject is composited onto a new scene. Mask edges and scene lighting may need refinement."
-                      : hasReferences
-                        ? "Your reference guides the image. Fine details can change."
-                        : `Prompt-only generation · ${resolution} output.`}
-                    <br />
-                    Reservations are conservative ceilings, not provider
-                    invoices.
-                  </small>
-                </section>
-                <section className="output-panel">
-                  <div className="panel-heading">
-                    <span>02 / THE POSSIBILITIES</span>
-                    <button
-                      className="text-button"
-                      disabled={state.assets.length < 2}
-                      onClick={() => setCompare(!compare)}
-                    >
-                      {compare ? "Gallery" : "Compare revisions"}
-                    </button>
-                  </div>
-                  {active.some((j) => j.mode === mode) && (
-                    <div className="generating">
-                      <LoaderCircle className="spin" size={22} />
-                      <div>
-                        <strong>Shaping your idea…</strong>
-                        <span>
-                          You can keep exploring. We’ll save it in your
-                          workspace.
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                  {compare ? (
-                    <RevisionCompare assets={state.assets} mode={mode} />
-                  ) : outputs.length ? (
-                    <div
-                      className={"output-grid " + (compare ? "comparison" : "")}
-                    >
-                      {(compare
-                        ? outputs.slice(0, 2)
-                        : outputs.slice(0, 6)
-                      ).map(assetCard)}
-                    </div>
-                  ) : (
-                    <div className="empty-output">
-                      <div className="empty-frame">
-                        <Art
-                          type={
-                            mode === "cad"
-                              ? "flat"
-                              : mode === "fabric"
-                                ? "fabric"
-                                : mode === "graphic"
-                                  ? "print"
-                                  : "jacket"
-                          }
-                        />
-                      </div>
-                      <span className="eyebrow">
-                        A LITTLE SPACE FOR SOMETHING NEW
-                      </span>
-                      <h2>Your next idea goes here.</h2>
-                      <p>
-                        Describe it, add a reference if you like,
-                        <br />
-                        and see where your imagination takes you.
+                    )}
+                    {mode === "multiview" && (
+                      <p className="info-note">
+                        Creates four discrete garment views with drag, click and
+                        keyboard angle controls. Uses a square 2×2 sheet, not a
+                        3D mesh. Inspect AI view consistency.
                       </p>
+                    )}
+                    <div className="generation-cost">
+                      <span>Budget reservation</span>
+                      <strong>{money(reservation)}</strong>
+                    </div>
+                    <button
+                      className="primary full"
+                      disabled={
+                        !state.providers.fal ||
+                        !!busy ||
+                        (!!referenceId && !reference) ||
+                        prompt.trim().length < 8 ||
+                        active.length >= 2 ||
+                        !!formError ||
+                        state.budget.reserved + reservation > state.budget.limit
+                      }
+                      onClick={generate}
+                    >
+                      {busy === "generate" ? (
+                        <LoaderCircle className="spin" size={16} />
+                      ) : (
+                        <Sparkles size={16} />
+                      )}{" "}
+                      Generate {count > 1 ? `${count} images` : "design"}{" "}
+                      <ArrowRight size={16} />
+                    </button>
+                    {formError && <p className="info-note">{formError}</p>}
+                    {!state.providers.fal && (
+                      <p className="info-note" role="status">
+                        Image generation is unavailable. You can still upload,
+                        compose and organize images.
+                      </p>
+                    )}
+                    <small className="model-note">
+                      {protectGarment
+                        ? "The original subject is composited onto a new scene. Mask edges and scene lighting may need refinement."
+                        : hasReferences
+                          ? "Your reference guides the image. Fine details can change."
+                          : `Prompt-only generation · ${resolution} output.`}
+                      <br />
+                      Reservations are conservative ceilings, not provider
+                      invoices.
+                    </small>
+                  </section>
+                  <section className="output-panel">
+                    <div className="panel-heading">
+                      <span>02 / THE POSSIBILITIES</span>
                       <button
                         className="text-button"
-                        onClick={() => setPrompt(startingPrompt)}
+                        disabled={state.assets.length < 2}
+                        onClick={() => setCompare(!compare)}
                       >
-                        Try a starting prompt <ArrowRight size={14} />
+                        {compare ? "Gallery" : "Compare revisions"}
                       </button>
                     </div>
-                  )}
-                </section>
-                <aside className="reference-shelf">
-                  <div className="panel-heading">
-                    <span>YOUR SHELF</span>
-                    <button
-                      className="icon-button"
-                      aria-label="Upload to shelf"
-                      onClick={() => chooseUpload()}
-                    >
-                      <Plus size={16} />
-                    </button>
-                  </div>
-                  <p>Use an image as your starting point.</p>
-                  {state.assets.length ? (
-                    <div className="shelf-grid">
-                      {state.assets.slice(0, 16).map((a) => (
+                    {active.some((j) => j.mode === mode) && (
+                      <div className="generating">
+                        <LoaderCircle className="spin" size={22} />
+                        <div>
+                          <strong>Shaping your idea…</strong>
+                          <span>
+                            You can keep exploring. We’ll save it in your
+                            workspace.
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                    {compare ? (
+                      <RevisionCompare assets={state.assets} mode={mode} />
+                    ) : outputs.length ? (
+                      <div
+                        className={
+                          "output-grid " + (compare ? "comparison" : "")
+                        }
+                      >
+                        {(compare
+                          ? outputs.slice(0, 2)
+                          : outputs.slice(0, 6)
+                        ).map(assetCard)}
+                      </div>
+                    ) : (
+                      <div className="empty-output">
+                        <div className="empty-frame">
+                          <Art
+                            type={
+                              mode === "cad"
+                                ? "flat"
+                                : mode === "fabric"
+                                  ? "fabric"
+                                  : mode === "graphic"
+                                    ? "print"
+                                    : "jacket"
+                            }
+                          />
+                        </div>
+                        <span className="eyebrow">
+                          A LITTLE SPACE FOR SOMETHING NEW
+                        </span>
+                        <h2>Your next idea goes here.</h2>
+                        <p>
+                          Describe it, add a reference if you like,
+                          <br />
+                          and see where your imagination takes you.
+                        </p>
                         <button
-                          key={a.id}
-                          className={reference?.id === a.id ? "selected" : ""}
-                          onClick={() => setReference(a)}
-                          title={a.title}
+                          className="text-button"
+                          onClick={() => setPrompt(startingPrompt)}
                         >
-                          <img src={a.url} alt={a.title} />
-                          {reference?.id === a.id && (
-                            <span>
-                              <Check size={12} />
-                            </span>
-                          )}
+                          Try a starting prompt <ArrowRight size={14} />
                         </button>
-                      ))}
+                      </div>
+                    )}
+                  </section>
+                  <aside className="reference-shelf">
+                    <div className="panel-heading">
+                      <span>YOUR SHELF</span>
+                      <button
+                        className="icon-button"
+                        aria-label="Upload to shelf"
+                        onClick={() => chooseUpload()}
+                      >
+                        <Plus size={16} />
+                      </button>
                     </div>
-                  ) : (
-                    <div className="shelf-empty">
-                      <Layers size={25} />
-                      <p>Your uploads and generations will live here.</p>
-                    </div>
-                  )}
-                  <button className="text-button" onClick={() => go("library")}>
-                    Browse concepts <ArrowUpRight size={14} />
-                  </button>
-                </aside>
-              </div>
+                    <p>Use an image as your starting point.</p>
+                    {state.assets.length ? (
+                      <div className="shelf-grid">
+                        {state.assets.slice(0, 16).map((a) => (
+                          <button
+                            key={a.id}
+                            className={reference?.id === a.id ? "selected" : ""}
+                            onClick={() => setReference(a)}
+                            title={a.title}
+                          >
+                            <img src={a.url} alt={a.title} />
+                            {reference?.id === a.id && (
+                              <span>
+                                <Check size={12} />
+                              </span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="shelf-empty">
+                        <Layers size={25} />
+                        <p>Your uploads and generations will live here.</p>
+                      </div>
+                    )}
+                    <button
+                      className="text-button"
+                      onClick={() => go("library")}
+                    >
+                      Browse concepts <ArrowUpRight size={14} />
+                    </button>
+                  </aside>
+                </div>
+              )}
             </div>
           )}
           {page === "library" && (
@@ -2348,6 +2390,15 @@ function App({ account, initialState }) {
                     >
                       <ArrowUpRight size={16} /> Share snapshot
                     </button>
+                    {selected.vectorUrl && (
+                      <a
+                        className="secondary button-link"
+                        href={selected.vectorUrl}
+                        download={`${selected.id}.svg`}
+                      >
+                        <Download size={16} /> Download editable SVG
+                      </a>
+                    )}
                     <a
                       className="secondary button-link"
                       href={selected.url}
