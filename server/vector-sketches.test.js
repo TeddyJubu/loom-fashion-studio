@@ -18,6 +18,7 @@ import {
   renderVectorSketch,
   vectorDocumentSchema,
   vectorPrompt,
+  generatedDocumentSchema,
 } from "./vector-sketches.js";
 
 function garment() {
@@ -61,6 +62,27 @@ function garment() {
     notes: ["Confirm hidden construction with the maker."],
   };
 }
+
+test("plain source-guided garments need no invented internal details or callouts", () => {
+  const response = garment();
+  for (const view of response.views) {
+    view.paths = [];
+    view.callouts = [];
+    view.useSourceContour = true;
+  }
+  assert.equal(generatedDocumentSchema.safeParse(response).success, true);
+  for (const view of response.views) {
+    delete view.useSourceContour;
+    view.paths.push({
+      label: "Source contour",
+      role: "panel",
+      d: "M50 50L350 50L350 300L50 300Z",
+      fill: "fabric",
+    });
+  }
+  assert.equal(vectorDocumentSchema.safeParse(response).success, true);
+  assert.match(renderVectorSketch(response, "technical"), /Source contour/);
+});
 
 test("a separate back photo unambiguously identifies the first photo as front", () => {
   const prompt = vectorPrompt({

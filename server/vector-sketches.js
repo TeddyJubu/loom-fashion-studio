@@ -44,7 +44,7 @@ const vectorPath = z
 const view = z
   .object({
     name: z.enum(["front", "back"]),
-    paths: z.array(vectorPath).min(5).max(70),
+    paths: z.array(vectorPath).min(1).max(70),
     callouts: z
       .array(
         z
@@ -55,7 +55,7 @@ const view = z
           })
           .strict(),
       )
-      .min(1)
+      .min(0)
       .max(8),
   })
   .strict();
@@ -88,11 +88,11 @@ export const vectorDocumentSchema = geometryDocumentSchema.superRefine(
   },
 );
 // Leave room for the one server-owned source contour in the saved document.
-const generatedDocumentSchema = geometryDocumentSchema.safeExtend({
+export const generatedDocumentSchema = geometryDocumentSchema.safeExtend({
   views: z
     .array(
       view.extend({
-        paths: z.array(vectorPath).min(5).max(69),
+        paths: z.array(vectorPath).min(0).max(69),
         useSourceContour: z.boolean().default(false),
       }),
     )
