@@ -1062,6 +1062,7 @@ function App({ account, initialState }) {
                   onChange={setPrompt}
                   onContinue={() => go("studio")}
                   onAttach={() => chooseUpload()}
+                  onTour={() => setTutorial(true)}
                   hasReference={!!reference}
                   tools={
                     <DictationButton

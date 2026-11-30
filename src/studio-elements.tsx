@@ -1,7 +1,6 @@
 import type { ComponentType, ReactNode } from "react";
 import { ArrowRight, Paperclip, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -53,6 +52,7 @@ export function DesignBrief({
   onAttach,
   tools,
   hasReference,
+  onTour,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -60,6 +60,7 @@ export function DesignBrief({
   onAttach: () => void;
   tools?: ReactNode;
   hasReference: boolean;
+  onTour: () => void;
 }) {
   return (
     <div className="design-brief ai-surface">
@@ -68,7 +69,10 @@ export function DesignBrief({
           <Sparkles size={18} />
           <h2>What would you like to create?</h2>
         </div>
-        <Badge variant="secondary">Your creative starting point</Badge>
+        <Button type="button" variant="ghost" size="sm" onClick={onTour}>
+          Studio tour
+          <ArrowRight size={14} />
+        </Button>
       </div>
       <PromptInput onSubmit={() => onContinue()}>
         <PromptInputBody>
