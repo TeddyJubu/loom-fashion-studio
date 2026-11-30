@@ -1,4 +1,11 @@
+import { Button as StudioButton } from "@ui-sdk/react/button";
+import { Textarea as StudioTextarea } from "@ui-sdk/react/textarea";
 import React, { useState } from "react";
+import {
+  Artifact,
+  ArtifactHeader,
+  ArtifactTitle,
+} from "./components/ai-elements/artifact";
 import {
   Upload,
   ArrowRight,
@@ -185,12 +192,12 @@ export function VectorSketchPanel({
         <label htmlFor="vector-notes">
           Construction notes <span className="optional">optional</span>
         </label>
-        <textarea
+        <StudioTextarea
           id="vector-notes"
           rows={3}
           maxLength={1200}
           value={notes}
-          onChange={(e) => setNotes(e.target.value)}
+          onValueChange={(nextValue) => setNotes(nextValue)}
           placeholder="Details to preserve or confirmed construction specifications…"
           disabled={!!busy}
         />
@@ -198,9 +205,10 @@ export function VectorSketchPanel({
           <span>Both SVGs + PNG previews</span>
           <strong>${reservation.toFixed(2)} reservation</strong>
         </div>
-        <button
+        <StudioButton
           className="primary full"
           onClick={convert}
+          data-agent-confirm="Reserves $0.20 of the Anthropic allowance to convert this garment"
           disabled={
             !source || !providers.claude || !!busy || overBudget || mismatch
           }
@@ -214,7 +222,7 @@ export function VectorSketchPanel({
             ? "Drawing your garment…"
             : "Convert to vector sketches"}
           <ArrowRight size={16} />
-        </button>
+        </StudioButton>
         <p className="info-note" role="status">
           {!providers.claude
             ? "Photo conversion is unavailable until Claude is configured. Saved vectors remain downloadable."
@@ -225,15 +233,15 @@ export function VectorSketchPanel({
                 : "One Claude vision call; no fal image generation. No automatic paid retries. AI redraws can miss details—check against the photograph."}
         </p>
       </section>
-      <section
+      <Artifact
         className="output-panel vector-results"
         aria-label="Vector sketch results"
         aria-live="polite"
       >
-        <div className="panel-heading">
-          <span>02 / BEFORE & AFTER</span>
+        <ArtifactHeader className="panel-heading">
+          <ArtifactTitle>02 / BEFORE & AFTER</ArtifactTitle>
           <span>SVG + PNG</span>
-        </div>
+        </ArtifactHeader>
         {results.length ? (
           <>
             <h2>Latest saved conversion</h2>
@@ -297,7 +305,7 @@ export function VectorSketchPanel({
             </p>
           </div>
         )}
-      </section>
+      </Artifact>
     </div>
   );
 }

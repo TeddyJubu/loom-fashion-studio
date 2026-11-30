@@ -7,24 +7,44 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "start": "node --env-file-if-exists=.env server/index.js",
-    "test": "node --test server/*.test.js"
+    "test": "node --test server/*.test.js",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@ai-sdk/react": "^4.0.190",
     "@anthropic-ai/sdk": "^0.71.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "@ui-sdk/core": "^0.1.0-beta.20",
+    "@ui-sdk/react": "^0.1.0-beta.20",
+    "ai": "^7.0.185",
+    "class-variance-authority": "^0.7.1",
+    "cmdk": "^1.1.1",
+    "cn": "^0.5.2",
     "cookie": "1.0.2",
     "d3-contour": "^4.0.2",
     "express": "^5.1.0",
     "fflate": "0.8.2",
     "lucide-react": "^0.468.0",
+    "nanoid": "^6.0.2",
+    "radix-ui": "^1.8.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "sharp": "^0.35.5",
     "simplify-js": "^1.2.4",
+    "streamdown": "^2.8.1",
     "svg-path-parser": "1.1.0",
+    "tailwindcss": "^4.3.5",
+    "use-stick-to-bottom": "^1.1.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/jsdom": "^21.1.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^4.4.0",
+    "jsdom": "^26.1.0",
+    "tsx": "^4.20.6",
+    "typescript": "^7.0.2",
     "vite": "^6.3.0"
   }
 }

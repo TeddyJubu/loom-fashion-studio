@@ -1,3 +1,5 @@
+import { Button as StudioButton } from "@ui-sdk/react/button";
+import { Input as StudioInput } from "@ui-sdk/react/input";
 import React, { useEffect, useRef, useState } from "react";
 import {
   X,
@@ -50,7 +52,7 @@ export function DictationButton({ onText, onError }) {
     }
   }
   return (
-    <button
+    <StudioButton
       className="text-button"
       type="button"
       onClick={toggle}
@@ -63,7 +65,7 @@ export function DictationButton({ onText, onError }) {
     >
       {listening ? <MicOff size={15} /> : <Mic size={15} />}
       {listening ? "Stop dictation" : "Dictate"}
-    </button>
+    </StudioButton>
   );
 }
 
@@ -130,14 +132,14 @@ export function ReferenceInputs({
                 ))}
               </select>
             </label>
-            <button
+            <StudioButton
               className="icon-button"
               title={`Upload ${role}`}
               aria-label={`Upload ${role} reference`}
               onClick={() => onUpload(role)}
             >
               <Upload size={16} />
-            </button>
+            </StudioButton>
             {chosen && (
               <img src={chosen.url} alt={`${role} reference preview`} />
             )}
@@ -236,19 +238,19 @@ export function TutorialModal({ onClose, onStart }) {
           <span className="eyebrow">
             BLOOM QUICK START · {step + 1}/{TOUR.length}
           </span>
-          <button
+          <StudioButton
             className="icon-button"
             aria-label="Close tutorial"
             onClick={onClose}
           >
             <X size={20} />
-          </button>
+          </StudioButton>
         </div>
         <h2>{TOUR[step][0]}</h2>
         <p>{TOUR[step][1]}</p>
         <div className="tutorial-progress">
           {TOUR.map((_, i) => (
-            <button
+            <StudioButton
               key={i}
               aria-label={`Tutorial step ${i + 1}`}
               className={i === step ? "active" : ""}
@@ -257,21 +259,21 @@ export function TutorialModal({ onClose, onStart }) {
           ))}
         </div>
         <div className="detail-actions">
-          <button
+          <StudioButton
             className="secondary"
             disabled={!step}
             onClick={() => setStep(step - 1)}
           >
             Back
-          </button>
+          </StudioButton>
           {step < TOUR.length - 1 ? (
-            <button className="primary" onClick={() => setStep(step + 1)}>
+            <StudioButton className="primary" onClick={() => setStep(step + 1)}>
               Next <ChevronRight size={16} />
-            </button>
+            </StudioButton>
           ) : (
-            <button className="primary" onClick={onStart}>
+            <StudioButton className="primary" onClick={onStart}>
               Start designing
-            </button>
+            </StudioButton>
           )}
         </div>
       </section>
@@ -325,31 +327,31 @@ export function RotationViewer({ asset }) {
         draggable="false"
       />
       <div className="angle-controls">
-        <button
+        <StudioButton
           className="icon-button"
           aria-label="Previous angle"
           onClick={() => move(-1)}
         >
           <ChevronLeft size={20} />
-        </button>
+        </StudioButton>
         <strong aria-live="polite">{frames[index]?.angle}°</strong>
-        <button
+        <StudioButton
           className="icon-button"
           aria-label="Next angle"
           onClick={() => move(1)}
         >
           <ChevronRight size={20} />
-        </button>
+        </StudioButton>
       </div>
       <div className="angle-tabs">
         {frames.map((f, i) => (
-          <button
+          <StudioButton
             key={f.angle}
             aria-pressed={i === index}
             onClick={() => setIndex(i)}
           >
             {f.angle}°
-          </button>
+          </StudioButton>
         ))}
       </div>
       <small>
@@ -431,7 +433,7 @@ export function RevisionTrail({ assets, asset, onSelect }) {
     <section className="revision-trail">
       <h3>Revision trail</h3>
       {rows.map(({ item, depth }) => (
-        <button
+        <StudioButton
           key={item.id}
           className={item.id === asset.id ? "current" : ""}
           style={{ marginLeft: Math.min(depth, 5) * 12 }}
@@ -440,7 +442,7 @@ export function RevisionTrail({ assets, asset, onSelect }) {
           {depth ? "↳ " : ""}
           {item.title}
           {item.id === asset.id ? " · current" : ""}
-        </button>
+        </StudioButton>
       ))}
     </section>
   );
@@ -611,13 +613,13 @@ export function CompositionEditor({
       >
         <div className="modal-heading">
           <h2>Place your artwork</h2>
-          <button
+          <StudioButton
             className="icon-button"
             onClick={close}
             aria-label="Close placement editor"
           >
             <X size={20} />
-          </button>
+          </StudioButton>
         </div>
         <div className="composition-layout">
           <div>
@@ -632,12 +634,12 @@ export function CompositionEditor({
                     : "Loading artwork…"}
                 </p>
                 {loadError?.key === imageKey && (
-                  <button
+                  <StudioButton
                     className="secondary"
                     onClick={() => setLoadAttempt((n) => n + 1)}
                   >
                     Retry artwork
-                  </button>
+                  </StudioButton>
                 )}
               </div>
             )}
@@ -692,10 +694,10 @@ export function CompositionEditor({
             </label>
             <label>
               Text
-              <input
+              <StudioInput
                 maxLength={300}
                 value={recipe.text}
-                onChange={(e) => update("text", e.target.value)}
+                onValueChange={(nextValue) => update("text", nextValue)}
               />
             </label>
             <label>
@@ -719,7 +721,7 @@ export function CompositionEditor({
                 />
               </label>
             ))}
-            <button
+            <StudioButton
               className="primary"
               disabled={
                 !rendered || busy || (!recipe.graphicId && !recipe.text.trim())
@@ -727,8 +729,8 @@ export function CompositionEditor({
               onClick={save}
             >
               Save composition
-            </button>
-            <button
+            </StudioButton>
+            <StudioButton
               className="secondary"
               disabled={!rendered}
               onClick={() => {
@@ -739,7 +741,7 @@ export function CompositionEditor({
               }}
             >
               Download PNG
-            </button>
+            </StudioButton>
             <small>
               Local composition · no AI charge. For AI integration, use the
               saved composition as a reference.

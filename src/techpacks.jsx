@@ -1,6 +1,9 @@
+import { Card } from "./components/ui/card";
+import { Button as StudioButton } from "@ui-sdk/react/button";
+import { Textarea as StudioTextarea } from "@ui-sdk/react/textarea";
+import { Input as StudioInput } from "@ui-sdk/react/input";
 import React, { useEffect, useState } from "react";
 import { studioStorage } from "./storage.js";
-import "./techpacks.css";
 import {
   Plus,
   X,
@@ -73,22 +76,22 @@ function Inventory({
         <article key={g.id} className="tp-item">
           <div className="inline-actions">
             <strong>Garment {i + 1}</strong>
-            <button
+            <StudioButton
               type="button"
               className="icon-button"
               aria-label={`Remove garment ${i + 1}`}
               onClick={() => onChange(garments.filter((_, j) => i !== j))}
             >
               <X size={15} />
-            </button>
+            </StudioButton>
           </div>
           <label>
             Name
-            <input
+            <StudioInput
               aria-label={`Garment ${i + 1} name`}
               maxLength={100}
               value={g.name}
-              onChange={(e) => edit(i, "name", e.target.value)}
+              onValueChange={(nextValue) => edit(i, "name", nextValue)}
             />
           </label>
           <label>
@@ -108,20 +111,20 @@ function Inventory({
           {["category", "construction", "fabric", "notes"].map((key) => (
             <label key={key}>
               {key[0].toUpperCase() + key.slice(1)}
-              <textarea
+              <StudioTextarea
                 aria-label={`Garment ${i + 1} ${key}`}
                 rows={key === "construction" ? 3 : 2}
                 maxLength={
                   key === "fabric" ? 500 : key === "category" ? 100 : 1000
                 }
                 value={g[key] || ""}
-                onChange={(e) => edit(i, key, e.target.value)}
+                onValueChange={(nextValue) => edit(i, key, nextValue)}
               />
             </label>
           ))}
         </article>
       ))}
-      <button
+      <StudioButton
         type="button"
         className="secondary"
         disabled={!sources.length || garments.length >= 8}
@@ -141,7 +144,7 @@ function Inventory({
         }
       >
         <Plus size={15} /> Add garment
-      </button>
+      </StudioButton>
     </div>
   );
 }
@@ -232,38 +235,38 @@ export function TechPackBuilder({
   };
   return (
     <div className="tp-builder">
-      <section className="panel">
+      <Card className="panel gap-0 p-6">
         <h2>1. Sources and garment review</h2>
         <p className="muted">
           Choose up to four Mockup, CAD or uploaded views. Nothing is generated
           automatically.
         </p>
-        <button
+        <StudioButton
           className="secondary"
           disabled={!!busy || draft.ids.length >= 4}
           onClick={onUpload}
         >
           <Upload size={15} /> Upload a source
-        </button>
+        </StudioButton>
         <div className="tp-sources">
           {selected.map((a) => (
             <figure key={a.id}>
               <img src={a.url} alt={a.title} />
               <figcaption>{a.title}</figcaption>
-              <button
+              <StudioButton
                 className="text-button"
                 disabled={!!busy}
                 onClick={() => setDraft((d) => removePackSource(d, a.id))}
               >
                 Remove source
-              </button>
+              </StudioButton>
             </figure>
           ))}
         </div>
         {missing && (
           <p role="alert">
             A selected source was removed.{" "}
-            <button
+            <StudioButton
               className="text-button"
               onClick={() =>
                 setDraft((d) =>
@@ -274,7 +277,7 @@ export function TechPackBuilder({
               }
             >
               Clear missing sources
-            </button>
+            </StudioButton>
           </p>
         )}
         <label>
@@ -297,7 +300,7 @@ export function TechPackBuilder({
               ))}
           </select>
         </label>
-        <button
+        <StudioButton
           className="secondary full"
           aria-describedby={
             aiUnavailable ? "tp-analysis-unavailable" : undefined
@@ -326,7 +329,7 @@ export function TechPackBuilder({
           )}{" "}
           Analyze garments ·{" "}
           {providers?.claude ? `reserve ${money(cost)}` : "unavailable"}
-        </button>
+        </StudioButton>
         {aiUnavailable && (
           <p id="tp-analysis-unavailable" className="info-note" role="status">
             {aiUnavailable} Review the garment inventory manually, then choose
@@ -353,7 +356,7 @@ export function TechPackBuilder({
               onChange={(garments) => update({ analysis: garments })}
             />
             <div className="inline-actions">
-              <button
+              <StudioButton
                 className="secondary"
                 disabled={
                   !!busy ||
@@ -370,25 +373,25 @@ export function TechPackBuilder({
                 }
               >
                 Replace inventory with this proposal
-              </button>
-              <button
+              </StudioButton>
+              <StudioButton
                 className="text-button"
                 disabled={!!busy}
                 onClick={() => update({ analysis: null })}
               >
                 Keep current inventory
-              </button>
+              </StudioButton>
             </div>
           </aside>
         )}
         {inventoryBeforeAnalysis && (
-          <button
+          <StudioButton
             className="text-button"
             disabled={!!busy || !!analysis}
             onClick={() => setDraft(recoverPackInventory)}
           >
             Review previous inventory
-          </button>
+          </StudioButton>
         )}
         <fieldset disabled={!!busy}>
           {draft.garments.some((g) => !draft.ids.includes(g.assetId)) && (
@@ -404,16 +407,16 @@ export function TechPackBuilder({
             onChange={(garments) => update({ garments })}
           />
         </fieldset>
-      </section>
-      <section className="panel">
+      </Card>
+      <Card className="panel gap-0 p-6">
         <h2>2. Build your document</h2>
         <fieldset disabled={!!busy}>
           <label>
             Pack name
-            <input
+            <StudioInput
               maxLength={100}
               value={draft.title}
-              onChange={(e) => update({ title: e.target.value })}
+              onValueChange={(nextValue) => update({ title: nextValue })}
             />
           </label>
           <h3 className="subheading">Section order</h3>
@@ -439,22 +442,22 @@ export function TechPackBuilder({
                 </label>
                 {draft.pages.includes(p) && (
                   <div className="inline-actions">
-                    <button
+                    <StudioButton
                       className="icon-button"
                       disabled={i === 0}
                       aria-label={`Move ${p} up`}
                       onClick={() => move(i, -1)}
                     >
                       ↑
-                    </button>
-                    <button
+                    </StudioButton>
+                    <StudioButton
                       className="icon-button"
                       disabled={i === draft.pages.length - 1}
                       aria-label={`Move ${p} down`}
                       onClick={() => move(i, 1)}
                     >
                       ↓
-                    </button>
+                    </StudioButton>
                   </div>
                 )}
               </div>
@@ -474,28 +477,28 @@ export function TechPackBuilder({
             </label>
             <label>
               Sample size
-              <input
+              <StudioInput
                 maxLength={20}
                 value={draft.sampleSize}
-                onChange={(e) => update({ sampleSize: e.target.value })}
+                onValueChange={(nextValue) => update({ sampleSize: nextValue })}
               />
             </label>
           </div>
           <label>
             Market
-            <input
+            <StudioInput
               maxLength={100}
               value={draft.market}
-              onChange={(e) => update({ market: e.target.value })}
+              onValueChange={(nextValue) => update({ market: nextValue })}
             />
           </label>
           <label>
             Factory notes
-            <textarea
+            <StudioTextarea
               rows={5}
               maxLength={2000}
               value={draft.notes}
-              onChange={(e) => update({ notes: e.target.value })}
+              onValueChange={(nextValue) => update({ notes: nextValue })}
             />
           </label>
         </fieldset>
@@ -505,7 +508,7 @@ export function TechPackBuilder({
           inside the pack. Physical measurements and material properties remain
           TBD until verified.
         </p>
-        <button
+        <StudioButton
           className="primary full"
           disabled={!!busy || !valid}
           onClick={() =>
@@ -518,7 +521,7 @@ export function TechPackBuilder({
         >
           <FileText size={16} />
           {busy === "local" ? "Creating…" : "Start editable pack · free"}
-        </button>
+        </StudioButton>
         {error && (
           <p className="form-status error" role="alert">
             {error}
@@ -526,7 +529,7 @@ export function TechPackBuilder({
             Your selections are kept. You can also start a free editable pack.
           </p>
         )}
-        <button
+        <StudioButton
           className="secondary full"
           aria-describedby={aiUnavailable ? "tp-draft-unavailable" : undefined}
           disabled={
@@ -545,7 +548,7 @@ export function TechPackBuilder({
           )}{" "}
           Draft with Claude ·{" "}
           {providers?.claude ? `reserve ${money(cost)}` : "unavailable"}
-        </button>
+        </StudioButton>
         {aiUnavailable && (
           <p id="tp-draft-unavailable" className="info-note" role="status">
             {aiUnavailable} Start editable pack · free is available above; no AI
@@ -561,7 +564,7 @@ export function TechPackBuilder({
                 : "Saving your document…"}
           </p>
         )}
-      </section>
+      </Card>
     </div>
   );
 }
@@ -583,21 +586,21 @@ function SpecTable({ table, onChange, title }) {
               {table.columns.map((c, j) => (
                 <th key={j}>
                   <span className="print-only">{c}</span>
-                  <input
+                  <StudioInput
                     className="no-print"
                     aria-label={`${title} column ${j + 1}`}
                     value={c}
                     maxLength={80}
-                    onChange={(e) =>
+                    onValueChange={(nextValue) =>
                       onChange({
                         ...table,
                         columns: table.columns.map((v, k) =>
-                          k === j ? e.target.value : v,
+                          k === j ? nextValue : v,
                         ),
                       })
                     }
                   />
-                  <button
+                  <StudioButton
                     className="text-button no-print"
                     aria-label={`Remove ${title} column ${j + 1}`}
                     disabled={table.columns.length <= 1}
@@ -611,7 +614,7 @@ function SpecTable({ table, onChange, title }) {
                     }
                   >
                     Remove
-                  </button>
+                  </StudioButton>
                 </th>
               ))}
               <th className="no-print">Rows</th>
@@ -623,17 +626,17 @@ function SpecTable({ table, onChange, title }) {
                 {r.map((c, j) => (
                   <td key={j}>
                     <span className="print-only">{c}</span>
-                    <input
+                    <StudioInput
                       className="no-print"
                       maxLength={300}
                       aria-label={`${title} row ${i + 1} ${table.columns[j]}`}
                       value={c}
-                      onChange={(e) => cell(i, j, e.target.value)}
+                      onValueChange={(nextValue) => cell(i, j, nextValue)}
                     />
                   </td>
                 ))}
                 <td className="no-print">
-                  <button
+                  <StudioButton
                     className="icon-button"
                     aria-label={`Remove ${title} row ${i + 1}`}
                     onClick={() =>
@@ -644,7 +647,7 @@ function SpecTable({ table, onChange, title }) {
                     }
                   >
                     <X size={14} />
-                  </button>
+                  </StudioButton>
                 </td>
               </tr>
             ))}
@@ -652,7 +655,7 @@ function SpecTable({ table, onChange, title }) {
         </table>
       </div>
       <div className="inline-actions no-print">
-        <button
+        <StudioButton
           className="secondary"
           disabled={table.rows.length >= 30}
           onClick={() =>
@@ -663,8 +666,8 @@ function SpecTable({ table, onChange, title }) {
           }
         >
           Add row
-        </button>
-        <button
+        </StudioButton>
+        <StudioButton
           className="secondary"
           disabled={table.columns.length >= 8}
           onClick={() =>
@@ -675,8 +678,8 @@ function SpecTable({ table, onChange, title }) {
           }
         >
           Add column
-        </button>
-        <button
+        </StudioButton>
+        <StudioButton
           className="secondary"
           onClick={() =>
             download(
@@ -687,7 +690,7 @@ function SpecTable({ table, onChange, title }) {
           }
         >
           <Download size={14} /> CSV
-        </button>
+        </StudioButton>
       </div>
     </>
   );
@@ -842,15 +845,15 @@ export function TechPackDocument({
           </h2>
           <div className="inline-actions">
             {onShare && (
-              <button
+              <StudioButton
                 className="secondary"
                 disabled={!!busy || dirty || changed}
                 onClick={onShare}
               >
                 Share snapshot
-              </button>
+              </StudioButton>
             )}
-            <button
+            <StudioButton
               className="secondary"
               disabled={!!busy || !dirty}
               onClick={() =>
@@ -861,8 +864,8 @@ export function TechPackDocument({
               }
             >
               <Save size={15} /> Save changes
-            </button>
-            <button
+            </StudioButton>
+            <StudioButton
               className="secondary"
               onClick={() =>
                 download(
@@ -873,11 +876,11 @@ export function TechPackDocument({
               }
             >
               <Download size={15} /> JSON
-            </button>
-            <button className="primary" onClick={() => window.print()}>
+            </StudioButton>
+            <StudioButton className="primary" onClick={() => window.print()}>
               <FileText size={15} /> Print / PDF
-            </button>
-            <button
+            </StudioButton>
+            <StudioButton
               className="icon-button"
               aria-label="Close tech pack"
               disabled={!!busy}
@@ -890,14 +893,14 @@ export function TechPackDocument({
               }}
             >
               <X size={18} />
-            </button>
+            </StudioButton>
           </div>
         </div>
         {changed && dirty && (
           <p className="info-note no-print">
             A newer saved version is available. Export your edits before
             reloading if needed.{" "}
-            <button
+            <StudioButton
               className="text-button"
               disabled={!!busy}
               onClick={() => {
@@ -912,7 +915,7 @@ export function TechPackDocument({
               }}
             >
               Reload saved pack
-            </button>
+            </StudioButton>
           </p>
         )}
         {status && (
@@ -929,11 +932,11 @@ export function TechPackDocument({
             <h1 className="print-only">{doc.title}</h1>
             <label className="no-print">
               Document title
-              <input
+              <StudioInput
                 maxLength={100}
                 value={doc.title}
-                onChange={(e) =>
-                  change((d) => ({ ...d, title: e.target.value }))
+                onValueChange={(nextValue) =>
+                  change((d) => ({ ...d, title: nextValue }))
                 }
               />
             </label>
@@ -954,12 +957,12 @@ export function TechPackDocument({
             <p className="print-only">{doc.summary}</p>
             <label className="no-print">
               Summary
-              <textarea
+              <StudioTextarea
                 rows={3}
                 maxLength={3000}
                 value={doc.summary}
-                onChange={(e) =>
-                  change((d) => ({ ...d, summary: e.target.value }))
+                onValueChange={(nextValue) =>
+                  change((d) => ({ ...d, summary: nextValue }))
                 }
               />
             </label>
@@ -972,13 +975,13 @@ export function TechPackDocument({
                       : key === "fit"
                         ? "Fit"
                         : "Market"}
-                    <input
+                    <StudioInput
                       maxLength={key === "sampleSize" ? 20 : 100}
                       value={doc.config?.[key] || ""}
-                      onChange={(e) =>
+                      onValueChange={(nextValue) =>
                         change((d) => ({
                           ...d,
-                          config: { ...d.config, [key]: e.target.value },
+                          config: { ...d.config, [key]: nextValue },
                         }))
                       }
                     />
@@ -987,14 +990,14 @@ export function TechPackDocument({
               </div>
               <label>
                 Factory notes
-                <textarea
+                <StudioTextarea
                   rows={3}
                   maxLength={2000}
                   value={doc.config?.notes || ""}
-                  onChange={(e) =>
+                  onValueChange={(nextValue) =>
                     change((d) => ({
                       ...d,
-                      config: { ...d.config, notes: e.target.value },
+                      config: { ...d.config, notes: nextValue },
                     }))
                   }
                 />
@@ -1079,11 +1082,11 @@ export function TechPackDocument({
               </div>
               <label>
                 Illustration direction (optional)
-                <textarea
+                <StudioTextarea
                   rows={2}
                   maxLength={1000}
                   value={visualBrief}
-                  onChange={(e) => setVisualBrief(e.target.value)}
+                  onValueChange={(nextValue) => setVisualBrief(nextValue)}
                   placeholder="For example: navy, ivory and olive colorways; show the original pocket shape."
                 />
               </label>
@@ -1105,23 +1108,23 @@ export function TechPackDocument({
                 </p>
                 <h2>{s.title}</h2>
                 <div className="tp-controls inline-actions no-print">
-                  <button
+                  <StudioButton
                     className="icon-button"
                     aria-label={`Move section ${i + 1} up`}
                     disabled={i === 0}
                     onClick={() => move(i, -1)}
                   >
                     ↑
-                  </button>
-                  <button
+                  </StudioButton>
+                  <StudioButton
                     className="icon-button"
                     aria-label={`Move section ${i + 1} down`}
                     disabled={i === doc.sections.length - 1}
                     onClick={() => move(i, 1)}
                   >
                     ↓
-                  </button>
-                  <button
+                  </StudioButton>
+                  <StudioButton
                     className="text-button"
                     disabled={doc.sections.length === 1 || pending(s.id)}
                     onClick={() =>
@@ -1132,7 +1135,7 @@ export function TechPackDocument({
                     }
                   >
                     Remove section
-                  </button>
+                  </StudioButton>
                   <label>
                     Applies to
                     <select
@@ -1153,12 +1156,12 @@ export function TechPackDocument({
                 <div className="print-only tp-notes">{s.content}</div>
                 <label className="no-print">
                   Section notes
-                  <textarea
+                  <StudioTextarea
                     rows={4}
                     maxLength={5000}
                     value={s.content}
-                    onChange={(e) =>
-                      sectionEdit(s.id, { content: e.target.value })
+                    onValueChange={(nextValue) =>
+                      sectionEdit(s.id, { content: nextValue })
                     }
                   />
                 </label>
@@ -1169,7 +1172,7 @@ export function TechPackDocument({
                     onChange={(table) => sectionEdit(s.id, { table })}
                   />
                 ) : (
-                  <button
+                  <StudioButton
                     className="secondary no-print"
                     onClick={() =>
                       sectionEdit(s.id, {
@@ -1181,7 +1184,7 @@ export function TechPackDocument({
                     }
                   >
                     Add specification table
-                  </button>
+                  </StudioButton>
                 )}
                 <div className="tp-images">
                   {s.images.map((img, n) => (
@@ -1198,19 +1201,19 @@ export function TechPackDocument({
                       </figcaption>
                       <label className="no-print">
                         Image caption
-                        <input
+                        <StudioInput
                           maxLength={140}
                           value={img.caption}
-                          onChange={(e) =>
+                          onValueChange={(nextValue) =>
                             sectionEdit(s.id, {
                               images: s.images.map((v, j) =>
-                                j === n ? { ...v, caption: e.target.value } : v,
+                                j === n ? { ...v, caption: nextValue } : v,
                               ),
                             })
                           }
                         />
                       </label>
-                      <button
+                      <StudioButton
                         className="text-button no-print"
                         onClick={() =>
                           sectionEdit(s.id, {
@@ -1219,7 +1222,7 @@ export function TechPackDocument({
                         }
                       >
                         Remove image
-                      </button>
+                      </StudioButton>
                     </figure>
                   ))}
                 </div>
@@ -1253,7 +1256,7 @@ export function TechPackDocument({
                     </select>
                   </label>
                   {PACK_VISUALS[s.title] && (
-                    <button
+                    <StudioButton
                       className="secondary"
                       disabled={
                         !!busy ||
@@ -1292,7 +1295,7 @@ export function TechPackDocument({
                       {pending(s.id)
                         ? "Illustration running…"
                         : `Generate ${s.title.toLowerCase()} · reserve ${money(cost)}`}
-                    </button>
+                    </StudioButton>
                   )}
                 </div>
               </section>
@@ -1312,7 +1315,7 @@ export function TechPackDocument({
                 ))}
               </select>
             </label>
-            <button
+            <StudioButton
               className="secondary"
               disabled={doc.sections.length >= 24}
               onClick={() =>
@@ -1333,7 +1336,7 @@ export function TechPackDocument({
               }
             >
               <Plus size={15} /> Add section
-            </button>
+            </StudioButton>
           </div>
           {relatedJobs.slice(0, 4).map((j) => (
             <p className="info-note" key={j.id}>
@@ -1361,15 +1364,15 @@ export function TechPackDocument({
           </label>
           <label>
             Your question
-            <textarea
+            <StudioTextarea
               rows={3}
               maxLength={1500}
               value={question}
-              onChange={(e) => setQuestion(e.target.value)}
+              onValueChange={(nextValue) => setQuestion(nextValue)}
               placeholder="What construction details should I confirm with the sample maker?"
             />
           </label>
-          <button
+          <StudioButton
             className="secondary"
             disabled={
               question.trim().length < 3 ||
@@ -1392,7 +1395,7 @@ export function TechPackDocument({
           >
             <Sparkles size={15} /> Ask Claude · reserve{" "}
             {money(RESERVATIONS.assistant)}
-          </button>
+          </StudioButton>
           {advice && (
             <div className="tp-advice">
               <p>{advice.answer}</p>
@@ -1400,7 +1403,7 @@ export function TechPackDocument({
                 <>
                   <h4>Proposed replacement notes</h4>
                   <p>{advice.suggestedContent}</p>
-                  <button
+                  <StudioButton
                     className="secondary"
                     disabled={
                       !doc.sections.some((s) => s.id === advice.sectionId)
@@ -1415,7 +1418,7 @@ export function TechPackDocument({
                     }}
                   >
                     Apply proposed notes (unsaved)
-                  </button>
+                  </StudioButton>
                 </>
               )}
             </div>
