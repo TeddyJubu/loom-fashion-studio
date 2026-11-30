@@ -7,6 +7,25 @@ import { MODELS, RESERVATIONS } from "../models.js";
 import { parseModelJSON } from "./tech-packs.js";
 
 const text = (max) => z.string().trim().min(1).max(max);
+function validPath(d) {
+  const tokens = d.match(/[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g) || [];
+  if (tokens.join("") !== d.replace(/[\s,]/g, "")) return false;
+  const arity = { m: 2, l: 2, h: 1, v: 1, c: 6, s: 4, q: 4, t: 2, a: 7, z: 0 };
+  let i = 0;
+  while (i < tokens.length) {
+    const command = tokens[i++].toLowerCase();
+    if (!(command in arity)) return false;
+    const args = [];
+    while (i < tokens.length && !/^[a-z]$/i.test(tokens[i])) args.push(Number(tokens[i++]));
+    if (args.some((n) => !Number.isFinite(n) || Math.abs(n) > 4000)) return false;
+    const size = arity[command];
+    if (size === 0 ? args.length !== 0 : !args.length || args.length % size !== 0) return false;
+    if (command === "a") for (let n = 0; n < args.length; n += 7) {
+      if (args[n] < 0 || args[n + 1] < 0 || ![0, 1].includes(args[n + 3]) || ![0, 1].includes(args[n + 4])) return false;
+    }
+  }
+  return tokens.length > 0;
+}
 // Only geometry is accepted from the model, never executable SVG/XML, styles,
 // URLs or arbitrary attributes. The renderer below owns the whole document.
 const vectorPath = z
@@ -18,13 +37,7 @@ const vectorPath = z
       .min(3)
       .max(2000)
       .regex(/^[Mm][0-9eE+.,\sMmLlHhVvCcSsQqTtAaZz-]+$/)
-      .refine(
-        (d) =>
-          (d.match(/[-+]?(?:\d*\.)?\d+(?:[eE][-+]?\d+)?/g) || []).every(
-            (n) => Number.isFinite(Number(n)) && Math.abs(Number(n)) <= 4000,
-          ),
-        "Path coordinates exceed drawing bounds.",
-      ),
+      .refine(validPath, "Invalid path commands, arguments or drawing bounds."),
     fill: z.enum(["fabric", "white", "ink", "none"]),
   })
   .strict();
