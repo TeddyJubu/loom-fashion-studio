@@ -1,0 +1,432 @@
+:root {
+  --arc-canvas: #fffcec;
+  --arc-ink: #000;
+  --arc-blue: #3139fb;
+  --arc-blue-deep: #2404aa;
+  --arc-blue-dark: #000354;
+  --arc-focus: #96c4ff;
+  --font: "Inter", system-ui, sans-serif;
+  --font-display: "Manrope", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --bg: var(--arc-canvas);
+  --surface: var(--arc-canvas);
+  --text: var(--arc-ink);
+  --text-muted: #696969;
+  --border: #cbc8ba;
+  --control-border: #77756d;
+  --accent: #ede9d9;
+  --accent-fg: var(--arc-ink);
+  --primary-action: var(--arc-ink);
+  --primary-action-fg: var(--arc-canvas);
+  --hover: #f0edde;
+  --danger: #a32938;
+  --radius: 8px;
+  --shadow: 0 8px 30px rgb(0 0 0 / 12%);
+  --nav-bg: var(--surface);
+  --nav-text: var(--text);
+  --nav-muted: var(--text-muted);
+  --hero: var(--arc-blue);
+  --hero-text: var(--arc-canvas);
+  --hero-art: var(--arc-canvas);
+  --focus-ring: var(--arc-blue);
+  --page-gutter: 42px;
+}
+/* Arc documents no dark theme; retain Bloom's setting with a warm ink palette. */
+:root[data-theme="dark"] {
+  --bg: #161615;
+  --surface: #1d1d1b;
+  --text: var(--arc-canvas);
+  --text-muted: #bab7aa;
+  --border: #48473f;
+  --control-border: #969388;
+  --accent: #34332c;
+  --accent-fg: var(--arc-canvas);
+  --primary-action: var(--arc-canvas);
+  --primary-action-fg: var(--arc-ink);
+  --hover: #2b2a25;
+  --danger: #ff99a4;
+  --nav-bg: var(--surface);
+  --nav-text: var(--text);
+  --nav-muted: var(--text-muted);
+  --hero: var(--arc-blue);
+  --hero-text: var(--arc-canvas);
+  --hero-art: #eeeadb;
+  --focus-ring: var(--arc-focus);
+}
+body {
+  font-family: var(--font);
+  font-size: 15px;
+}
+h1,
+h2,
+h3,
+.sidebar .logo,
+.sidebar nav > button {
+  font-family: var(--font-display);
+}
+button:focus-visible,
+a:focus-visible,
+input:focus,
+textarea:focus,
+select:focus,
+.studio-select-trigger:focus-visible,
+.studio-checkbox:focus-visible,
+.studio-color-trigger:focus-visible,
+.studio-disclosure > button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 1px var(--arc-focus);
+}
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--control-border);
+}
+.sidebar {
+  border-right: 1px solid var(--border);
+}
+.sidebar .logo,
+.workspace-label strong,
+.budget-card .budget-caption,
+.sidebar.mobile-open .navigation-close {
+  color: var(--text);
+}
+.sidebar .logo-dot {
+  color: var(--text);
+}
+.workspace-label,
+.sidebar-bottom .budget-card {
+  background: var(--surface);
+  border-color: var(--border);
+  border-radius: 8px;
+  color: var(--text);
+}
+.workspace-avatar {
+  background: var(--text);
+  color: var(--surface);
+}
+.sidebar nav > button {
+  font-size: 14px;
+  font-weight: 700;
+  border-radius: 8px;
+}
+.sidebar nav > button:hover {
+  background: var(--hover);
+}
+.sidebar nav > button.active {
+  background: var(--primary-action);
+  color: var(--primary-action-fg);
+  box-shadow: none;
+}
+.nav-new {
+  color: inherit;
+  border-color: currentColor;
+}
+.nav-label,
+.eyebrow,
+.page-intro .eyebrow,
+.overline,
+.edition,
+.panel-heading,
+.art-caption,
+.hero-index {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+.budget-provider-list {
+  border-color: var(--border);
+}
+.budget-card .meter,
+.meter {
+  background: var(--border);
+}
+.budget-card .meter > span,
+.meter span,
+.provider-status i,
+.tutorial-progress button.active {
+  background: var(--text);
+}
+.budget-provider-list > div {
+  font-size: 11px;
+}
+.topbar {
+  height: 64px;
+}
+main {
+  padding-top: 40px;
+}
+.page-intro {
+  margin-bottom: 32px;
+}
+.page-intro h1 {
+  font-family: var(--font-display);
+  font-size: clamp(32px, 3.2vw, 45.51px);
+  font-weight: 700;
+  line-height: 1.07;
+  letter-spacing: -0.04em;
+}
+.page-intro p:not(.eyebrow) {
+  font-size: 15px;
+  line-height: 1.5;
+  max-width: 60ch;
+}
+.hero {
+  border-radius: 0;
+  box-shadow: none;
+  margin-inline: calc(-1 * var(--page-gutter));
+  margin-bottom: 40px;
+}
+.hero-copy {
+  padding: 56px 42px;
+}
+.hero h2 {
+  font-family: var(--font-display);
+  font-size: clamp(36px, 3.2vw, 45.51px);
+  font-weight: 700;
+  line-height: 0.98;
+  letter-spacing: -0.04em;
+}
+.hero h2 em {
+  color: inherit;
+  font: inherit;
+}
+.hero-copy .overline,
+.hero-copy > p,
+.hero-copy > small {
+  color: var(--arc-canvas);
+}
+.hero-copy > p {
+  font-size: 17px;
+  line-height: 1.5;
+  margin-block: 24px;
+}
+.hero-copy > small {
+  font-size: 11px;
+}
+.hero-copy > small > span {
+  background: currentColor;
+}
+.hero .primary.light,
+.composer > .primary.full,
+.vector-composer > .primary.full {
+  min-height: 76px;
+  padding: 16px 22px;
+  border-radius: 22px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: normal;
+}
+.hero .primary.light {
+  background: var(--arc-ink);
+  color: var(--arc-canvas);
+  padding: 8px 22px 8px 8px;
+}
+.hero-cta-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  background: var(--arc-canvas);
+  color: var(--arc-ink);
+}
+.hero .primary.light:hover:not(:disabled),
+.primary:hover:not(:disabled) {
+  background: var(--arc-blue-dark);
+  color: var(--arc-canvas);
+  filter: none;
+}
+.hero-art {
+  background: var(--hero-art);
+  background-image: none;
+  margin: 32px 32px 32px 0;
+  border-radius: 10px;
+}
+.hero-art::before {
+  border-color: #cbc8ba;
+}
+.art-caption,
+.hero-index,
+.material-tag,
+.material-tag > span {
+  color: #000;
+}
+.material-tag {
+  background: var(--arc-canvas);
+  border-color: #cbc8ba;
+  border-radius: 8px;
+}
+.material-tag > i {
+  background: #000;
+}
+.primary,
+.secondary,
+.studio-select-trigger,
+.studio-select-popup,
+.studio-color-popup,
+.studio-color-trigger,
+input,
+textarea,
+select,
+.tool-card,
+.inspiration-card,
+.collection-card,
+.asset-card,
+.resource-card,
+.plan-card,
+.guide-card,
+.composer,
+.output-panel,
+.panel,
+.tp-builder .panel {
+  border-radius: 8px;
+}
+.primary,
+.secondary {
+  min-height: 44px;
+  font-size: 13px;
+}
+.primary,
+.tool-card,
+.inspiration-card,
+.collection-card,
+.asset-card,
+.resource-card,
+.plan-card,
+.guide-card,
+.composer,
+.output-panel,
+.panel,
+.tp-builder .panel,
+.design-brief form {
+  box-shadow: none;
+}
+.secondary,
+.secondary:hover:not(:disabled) {
+  border-color: var(--control-border);
+}
+.section-heading h2,
+.brief-heading h2 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+.tool-card h3 {
+  font-size: 15px;
+  font-weight: 700;
+}
+.tool-card p {
+  font-size: 12px;
+}
+.tool-card:hover {
+  border-color: var(--text);
+  box-shadow: none;
+}
+.tool-card > svg:first-child,
+.brief-heading svg,
+.vector-empty > svg,
+.assistant-symbol,
+.assistant-empty-symbol,
+.tool-icon,
+.connected,
+.job-status.completed,
+.revision-trail .current {
+  color: var(--text);
+}
+.vector-upload,
+.upload-zone,
+.studio-checkbox {
+  border-color: var(--control-border);
+}
+.studio-select-popup,
+.studio-color-popup,
+.studio-question {
+  box-shadow: var(--shadow);
+}
+.mode-tabs {
+  scrollbar-width: none;
+}
+.mode-tabs::-webkit-scrollbar {
+  display: none;
+}
+.mode-tabs.compact-tabs {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.compact-tabs > button,
+.library-tabs > button {
+  font-size: 12px;
+  border-radius: 8px;
+  letter-spacing: 0.025em;
+}
+.compact-tabs > button.active,
+.library-tabs > button.active {
+  color: var(--primary-action-fg);
+  background: var(--primary-action);
+  border-bottom-color: transparent;
+}
+.assistant-launcher {
+  background: var(--primary-action);
+  color: var(--primary-action-fg);
+  border-color: var(--control-border);
+  box-shadow: var(--shadow);
+}
+.navigation-backdrop,
+.studio-dialog-backdrop,
+.modal-backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+.privacy-copy {
+  display: grid;
+  gap: 24px;
+}
+.privacy-copy h2 {
+  font-size: 28px;
+  letter-spacing: -0.05em;
+  font-weight: 700;
+}
+.privacy-copy h3 {
+  font-size: 17px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.privacy-copy p {
+  font-size: 15px;
+  line-height: 1.65;
+  max-width: 68ch;
+  margin: 0;
+}
+@media (max-width: 1200px) {
+  :root {
+    --page-gutter: 28px;
+  }
+}
+@media (max-width: 900px) {
+  :root {
+    --page-gutter: 22px;
+  }
+}
+@media (max-width: 600px) {
+  :root {
+    --page-gutter: 16px;
+  }
+  .hero-copy {
+    padding: 40px 24px;
+  }
+  .hero h2 {
+    font-size: 36px;
+  }
+  .page-intro h1 {
+    font-size: 32px;
+  }
+  .privacy-copy p {
+    font-size: 15px;
+  }
+}

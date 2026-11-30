@@ -1006,6 +1006,9 @@ function App({ account, initialState }) {
                       go("studio");
                     }}
                   >
+                    <span className="hero-cta-icon" aria-hidden="true">
+                      <Sparkles size={24} />
+                    </span>
                     Create a design <ArrowUpRight size={17} />
                   </StudioButton>
                   <small>
