@@ -7,7 +7,8 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "start": "node --env-file-if-exists=.env server/index.js",
-    "test": "node --test server/*.test.js",
+    "test": "node --test server/*.test.js && npm run test:ui",
+    "test:ui": "tsx --test src/ui-elements.test.tsx",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

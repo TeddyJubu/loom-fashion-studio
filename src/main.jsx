@@ -47,7 +47,6 @@ import "./ui.css";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { Badge } from "./components/ui/badge";
 import { StudioModes, DesignBrief } from "./studio-elements";
-import { StudioAssistant } from "./studio-assistant";
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -57,6 +56,11 @@ import { VectorSketchPanel } from "./vector-sketches.jsx";
 import { ProviderBudgets } from "./provider-budgets.jsx";
 import { TechPackBuilder, TechPackDocument } from "./techpacks.jsx";
 import { studioStorage, setStorageScope, getStorageScope } from "./storage.js";
+const StudioAssistant = React.lazy(() =>
+  import("./studio-assistant").then((module) => ({
+    default: module.StudioAssistant,
+  })),
+);
 import {
   LibraryPage,
   WorkspaceGallery,
@@ -374,6 +378,7 @@ function App({ account, initialState }) {
     [sessionChanged, setSessionChanged] = useState(false),
     [openPack, setOpenPack] = useState(null),
     [assistant, setAssistant] = useState(false),
+    [assistantMounted, setAssistantMounted] = useState(false),
     [showHistory, setShowHistory] = useState(false),
     [compare, setCompare] = useState(false),
     [editPaint, setEditPaint] = useState(false);
@@ -1925,7 +1930,10 @@ function App({ account, initialState }) {
         className="assistant-launcher"
         aria-haspopup="dialog"
         aria-expanded={assistant}
-        onClick={() => setAssistant(!assistant)}
+        onClick={() => {
+          setAssistantMounted(true);
+          setAssistant(!assistant);
+        }}
       >
         <Sparkles size={17} />
         <span>Ask Bloom</span>
@@ -1942,17 +1950,29 @@ function App({ account, initialState }) {
           </StudioButton>
         </div>
       )}
-      <StudioAssistant
-        open={assistant}
-        onOpenChange={setAssistant}
-        api={api}
-        available={!!state.providers.claude}
-        busy={busy}
-        setBusy={setBusy}
-        onSettled={() =>
-          refresh().catch((e) => setNotice({ error: true, text: e.message }))
+      <React.Suspense
+        fallback={
+          <div className="toast" role="status">
+            Opening your studio partner…
+          </div>
         }
-      />
+      >
+        {assistantMounted && (
+          <StudioAssistant
+            open={assistant}
+            onOpenChange={setAssistant}
+            api={api}
+            available={!!state.providers.claude}
+            busy={busy}
+            setBusy={setBusy}
+            onSettled={() =>
+              refresh().catch((e) =>
+                setNotice({ error: true, text: e.message }),
+              )
+            }
+          />
+        )}
+      </React.Suspense>
       {showHistory && (
         <div className="modal-backdrop" onClick={() => setShowHistory(false)}>
           <section

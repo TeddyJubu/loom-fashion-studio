@@ -43,6 +43,7 @@ function Button({
   variant = "default",
   size = "default",
   asChild = false,
+  onClick,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
@@ -57,6 +58,12 @@ function Button({
       data-size={size}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
+      onClick={
+        onClick
+          ? (event: React.MouseEvent<HTMLElement>) =>
+              onClick(event as React.MouseEvent<HTMLButtonElement>)
+          : undefined
+      }
     />
   );
 }
