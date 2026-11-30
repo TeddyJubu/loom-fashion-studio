@@ -536,7 +536,7 @@ function App({ account, initialState }) {
     return () => window.removeEventListener("keydown", handler);
   }, []);
   useEffect(() => {
-    const desktop = matchMedia("(min-width: 761px)");
+    const desktop = matchMedia("(min-width: 901px)");
     const closeDrawer = () => {
       if (desktop.matches) setMobileNav(false);
     };
