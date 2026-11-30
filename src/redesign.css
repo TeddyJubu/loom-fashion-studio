@@ -5,6 +5,7 @@
   --text: #1e302a;
   --text-muted: #68756f;
   --border: #e0e6df;
+  --control-border: #829087;
   --accent: #e7efdf;
   --accent-fg: #203c30;
   --primary-action: #264c3c;
@@ -61,7 +62,7 @@ input,
 textarea,
 select {
   border-radius: 10px;
-  border-color: var(--border);
+  border-color: var(--control-border);
   color: var(--text);
 }
 input:focus,
