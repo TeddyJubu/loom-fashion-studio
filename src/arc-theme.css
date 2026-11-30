@@ -352,6 +352,7 @@ select,
 }
 .tool-card p {
   font-size: 12px;
+  white-space: normal;
 }
 .tool-card:hover {
   border-color: var(--text);
