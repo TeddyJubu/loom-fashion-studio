@@ -5,11 +5,11 @@ export function ProviderBudgets({ budget }) {
   if (!budget.providers) return null;
   return (
     <section className="panel">
-      <h2>Separate provider test allowances</h2>
+      <h2>AI test allowances</h2>
       <table>
         <thead>
           <tr>
-            <th>Provider</th>
+            <th>AI service</th>
             <th>Allowance</th>
             <th>Reserved</th>
             <th>Remaining</th>
@@ -29,11 +29,11 @@ export function ProviderBudgets({ budget }) {
         </tbody>
       </table>
       <p>
-        Each provider has its own hard limit across all studios and QA. Unused
-        allowance cannot transfer between providers.
+        Each AI service has its own limit, shared across every workspace. Unused
+        allowance cannot transfer between services.
       </p>
       <p>
-        Fresh test window started {new Date(budget.resetAt).toLocaleString()}.
+        Current allowance started {new Date(budget.resetAt).toLocaleString()}.
         Earlier reservations of {money(budget.historicalReserved)} remain in
         history and do not count against these new allowances.
       </p>

@@ -95,6 +95,71 @@ async function actAsAgent(steps: Parameters<typeof agent.act>[0]["steps"]) {
 }
 const Icon = () => <svg aria-hidden="true" />;
 
+test("same-named saved images remain distinguishable without changing their IDs", async () => {
+  const { StudioSelect } = await import("./studio-controls");
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  let selected = "second";
+  function LogoPicker() {
+    const [value, setValue] = useState(selected);
+    return (
+      <StudioSelect
+        label="Brand logo"
+        value={value}
+        onValueChange={(next: string) => {
+          selected = next;
+          setValue(next);
+        }}
+      >
+        <option value="">No logo</option>
+        <option value="first" data-preview="/first.png">
+          White top and slim jeans
+        </option>
+        <option value="second" data-preview="/second.png">
+          White top and slim jeans
+        </option>
+      </StudioSelect>
+    );
+  }
+  try {
+    await act(async () => root.render(<LogoPicker />));
+    const trigger = container.querySelector<HTMLElement>('[role="combobox"]')!;
+    assert.match(
+      trigger.textContent || "",
+      /White top and slim jeans \(2 of 2\)/,
+    );
+    await act(async () => trigger.click());
+    assert.deepEqual(
+      [...container.querySelectorAll('[role="option"]')].map((item) =>
+        item.textContent?.trim(),
+      ),
+      [
+        "No logo",
+        "White top and slim jeans (1 of 2)",
+        "White top and slim jeans (2 of 2)",
+      ],
+    );
+    assert.deepEqual(
+      [...container.querySelectorAll('[role="option"] img')].map((item) =>
+        item.getAttribute("src"),
+      ),
+      ["/first.png", "/second.png"],
+    );
+    const result = await actAsAgent([
+      { ref: "Brand logo", action: "setValue", args: ["first"] },
+    ]);
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.equal(selected, "first");
+    assert.match(
+      trigger.textContent || "",
+      /White top and slim jeans \(1 of 2\)/,
+    );
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+  }
+});
+
 test("placement popovers dismiss before the editor and Cancel keeps dirty text", async () => {
   const { CompositionEditor } = await import("./workflow-controls");
   const { StudioDialogHost } = await import("./studio-dialogs");

@@ -56,6 +56,7 @@ const optionsOf = (children) =>
       {
         value: String(child.props.value ?? label),
         label,
+        preview: child.props["data-preview"],
         disabled: !!child.props.disabled,
       },
     ];
@@ -75,10 +76,23 @@ export function StudioSelect({
 }) {
   const empty = `empty-${useId()}`;
   const title = label || ariaLabel;
-  const options = optionsOf(children).map((item) => ({
-    ...item,
-    value: item.value === "" ? empty : item.value,
-  }));
+  const sourceOptions = optionsOf(children);
+  const labelCounts = new Map();
+  const labelIndexes = new Map();
+  for (const item of sourceOptions)
+    labelCounts.set(item.label, (labelCounts.get(item.label) || 0) + 1);
+  const options = sourceOptions.map((item) => {
+    const index = (labelIndexes.get(item.label) || 0) + 1;
+    labelIndexes.set(item.label, index);
+    return {
+      ...item,
+      label:
+        labelCounts.get(item.label) > 1
+          ? `${item.label} (${index} of ${labelCounts.get(item.label)})`
+          : item.label,
+      value: item.value === "" ? empty : item.value,
+    };
+  });
   const current = String(value ?? "");
   return (
     <Select
@@ -118,7 +132,12 @@ export function StudioSelect({
                 disabled={item.disabled}
                 className="studio-select-item"
               >
-                <span>{item.label}</span>
+                <span className="studio-select-option">
+                  {item.preview && (
+                    <img src={item.preview} alt="" loading="lazy" />
+                  )}
+                  <span>{item.label}</span>
+                </span>
                 <SelectItemIndicator>
                   <Check size={15} aria-hidden="true" />
                 </SelectItemIndicator>

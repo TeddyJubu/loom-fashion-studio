@@ -120,7 +120,7 @@ export function VectorSketchPanel({
         >
           <option value="">Choose a saved garment image</option>
           {assets.map((a) => (
-            <option key={a.id} value={a.id}>
+            <option key={a.id} value={a.id} data-preview={a.url}>
               {a.title}
             </option>
           ))}
@@ -172,7 +172,7 @@ export function VectorSketchPanel({
           {assets
             .filter((a) => a.id !== sourceId)
             .map((a) => (
-              <option key={a.id} value={a.id}>
+              <option key={a.id} value={a.id} data-preview={a.url}>
                 {a.title}
               </option>
             ))}

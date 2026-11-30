@@ -109,7 +109,7 @@ function Inventory({
             >
               <option value="">Choose a primary view…</option>
               {sources.map((a) => (
-                <option key={a.id} value={a.id}>
+                <option key={a.id} value={a.id} data-preview={a.url}>
                   {a.title}
                 </option>
               ))}
@@ -302,7 +302,7 @@ export function TechPackBuilder({
             {assets
               .filter((a) => !draft.ids.includes(a.id))
               .map((a) => (
-                <option key={a.id} value={a.id}>
+                <option key={a.id} value={a.id} data-preview={a.url}>
                   {a.title}
                 </option>
               ))}
@@ -1055,7 +1055,7 @@ export function TechPackDocument({
                   onValueChange={(nextValue) => setVisualSource(nextValue)}
                 >
                   {doc.sources.map((a) => (
-                    <option key={a.id} value={a.id}>
+                    <option key={a.id} value={a.id} data-preview={a.url}>
                       {a.title}
                     </option>
                   ))}
@@ -1243,7 +1243,7 @@ export function TechPackDocument({
                   >
                     <option value="">Choose image…</option>
                     {assets.map((a) => (
-                      <option key={a.id} value={a.id}>
+                      <option key={a.id} value={a.id} data-preview={a.url}>
                         {a.title}
                       </option>
                     ))}

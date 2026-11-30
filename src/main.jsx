@@ -1506,7 +1506,7 @@ function App({ account, initialState }) {
                     )}
                     <small className="model-note">
                       {protectGarment
-                        ? "The original subject is composited onto a new scene. Mask edges and scene lighting may need refinement."
+                        ? "Your original subject is kept over a new background. Check the cutout edges and lighting before using the result."
                         : hasReferences
                           ? "Your reference guides the image. Fine details can change."
                           : `Prompt-only generation · ${resolution} output.`}
@@ -1844,7 +1844,7 @@ function App({ account, initialState }) {
                   ],
                   [
                     "How do references work?",
-                    "Upload a PNG, JPEG or WebP, or select an image from your shelf. Campaign and E-commerce default to Protect garment: MAI 2.7 Edit changes the scene and the original subject is composited on top. Pose and framing stay fixed; inspect cutout edges and shadows. Turn protection off for creative MAI edits, which can change garment details.",
+                    "Upload a PNG, JPEG or WebP, or choose an image from your shelf. In Campaign and E-commerce, Protect garment is on by default: Bloom changes the background while keeping the original subject, pose and framing. Check the cutout edges and shadows. Turn protection off to let AI change the subject too, but review the result because garment details can change.",
                   ],
                   [
                     "Can I edit part of an image?",

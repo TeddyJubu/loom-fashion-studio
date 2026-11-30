@@ -1293,7 +1293,7 @@ export function AccountSettings({ account, state, api, onRefresh, onAccount }) {
             >
               <option value="">No logo</option>
               {state.assets.map((a) => (
-                <option key={a.id} value={a.id}>
+                <option key={a.id} value={a.id} data-preview={a.url}>
                   {a.title}
                 </option>
               ))}
@@ -1507,7 +1507,7 @@ export function AccountSettings({ account, state, api, onRefresh, onAccount }) {
       <Card className="panel gap-0 p-6">
         <h2>Connected tools</h2>
         <div className="list-row">
-          <span>MAI 2.7 Flash & Edit</span>
+          <span>Images · MAI 2.7 Flash & Edit</span>
           <strong>{state.providers.fal ? "Connected" : "Not connected"}</strong>
         </div>
         <div className="list-row">
@@ -1817,8 +1817,9 @@ export function MorePage({ state, api, onRefresh, onNavigate }) {
           </p>
           <h3>Design workspace</h3>
           <p>
-            MAI image generation/editing, role-based references, local graphic
-            placement, Campaign/Catalog controls and four-angle turntables.
+            Create and edit fashion images, choose references for each role,
+            place graphics and text, and make Campaign, Catalog or four-angle
+            previews.
           </p>
         </Card>
       )}

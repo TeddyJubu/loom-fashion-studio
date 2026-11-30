@@ -83,6 +83,22 @@
 .studio-select-item > span:first-child {
   min-width: 0;
 }
+.studio-select-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.studio-select-option > span {
+  min-width: 0;
+}
+.studio-select-option > img {
+  width: 36px;
+  height: 40px;
+  flex-shrink: 0;
+  object-fit: contain;
+  border-radius: 4px;
+  background: var(--hover);
+}
 .studio-select-item [data-slot="select-item-indicator"] {
   flex-shrink: 0;
 }

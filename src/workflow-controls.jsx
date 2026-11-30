@@ -139,7 +139,7 @@ export function ReferenceInputs({
                   </option>
                 )}
                 {options.map((a) => (
-                  <option key={a.id} value={a.id}>
+                  <option key={a.id} value={a.id} data-preview={a.url}>
                     {a.title}
                   </option>
                 ))}
@@ -404,7 +404,7 @@ export function RevisionCompare({ assets, mode }) {
                 onValueChange={(nextValue) => change(nextValue)}
               >
                 {choices.map((a) => (
-                  <option key={a.id} value={a.id}>
+                  <option key={a.id} value={a.id} data-preview={a.url}>
                     {a.title}
                   </option>
                 ))}
@@ -692,7 +692,7 @@ export function CompositionEditor({
               {assets
                 .filter((a) => a.id !== source.id)
                 .map((a) => (
-                  <option key={a.id} value={a.id}>
+                  <option key={a.id} value={a.id} data-preview={a.url}>
                     {a.title}
                   </option>
                 ))}
