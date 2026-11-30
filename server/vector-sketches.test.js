@@ -101,6 +101,9 @@ test("model geometry rejects executable payloads, oversized coordinates and miss
   const compact = garment();
   compact.views[0].paths[2].d = "M0 0 A5 5 0 0110 10";
   assert.equal(vectorDocumentSchema.safeParse(compact).success, true);
+  compact.views[0].paths[2].d = "M0 0 A+5+5 0 01 1e+2 10";
+  assert.equal(vectorDocumentSchema.safeParse(compact).success, true);
+  assert.match(renderVectorSketch(compact, "colored"), /A 5 5 0 01 1e\+2 10/);
   for (const change of [
     (d) => {
       d.views[0].paths[0].d = "M0 0LZ";

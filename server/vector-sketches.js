@@ -8,9 +8,13 @@ import { MODELS, RESERVATIONS } from "../models.js";
 import { parseModelJSON } from "./tech-packs.js";
 
 const text = (max) => z.string().trim().min(1).max(max);
+// SVG 2 renderers accept explicit positive radii; the parser's SVG 1.1
+// nonnegative-radius grammar does not. Normalize positive signs as separators
+// (but keep exponent signs) in BOTH validation and rendering.
+const normalizePath = (d) => d.replace(/(?<![eE])\+/g, " ");
 function validPath(d) {
   try {
-    return parseSVG(d).every((command) =>
+    return parseSVG(normalizePath(d)).every((command) =>
       Object.values(command).every(
         (value) =>
           typeof value !== "number" ||
@@ -167,7 +171,7 @@ export function renderVectorSketch(
           : ["seam", "detail"].includes(p.role)
             ? 1.1
             : 2;
-      svg += `<path id="${name}-${p.role}-${i + 1}" d="${esc(p.d)}" fill="${fill}" stroke="${ink}" stroke-width="${width}"${p.role === "stitch" ? ' stroke-dasharray="2 2.5"' : ""}><title>${esc(p.label)}</title></path>`;
+      svg += `<path id="${name}-${p.role}-${i + 1}" d="${esc(normalizePath(p.d))}" fill="${fill}" stroke="${ink}" stroke-width="${width}"${p.role === "stitch" ? ' stroke-dasharray="2 2.5"' : ""}><title>${esc(p.label)}</title></path>`;
     }
     svg += "</g>";
     const inferred = !observedViews.includes(name);
