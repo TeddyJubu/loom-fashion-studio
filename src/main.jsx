@@ -924,7 +924,8 @@ function App({ account, initialState }) {
               <Menu size={20} />
             </StudioButton>
             <span className="breadcrumb">
-              Workspace <ChevronRight size={12} />
+              <span className="breadcrumb-root">Workspace</span>
+              <ChevronRight size={12} />
               <strong>
                 {page === "studio"
                   ? MODES[mode].name
@@ -960,10 +961,13 @@ function App({ account, initialState }) {
               <span>Ask Bloom</span>
             </StudioButton>
             <StudioButton
-              className="text-button"
+              className="text-button quick-start-trigger"
+              aria-label="Quick start"
+              title="Quick start"
               onClick={() => setTutorial(true)}
             >
-              Quick start
+              <CircleHelp size={17} />
+              <span>Quick start</span>
             </StudioButton>
             <span className="provider-status">
               <i /> {account ? "Private studio" : "Shared guest studio"}
