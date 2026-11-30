@@ -1201,7 +1201,7 @@ function App({ account, initialState }) {
                     Photo to vector
                   </SegmentedControlItem>
                   <SegmentedControlItem value="raster">
-                    AI raster concept
+                    AI concept image
                   </SegmentedControlItem>
                 </SegmentedControl>
               )}

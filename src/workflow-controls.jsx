@@ -675,8 +675,9 @@ export function CompositionEditor({
             onPointerCancel={() => (drag.current = false)}
           />
           <small>
-            Drag artwork or use the controls. Export is a flattened PNG, up to
-            2048px; the placement recipe is saved for reopening.
+            Drag your graphic or use the controls. PNG downloads combine all
+            layers, up to 2048px. Save your composition to keep its placement
+            editable.
           </small>
         </div>
         <div className="composition-controls">
@@ -747,8 +748,8 @@ export function CompositionEditor({
             Download PNG
           </StudioButton>
           <small>
-            Local composition · no AI charge. For AI integration, use the saved
-            composition as a reference.
+            No AI charge. Use your saved composition as a reference when
+            generating a design.
           </small>
         </div>
       </div>

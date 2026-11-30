@@ -30,6 +30,7 @@ import { ProviderBudgets } from "./provider-budgets.jsx";
 
 const money = (n) => `$${Number(n || 0).toFixed(2)}`;
 const date = (value) => new Date(value).toLocaleDateString();
+const imageCount = (count) => `${count} image${count === 1 ? "" : "s"}`;
 function saveBlob(blob, name) {
   const url = URL.createObjectURL(blob),
     a = document.createElement("a");
@@ -622,8 +623,10 @@ export function WorkspaceGallery({
                 >
                   <h2>{c.name}</h2>
                   <p>
-                    {state.assets.filter((a) => a.collectionId === c.id).length}{" "}
-                    images
+                    {imageCount(
+                      state.assets.filter((a) => a.collectionId === c.id)
+                        .length,
+                    )}
                   </p>
                 </StudioButton>
                 <div className="inline-actions">
@@ -840,7 +843,7 @@ export function WorkspaceGallery({
             >
               {selecting ? "Done selecting" : "Select"}
             </StudioButton>
-            <span className="muted">{images.length} images</span>
+            <span className="muted">{imageCount(images.length)}</span>
           </div>
           {selecting && (
             <section
@@ -1770,7 +1773,7 @@ export function MorePage({ state, api, onRefresh, onNavigate }) {
             <h2>Need more?</h2>
             <p>
               Ask Bloom for fashion advice, or open the detailed FAQ. Assistant
-              requests use the displayed API allowance.
+              questions use the displayed AI allowance.
             </p>
             <div className="inline-actions">
               <StudioButton
