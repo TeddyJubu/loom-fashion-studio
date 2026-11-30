@@ -10,6 +10,7 @@ export const MODELS = {
   generation: "microsoft/mai-image-2.7/flash/text-to-image",
   edit: "microsoft/mai-image-2.7/edit",
   text: "claude-haiku-5-5",
+  vector: "claude-sonnet-5-5",
 };
 export const RESERVATIONS = {
   generation: 0.04,

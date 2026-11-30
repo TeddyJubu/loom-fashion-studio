@@ -110,6 +110,26 @@ test("uncertain Claude failures retain one reservation without resubmitting and 
   assert.equal(h.requests[1].body.output_config, undefined);
 });
 
+test("precision vision may use a stronger reasoning model without changing ordinary Claude requests", async () => {
+  const h = harness();
+  const schema = z.object({ summary: z.string() });
+  await h.ask(content, 14000, 0.2, schema, {
+    model: "claude-sonnet-5-5",
+    effort: "high",
+    timeout: 180000,
+  });
+  assert.equal(h.counts[0].model, "claude-sonnet-5-5");
+  assert.equal(h.requests[0].body.model, "claude-sonnet-5-5");
+  assert.equal(h.requests[0].body.thinking.type, "adaptive");
+  assert.equal(h.requests[0].body.output_config.effort, "high");
+  assert.equal(h.requests[0].body.max_tokens, 14000);
+  assert.equal(h.requests[0].options.timeout, 180000);
+  await h.ask(content, 1000, 0.03);
+  assert.equal(h.requests[1].body.model, "claude-haiku-5-5");
+  assert.equal(h.requests[1].body.thinking.type, "disabled");
+  assert.deepEqual(h.reservations, [0.2, 0.03]);
+});
+
 test("over-limit inputs do not reserve spend; truncated, refused and empty replies explain retained reservations", async () => {
   const h = harness();
   h.state.tokens = 16001;
