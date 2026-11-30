@@ -192,6 +192,47 @@ button:disabled {
 .budget-card .meter > span {
   background: #bbd497;
 }
+.budget-card .budget-caption {
+  margin: 0 0 7px;
+  font-size: 11px;
+  color: #e3eddf;
+}
+.budget-card .budget-remaining {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 25px;
+  letter-spacing: -0.8px;
+  line-height: 1.2;
+}
+.budget-remaining > span {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.budget-card > small {
+  display: block;
+  margin-top: 5px;
+  line-height: 1.5;
+}
+.budget-provider-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #b4cbb324;
+}
+.budget-provider-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 10px;
+  line-height: 1.4;
+}
+.budget-provider-list strong {
+  white-space: nowrap;
+  font-weight: 550;
+}
 .app-shell {
   margin-left: 246px;
 }

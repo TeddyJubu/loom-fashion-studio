@@ -1,3 +1,9 @@
+import { confirmAction, StudioModal } from "./studio-dialogs";
+import {
+  StudioSelect,
+  StudioCheckbox,
+  StudioDisclosure,
+} from "./studio-controls";
 import { Card } from "./components/ui/card";
 import { Button as StudioButton } from "@ui-sdk/react/button";
 import { Textarea as StudioTextarea } from "@ui-sdk/react/textarea";
@@ -96,9 +102,10 @@ function Inventory({
           </label>
           <label>
             Primary view
-            <select
+            <StudioSelect
+              label="Primary garment view"
               value={g.assetId}
-              onChange={(e) => edit(i, "assetId", e.target.value)}
+              onValueChange={(nextValue) => edit(i, "assetId", nextValue)}
             >
               <option value="">Choose a primary view…</option>
               {sources.map((a) => (
@@ -106,7 +113,7 @@ function Inventory({
                   {a.title}
                 </option>
               ))}
-            </select>
+            </StudioSelect>
           </label>
           {["category", "construction", "fabric", "notes"].map((key) => (
             <label key={key}>
@@ -224,7 +231,7 @@ export function TechPackBuilder({
     draft.garments.every((g) => g.name.trim() && draft.ids.includes(g.assetId));
   const cost = packTextReservation(selected.length);
   const aiUnavailable = !providers?.claude
-    ? "Claude is not connected in this studio."
+    ? "AI assistance isn’t available right now."
     : !affordable(budget, cost)
       ? "Your studio allowance cannot cover this AI action."
       : "";
@@ -282,11 +289,12 @@ export function TechPackBuilder({
         )}
         <label>
           Add a workspace view
-          <select
+          <StudioSelect
+            label="Add a workspace view"
             value=""
             disabled={!!busy || draft.ids.length >= 4}
-            onChange={(e) => {
-              const a = assets.find((a) => a.id === e.target.value);
+            onValueChange={(nextValue) => {
+              const a = assets.find((a) => a.id === nextValue);
               if (a) addSource(a);
             }}
           >
@@ -298,7 +306,7 @@ export function TechPackBuilder({
                   {a.title}
                 </option>
               ))}
-          </select>
+          </StudioSelect>
         </label>
         <StudioButton
           className="secondary full"
@@ -427,10 +435,9 @@ export function TechPackBuilder({
             ].map((p, i) => (
               <div key={p}>
                 <label>
-                  <input
-                    type="checkbox"
+                  <StudioCheckbox
                     checked={draft.pages.includes(p)}
-                    onChange={() =>
+                    onCheckedChange={() =>
                       update({
                         pages: draft.pages.includes(p)
                           ? draft.pages.filter((v) => v !== p)
@@ -466,14 +473,15 @@ export function TechPackBuilder({
           <div className="select-grid">
             <label>
               Fit
-              <select
+              <StudioSelect
+                label="Fit"
                 value={draft.fit}
-                onChange={(e) => update({ fit: e.target.value })}
+                onValueChange={(nextValue) => update({ fit: nextValue })}
               >
                 {["Relaxed", "Regular", "Oversized", "Fitted"].map((x) => (
                   <option key={x}>{x}</option>
                 ))}
-              </select>
+              </StudioSelect>
             </label>
             <label>
               Sample size
@@ -752,21 +760,7 @@ export function TechPackDocument({
     window.addEventListener("beforeunload", beforeUnload);
     return () => window.removeEventListener("beforeunload", beforeUnload);
   }, [dirty]);
-  useEffect(() => {
-    const escape = (e) => {
-      if (e.key === "Escape" && e.target.closest?.(".tp-document")) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        if (
-          !busy &&
-          (!dirty || window.confirm("Close without saving your pack changes?"))
-        )
-          onClose();
-      }
-    };
-    window.addEventListener("keydown", escape, true);
-    return () => window.removeEventListener("keydown", escape, true);
-  }, [dirty, busy, onClose]);
+
   useEffect(() => {
     if (changed && !dirty && !busy) setDoc(packDocument(latestPack));
   }, [latestPack, dirty, busy, doc.version]);
@@ -821,610 +815,611 @@ export function TechPackDocument({
     );
   const currentSource = assets.some((a) => a.id === visualSource);
   return (
-    <div
-      className="modal-backdrop pack-backdrop"
-      onClick={() => {
+    <StudioModal
+      label="Tech pack draft"
+      className="modal pack-modal tp-document"
+      onClose={async () => {
         if (
           !busy &&
-          (!dirty || window.confirm("Close without saving your pack changes?"))
+          (!dirty ||
+            (await confirmAction("Close without saving your pack changes?")))
         )
           onClose();
       }}
     >
-      <section
-        className="modal pack-modal tp-document"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Tech pack draft"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="modal-heading no-print">
-          <h2>
-            Production draft · v{doc.version}
-            {dirty ? " · unsaved" : ""}
-          </h2>
-          <div className="inline-actions">
-            {onShare && (
-              <StudioButton
-                className="secondary"
-                disabled={!!busy || dirty || changed}
-                onClick={onShare}
-              >
-                Share snapshot
-              </StudioButton>
-            )}
+      <div className="modal-heading no-print">
+        <h2>
+          Production draft · v{doc.version}
+          {dirty ? " · unsaved" : ""}
+        </h2>
+        <div className="inline-actions">
+          {onShare && (
             <StudioButton
               className="secondary"
-              disabled={!!busy || !dirty}
-              onClick={() =>
-                run("save", async () => {
-                  await persist();
-                  setStatus("Changes saved.");
-                })
-              }
+              disabled={!!busy || dirty || changed}
+              onClick={onShare}
             >
-              <Save size={15} /> Save changes
+              Share snapshot
             </StudioButton>
-            <StudioButton
-              className="secondary"
-              onClick={() =>
-                download(
-                  JSON.stringify(doc, null, 2),
-                  "application/json",
-                  "bloom-techpack.json",
-                )
-              }
-            >
-              <Download size={15} /> JSON
-            </StudioButton>
-            <StudioButton className="primary" onClick={() => window.print()}>
-              <FileText size={15} /> Print / PDF
-            </StudioButton>
-            <StudioButton
-              className="icon-button"
-              aria-label="Close tech pack"
-              disabled={!!busy}
-              onClick={() => {
-                if (
-                  !dirty ||
-                  window.confirm("Close without saving your pack changes?")
-                )
-                  onClose();
-              }}
-            >
-              <X size={18} />
-            </StudioButton>
-          </div>
+          )}
+          <StudioButton
+            className="secondary"
+            disabled={!!busy || !dirty}
+            onClick={() =>
+              run("save", async () => {
+                await persist();
+                setStatus("Changes saved.");
+              })
+            }
+          >
+            <Save size={15} /> Save changes
+          </StudioButton>
+          <StudioButton
+            className="secondary"
+            onClick={() =>
+              download(
+                JSON.stringify(doc, null, 2),
+                "application/json",
+                "bloom-techpack.json",
+              )
+            }
+          >
+            <Download size={15} /> JSON
+          </StudioButton>
+          <StudioButton className="primary" onClick={() => window.print()}>
+            <FileText size={15} /> Print / PDF
+          </StudioButton>
+          <StudioButton
+            className="icon-button"
+            aria-label="Close tech pack"
+            disabled={!!busy}
+            onClick={async () => {
+              if (
+                !dirty ||
+                (await confirmAction("Close without saving your pack changes?"))
+              )
+                onClose();
+            }}
+          >
+            <X size={18} />
+          </StudioButton>
         </div>
-        {changed && dirty && (
-          <p className="info-note no-print">
-            A newer saved version is available. Export your edits before
-            reloading if needed.{" "}
-            <StudioButton
-              className="text-button"
-              disabled={!!busy}
-              onClick={() => {
-                if (
-                  window.confirm(
-                    "Discard local edits and reload the saved pack?",
-                  )
-                ) {
-                  setDoc(packDocument(latestPack));
-                  setDirty(false);
-                }
-              }}
-            >
-              Reload saved pack
-            </StudioButton>
+      </div>
+      {changed && dirty && (
+        <p className="info-note no-print">
+          A newer saved version is available. Export your edits before reloading
+          if needed.{" "}
+          <StudioButton
+            className="text-button"
+            disabled={!!busy}
+            onClick={async () => {
+              if (
+                await confirmAction(
+                  "Discard local edits and reload the saved pack?",
+                )
+              ) {
+                setDoc(packDocument(latestPack));
+                setDirty(false);
+              }
+            }}
+          >
+            Reload saved pack
+          </StudioButton>
+        </p>
+      )}
+      {status && (
+        <p className="info-note no-print" role="status">
+          {status}
+        </p>
+      )}
+      <fieldset disabled={!!busy} className="tp-fields">
+        <div className="print-pack">
+          <p className="eyebrow">
+            BLOOM / {profile.brand} / PRODUCTION DRAFT /{" "}
+            {new Date(doc.createdAt).toLocaleDateString()}
           </p>
-        )}
-        {status && (
-          <p className="info-note no-print" role="status">
-            {status}
+          <h1 className="print-only">{doc.title}</h1>
+          <label className="no-print">
+            Document title
+            <StudioInput
+              maxLength={100}
+              value={doc.title}
+              onValueChange={(nextValue) =>
+                change((d) => ({ ...d, title: nextValue }))
+              }
+            />
+          </label>
+          <p className="draft-warning">
+            DRAFT · All specifications and AI illustrations require verification
+            against a physical sample.
           </p>
-        )}
-        <fieldset disabled={!!busy} className="tp-fields">
-          <div className="print-pack">
-            <p className="eyebrow">
-              BLOOM / {profile.brand} / PRODUCTION DRAFT /{" "}
-              {new Date(doc.createdAt).toLocaleDateString()}
-            </p>
-            <h1 className="print-only">{doc.title}</h1>
-            <label className="no-print">
-              Document title
-              <StudioInput
-                maxLength={100}
-                value={doc.title}
-                onValueChange={(nextValue) =>
-                  change((d) => ({ ...d, title: nextValue }))
-                }
-              />
-            </label>
-            <p className="draft-warning">
-              DRAFT · All specifications and AI illustrations require
-              verification against a physical sample.
-            </p>
-            <div className="tp-sources">
-              {doc.sources
-                .filter((a) => a.url)
-                .map((a) => (
-                  <figure key={a.id}>
-                    <img src={a.url} alt={a.title} />
-                    <figcaption>{a.title}</figcaption>
-                  </figure>
-                ))}
+          <div className="tp-sources">
+            {doc.sources
+              .filter((a) => a.url)
+              .map((a) => (
+                <figure key={a.id}>
+                  <img src={a.url} alt={a.title} />
+                  <figcaption>{a.title}</figcaption>
+                </figure>
+              ))}
+          </div>
+          <p className="print-only">{doc.summary}</p>
+          <label className="no-print">
+            Summary
+            <StudioTextarea
+              rows={3}
+              maxLength={3000}
+              value={doc.summary}
+              onValueChange={(nextValue) =>
+                change((d) => ({ ...d, summary: nextValue }))
+              }
+            />
+          </label>
+          <div className="no-print">
+            <div className="select-grid">
+              {["fit", "market", "sampleSize"].map((key) => (
+                <label key={key}>
+                  {key === "sampleSize"
+                    ? "Sample size"
+                    : key === "fit"
+                      ? "Fit"
+                      : "Market"}
+                  <StudioInput
+                    maxLength={key === "sampleSize" ? 20 : 100}
+                    value={doc.config?.[key] || ""}
+                    onValueChange={(nextValue) =>
+                      change((d) => ({
+                        ...d,
+                        config: { ...d.config, [key]: nextValue },
+                      }))
+                    }
+                  />
+                </label>
+              ))}
             </div>
-            <p className="print-only">{doc.summary}</p>
-            <label className="no-print">
-              Summary
+            <label>
+              Factory notes
               <StudioTextarea
                 rows={3}
-                maxLength={3000}
-                value={doc.summary}
+                maxLength={2000}
+                value={doc.config?.notes || ""}
                 onValueChange={(nextValue) =>
-                  change((d) => ({ ...d, summary: nextValue }))
-                }
-              />
-            </label>
-            <div className="no-print">
-              <div className="select-grid">
-                {["fit", "market", "sampleSize"].map((key) => (
-                  <label key={key}>
-                    {key === "sampleSize"
-                      ? "Sample size"
-                      : key === "fit"
-                        ? "Fit"
-                        : "Market"}
-                    <StudioInput
-                      maxLength={key === "sampleSize" ? 20 : 100}
-                      value={doc.config?.[key] || ""}
-                      onValueChange={(nextValue) =>
-                        change((d) => ({
-                          ...d,
-                          config: { ...d.config, [key]: nextValue },
-                        }))
-                      }
-                    />
-                  </label>
-                ))}
-              </div>
-              <label>
-                Factory notes
-                <StudioTextarea
-                  rows={3}
-                  maxLength={2000}
-                  value={doc.config?.notes || ""}
-                  onValueChange={(nextValue) =>
-                    change((d) => ({
-                      ...d,
-                      config: { ...d.config, notes: nextValue },
-                    }))
-                  }
-                />
-              </label>
-            </div>
-            <div className="print-only tp-notes">
-              <p>
-                Fit: {doc.config?.fit || "TBD"} · Sample size:{" "}
-                {doc.config?.sampleSize || "TBD"} · Market:{" "}
-                {doc.config?.market || "TBD"}
-              </p>
-              <h3>Factory notes</h3>
-              <p>{doc.config?.notes || "TBD"}</p>
-            </div>
-            <details className="tp-inventory-editor no-print">
-              <summary>
-                Review or edit garment inventory ({doc.garments.length})
-              </summary>
-              <Inventory
-                garments={doc.garments}
-                sources={doc.sources}
-                onChange={(garments) =>
                   change((d) => ({
                     ...d,
-                    garments,
-                    sections: d.sections.map((s) => ({
-                      ...s,
-                      garmentId: garments.some((g) => g.id === s.garmentId)
-                        ? s.garmentId
-                        : "",
-                    })),
+                    config: { ...d.config, notes: nextValue },
                   }))
                 }
               />
-            </details>
-            {doc.garments.length > 0 && (
-              <section className="tp-inventory-print print-only">
-                <h2>Garment inventory</h2>
-                {doc.garments.map((g) => (
-                  <div key={g.id}>
-                    <h3>
-                      {g.name} · {g.category}
-                    </h3>
-                    <p>{g.construction}</p>
-                    <p>{g.fabric}</p>
-                    <p>{g.notes}</p>
-                  </div>
-                ))}
-              </section>
-            )}
-            <div className="tp-visual-settings no-print">
-              <h3>Illustration setup</h3>
-              <p className="muted">
-                Save document edits before requesting an illustration. Generate
-                one image only when requested. A failed or uncertain request
-                keeps its reservation; it is never automatically retried.
+            </label>
+          </div>
+          <div className="print-only tp-notes">
+            <p>
+              Fit: {doc.config?.fit || "TBD"} · Sample size:{" "}
+              {doc.config?.sampleSize || "TBD"} · Market:{" "}
+              {doc.config?.market || "TBD"}
+            </p>
+            <h3>Factory notes</h3>
+            <p>{doc.config?.notes || "TBD"}</p>
+          </div>
+          <StudioDisclosure
+            className="tp-inventory-editor no-print"
+            title={
+              <>Review or edit garment inventory ({doc.garments.length})</>
+            }
+          >
+            <Inventory
+              garments={doc.garments}
+              sources={doc.sources}
+              onChange={(garments) =>
+                change((d) => ({
+                  ...d,
+                  garments,
+                  sections: d.sections.map((s) => ({
+                    ...s,
+                    garmentId: garments.some((g) => g.id === s.garmentId)
+                      ? s.garmentId
+                      : "",
+                  })),
+                }))
+              }
+            />
+          </StudioDisclosure>
+          {doc.garments.length > 0 && (
+            <section className="tp-inventory-print print-only">
+              <h2>Garment inventory</h2>
+              {doc.garments.map((g) => (
+                <div key={g.id}>
+                  <h3>
+                    {g.name} · {g.category}
+                  </h3>
+                  <p>{g.construction}</p>
+                  <p>{g.fabric}</p>
+                  <p>{g.notes}</p>
+                </div>
+              ))}
+            </section>
+          )}
+          <div className="tp-visual-settings no-print">
+            <h3>Illustration setup</h3>
+            <p className="muted">
+              Save document edits before requesting an illustration. Generate
+              one image only when requested. A failed or uncertain request keeps
+              its reservation; it is never automatically retried.
+            </p>
+            <div className="select-grid">
+              <label>
+                Source for next illustration
+                <StudioSelect
+                  label="Source for next illustration"
+                  value={visualSource}
+                  onValueChange={(nextValue) => setVisualSource(nextValue)}
+                >
+                  {doc.sources.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.title}
+                    </option>
+                  ))}
+                </StudioSelect>
+              </label>
+              <label>
+                Illustration resolution
+                <StudioSelect
+                  label="Illustration resolution"
+                  value={resolution}
+                  onValueChange={(nextValue) => setResolution(nextValue)}
+                >
+                  <option>1K</option>
+                  <option>2K</option>
+                </StudioSelect>
+              </label>
+            </div>
+            <label>
+              Illustration direction (optional)
+              <StudioTextarea
+                rows={2}
+                maxLength={1000}
+                value={visualBrief}
+                onValueChange={(nextValue) => setVisualBrief(nextValue)}
+                placeholder="For example: navy, ivory and olive colorways; show the original pocket shape."
+              />
+            </label>
+            {!currentSource && (
+              <p>
+                The source was archived. Attach an existing image below, or
+                create a new pack from an active source to generate
+                illustrations.
               </p>
-              <div className="select-grid">
+            )}
+          </div>
+          {doc.sections.map((s, i) => (
+            <section className="pack-section tp-section" key={s.id}>
+              <p className="eyebrow">
+                SECTION {String(i + 1).padStart(2, "0")}
+                {s.garmentId
+                  ? ` · ${doc.garments.find((g) => g.id === s.garmentId)?.name || ""}`
+                  : ""}
+              </p>
+              <h2>{s.title}</h2>
+              <div className="tp-controls inline-actions no-print">
+                <StudioButton
+                  className="icon-button"
+                  aria-label={`Move section ${i + 1} up`}
+                  disabled={i === 0}
+                  onClick={() => move(i, -1)}
+                >
+                  ↑
+                </StudioButton>
+                <StudioButton
+                  className="icon-button"
+                  aria-label={`Move section ${i + 1} down`}
+                  disabled={i === doc.sections.length - 1}
+                  onClick={() => move(i, 1)}
+                >
+                  ↓
+                </StudioButton>
+                <StudioButton
+                  className="text-button"
+                  disabled={doc.sections.length === 1 || pending(s.id)}
+                  onClick={() =>
+                    change((d) => ({
+                      ...d,
+                      sections: d.sections.filter((v) => v.id !== s.id),
+                    }))
+                  }
+                >
+                  Remove section
+                </StudioButton>
                 <label>
-                  Source for next illustration
-                  <select
-                    value={visualSource}
-                    onChange={(e) => setVisualSource(e.target.value)}
+                  Applies to
+                  <StudioSelect
+                    label="Applies to garment"
+                    value={s.garmentId}
+                    onValueChange={(nextValue) =>
+                      sectionEdit(s.id, { garmentId: nextValue })
+                    }
                   >
-                    {doc.sources.map((a) => (
+                    <option value="">All garments</option>
+                    {doc.garments.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.name}
+                      </option>
+                    ))}
+                  </StudioSelect>
+                </label>
+              </div>
+              <div className="print-only tp-notes">{s.content}</div>
+              <label className="no-print">
+                Section notes
+                <StudioTextarea
+                  rows={4}
+                  maxLength={5000}
+                  value={s.content}
+                  onValueChange={(nextValue) =>
+                    sectionEdit(s.id, { content: nextValue })
+                  }
+                />
+              </label>
+              {s.table ? (
+                <SpecTable
+                  title={s.title}
+                  table={s.table}
+                  onChange={(table) => sectionEdit(s.id, { table })}
+                />
+              ) : (
+                <StudioButton
+                  className="secondary no-print"
+                  onClick={() =>
+                    sectionEdit(s.id, {
+                      table: defaultTable(s.title) || {
+                        columns: ["Item", "Specification", "Status"],
+                        rows: [["", "TBD", "PROPOSED / VERIFY"]],
+                      },
+                    })
+                  }
+                >
+                  Add specification table
+                </StudioButton>
+              )}
+              <div className="tp-images">
+                {s.images.map((img, n) => (
+                  <figure key={`${img.assetId}-${n}`}>
+                    <img
+                      src={
+                        img.url || assets.find((a) => a.id === img.assetId)?.url
+                      }
+                      alt={img.caption || s.title}
+                    />
+                    <figcaption className="print-only">
+                      {img.caption}
+                    </figcaption>
+                    <label className="no-print">
+                      Image caption
+                      <StudioInput
+                        maxLength={140}
+                        value={img.caption}
+                        onValueChange={(nextValue) =>
+                          sectionEdit(s.id, {
+                            images: s.images.map((v, j) =>
+                              j === n ? { ...v, caption: nextValue } : v,
+                            ),
+                          })
+                        }
+                      />
+                    </label>
+                    <StudioButton
+                      className="text-button no-print"
+                      onClick={() =>
+                        sectionEdit(s.id, {
+                          images: s.images.filter((_, j) => j !== n),
+                        })
+                      }
+                    >
+                      Remove image
+                    </StudioButton>
+                  </figure>
+                ))}
+              </div>
+              <div className="tp-controls no-print">
+                <label>
+                  Attach a workspace image (free)
+                  <StudioSelect
+                    label="Attach a workspace image"
+                    value=""
+                    disabled={s.images.length >= 4 || pending(s.id)}
+                    onValueChange={(nextValue) => {
+                      const a = assets.find((a) => a.id === nextValue);
+                      if (a)
+                        sectionEdit(s.id, {
+                          images: [
+                            ...s.images,
+                            {
+                              assetId: a.id,
+                              url: a.url,
+                              caption: a.title.slice(0, 140),
+                            },
+                          ],
+                        });
+                    }}
+                  >
+                    <option value="">Choose image…</option>
+                    {assets.map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.title}
                       </option>
                     ))}
-                  </select>
+                  </StudioSelect>
                 </label>
-                <label>
-                  Illustration resolution
-                  <select
-                    value={resolution}
-                    onChange={(e) => setResolution(e.target.value)}
-                  >
-                    <option>1K</option>
-                    <option>2K</option>
-                  </select>
-                </label>
-              </div>
-              <label>
-                Illustration direction (optional)
-                <StudioTextarea
-                  rows={2}
-                  maxLength={1000}
-                  value={visualBrief}
-                  onValueChange={(nextValue) => setVisualBrief(nextValue)}
-                  placeholder="For example: navy, ivory and olive colorways; show the original pocket shape."
-                />
-              </label>
-              {!currentSource && (
-                <p>
-                  The source was archived. Attach an existing image below, or
-                  create a new pack from an active source to generate
-                  illustrations.
-                </p>
-              )}
-            </div>
-            {doc.sections.map((s, i) => (
-              <section className="pack-section tp-section" key={s.id}>
-                <p className="eyebrow">
-                  SECTION {String(i + 1).padStart(2, "0")}
-                  {s.garmentId
-                    ? ` · ${doc.garments.find((g) => g.id === s.garmentId)?.name || ""}`
-                    : ""}
-                </p>
-                <h2>{s.title}</h2>
-                <div className="tp-controls inline-actions no-print">
-                  <StudioButton
-                    className="icon-button"
-                    aria-label={`Move section ${i + 1} up`}
-                    disabled={i === 0}
-                    onClick={() => move(i, -1)}
-                  >
-                    ↑
-                  </StudioButton>
-                  <StudioButton
-                    className="icon-button"
-                    aria-label={`Move section ${i + 1} down`}
-                    disabled={i === doc.sections.length - 1}
-                    onClick={() => move(i, 1)}
-                  >
-                    ↓
-                  </StudioButton>
-                  <StudioButton
-                    className="text-button"
-                    disabled={doc.sections.length === 1 || pending(s.id)}
-                    onClick={() =>
-                      change((d) => ({
-                        ...d,
-                        sections: d.sections.filter((v) => v.id !== s.id),
-                      }))
-                    }
-                  >
-                    Remove section
-                  </StudioButton>
-                  <label>
-                    Applies to
-                    <select
-                      value={s.garmentId}
-                      onChange={(e) =>
-                        sectionEdit(s.id, { garmentId: e.target.value })
-                      }
-                    >
-                      <option value="">All garments</option>
-                      {doc.garments.map((g) => (
-                        <option key={g.id} value={g.id}>
-                          {g.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-                <div className="print-only tp-notes">{s.content}</div>
-                <label className="no-print">
-                  Section notes
-                  <StudioTextarea
-                    rows={4}
-                    maxLength={5000}
-                    value={s.content}
-                    onValueChange={(nextValue) =>
-                      sectionEdit(s.id, { content: nextValue })
-                    }
-                  />
-                </label>
-                {s.table ? (
-                  <SpecTable
-                    title={s.title}
-                    table={s.table}
-                    onChange={(table) => sectionEdit(s.id, { table })}
-                  />
-                ) : (
-                  <StudioButton
-                    className="secondary no-print"
-                    onClick={() =>
-                      sectionEdit(s.id, {
-                        table: defaultTable(s.title) || {
-                          columns: ["Item", "Specification", "Status"],
-                          rows: [["", "TBD", "PROPOSED / VERIFY"]],
-                        },
-                      })
-                    }
-                  >
-                    Add specification table
-                  </StudioButton>
-                )}
-                <div className="tp-images">
-                  {s.images.map((img, n) => (
-                    <figure key={`${img.assetId}-${n}`}>
-                      <img
-                        src={
-                          img.url ||
-                          assets.find((a) => a.id === img.assetId)?.url
-                        }
-                        alt={img.caption || s.title}
-                      />
-                      <figcaption className="print-only">
-                        {img.caption}
-                      </figcaption>
-                      <label className="no-print">
-                        Image caption
-                        <StudioInput
-                          maxLength={140}
-                          value={img.caption}
-                          onValueChange={(nextValue) =>
-                            sectionEdit(s.id, {
-                              images: s.images.map((v, j) =>
-                                j === n ? { ...v, caption: nextValue } : v,
-                              ),
-                            })
-                          }
-                        />
-                      </label>
-                      <StudioButton
-                        className="text-button no-print"
-                        onClick={() =>
-                          sectionEdit(s.id, {
-                            images: s.images.filter((_, j) => j !== n),
-                          })
-                        }
-                      >
-                        Remove image
-                      </StudioButton>
-                    </figure>
-                  ))}
-                </div>
-                <div className="tp-controls no-print">
-                  <label>
-                    Attach a workspace image (free)
-                    <select
-                      value=""
-                      disabled={s.images.length >= 4 || pending(s.id)}
-                      onChange={(e) => {
-                        const a = assets.find((a) => a.id === e.target.value);
-                        if (a)
-                          sectionEdit(s.id, {
-                            images: [
-                              ...s.images,
-                              {
-                                assetId: a.id,
-                                url: a.url,
-                                caption: a.title.slice(0, 140),
-                              },
-                            ],
-                          });
-                      }}
-                    >
-                      <option value="">Choose image…</option>
-                      {assets.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.title}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  {PACK_VISUALS[s.title] && (
-                    <StudioButton
-                      className="secondary"
-                      disabled={
-                        !!busy ||
-                        !providers?.fal ||
-                        dirty ||
-                        changed ||
-                        pending(s.id) ||
-                        !currentSource ||
-                        s.images.length >= 4 ||
-                        !affordable(budget, cost, "fal")
-                      }
-                      onClick={() =>
-                        run("illustration", async () => {
-                          const saved = doc;
-                          await api("/generate", {
-                            method: "POST",
-                            body: {
-                              mode: PACK_VISUALS[s.title].mode,
-                              referenceId: visualSource,
-                              prompt: `${s.title}. ${visualBrief || s.content.slice(0, 1000)}. Reviewed garment details: ${JSON.stringify(saved.garments).slice(0, 1000)}`,
-                              aspect: "square",
-                              resolution,
-                              count: 1,
-                              style:
-                                "Technical production draft; reference-guided interpretation",
-                              techpack: { packId: saved.id, sectionId: s.id },
-                            },
-                          });
-                          setStatus(
-                            "Illustration queued. It will appear in this saved section when complete. No automatic retry.",
-                          );
-                        })
-                      }
-                    >
-                      <Sparkles size={15} />
-                      {pending(s.id)
-                        ? "Illustration running…"
-                        : `Generate ${s.title.toLowerCase()} · reserve ${money(cost)}`}
-                    </StudioButton>
-                  )}
-                </div>
-              </section>
-            ))}
-          </div>
-        </fieldset>
-        <fieldset className="tp-footer no-print" disabled={!!busy}>
-          <div className="inline-actions">
-            <label>
-              New section
-              <select
-                value={newSection}
-                onChange={(e) => setNewSection(e.target.value)}
-              >
-                {PACK_PAGES.map((p) => (
-                  <option key={p}>{p}</option>
-                ))}
-              </select>
-            </label>
-            <StudioButton
-              className="secondary"
-              disabled={doc.sections.length >= 24}
-              onClick={() =>
-                change((d) => ({
-                  ...d,
-                  sections: [
-                    ...d.sections,
-                    {
-                      id: uid(),
-                      title: newSection,
-                      content: "TBD — verify with sample.",
-                      images: [],
-                      garmentId: "",
-                      table: defaultTable(newSection),
-                    },
-                  ],
-                }))
-              }
-            >
-              <Plus size={15} /> Add section
-            </StudioButton>
-          </div>
-          {relatedJobs.slice(0, 4).map((j) => (
-            <p className="info-note" key={j.id}>
-              {j.status}: {j.error || `${j.mode} illustration`}
-            </p>
-          ))}
-          <h3>Ask about this pack</h3>
-          <p className="muted">
-            The assistant reads the saved pack, reviewed inventory and chosen
-            section. It proposes notes; nothing is applied automatically. Save
-            document edits before asking.
-          </p>
-          <label>
-            Section
-            <select
-              value={assistantSection}
-              onChange={(e) => setAssistantSection(e.target.value)}
-            >
-              {doc.sections.map((s, i) => (
-                <option key={s.id} value={s.id}>
-                  {i + 1}. {s.title}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Your question
-            <StudioTextarea
-              rows={3}
-              maxLength={1500}
-              value={question}
-              onValueChange={(nextValue) => setQuestion(nextValue)}
-              placeholder="What construction details should I confirm with the sample maker?"
-            />
-          </label>
-          <StudioButton
-            className="secondary"
-            disabled={
-              question.trim().length < 3 ||
-              !providers?.claude ||
-              dirty ||
-              changed ||
-              !affordable(budget, RESERVATIONS.assistant)
-            }
-            onClick={() =>
-              run("assistant", async () => {
-                const saved = doc;
-                setAdvice(null);
-                const reply = await api(`/techpacks/${saved.id}/assistant`, {
-                  method: "POST",
-                  body: { prompt: question, sectionId: assistantSection },
-                });
-                setAdvice({ ...reply, sectionId: assistantSection });
-              })
-            }
-          >
-            <Sparkles size={15} /> Ask Claude · reserve{" "}
-            {money(RESERVATIONS.assistant)}
-          </StudioButton>
-          {advice && (
-            <div className="tp-advice">
-              <p>{advice.answer}</p>
-              {advice.suggestedContent && (
-                <>
-                  <h4>Proposed replacement notes</h4>
-                  <p>{advice.suggestedContent}</p>
+                {PACK_VISUALS[s.title] && (
                   <StudioButton
                     className="secondary"
                     disabled={
-                      !doc.sections.some((s) => s.id === advice.sectionId)
+                      !!busy ||
+                      !providers?.fal ||
+                      dirty ||
+                      changed ||
+                      pending(s.id) ||
+                      !currentSource ||
+                      s.images.length >= 4 ||
+                      !affordable(budget, cost, "fal")
                     }
-                    onClick={() => {
-                      sectionEdit(advice.sectionId, {
-                        content: advice.suggestedContent,
-                      });
-                      setStatus(
-                        "Proposed notes applied locally. Save changes to keep them.",
-                      );
-                    }}
+                    onClick={() =>
+                      run("illustration", async () => {
+                        const saved = doc;
+                        await api("/generate", {
+                          method: "POST",
+                          body: {
+                            mode: PACK_VISUALS[s.title].mode,
+                            referenceId: visualSource,
+                            prompt: `${s.title}. ${visualBrief || s.content.slice(0, 1000)}. Reviewed garment details: ${JSON.stringify(saved.garments).slice(0, 1000)}`,
+                            aspect: "square",
+                            resolution,
+                            count: 1,
+                            style:
+                              "Technical production draft; reference-guided interpretation",
+                            techpack: { packId: saved.id, sectionId: s.id },
+                          },
+                        });
+                        setStatus(
+                          "Illustration queued. It will appear in this saved section when complete. No automatic retry.",
+                        );
+                      })
+                    }
                   >
-                    Apply proposed notes (unsaved)
+                    <Sparkles size={15} />
+                    {pending(s.id)
+                      ? "Illustration running…"
+                      : `Generate ${s.title.toLowerCase()} · reserve ${money(cost)}`}
                   </StudioButton>
-                </>
-              )}
-            </div>
-          )}
-        </fieldset>
-      </section>
-    </div>
+                )}
+              </div>
+            </section>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset className="tp-footer no-print" disabled={!!busy}>
+        <div className="inline-actions">
+          <label>
+            New section
+            <StudioSelect
+              label="New section"
+              value={newSection}
+              onValueChange={(nextValue) => setNewSection(nextValue)}
+            >
+              {PACK_PAGES.map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+            </StudioSelect>
+          </label>
+          <StudioButton
+            className="secondary"
+            disabled={doc.sections.length >= 24}
+            onClick={() =>
+              change((d) => ({
+                ...d,
+                sections: [
+                  ...d.sections,
+                  {
+                    id: uid(),
+                    title: newSection,
+                    content: "TBD — verify with sample.",
+                    images: [],
+                    garmentId: "",
+                    table: defaultTable(newSection),
+                  },
+                ],
+              }))
+            }
+          >
+            <Plus size={15} /> Add section
+          </StudioButton>
+        </div>
+        {relatedJobs.slice(0, 4).map((j) => (
+          <p className="info-note" key={j.id}>
+            {j.status}: {j.error || `${j.mode} illustration`}
+          </p>
+        ))}
+        <h3>Ask about this pack</h3>
+        <p className="muted">
+          The assistant reads the saved pack, reviewed inventory and chosen
+          section. It proposes notes; nothing is applied automatically. Save
+          document edits before asking.
+        </p>
+        <label>
+          Section
+          <StudioSelect
+            label="Advice section"
+            value={assistantSection}
+            onValueChange={(nextValue) => setAssistantSection(nextValue)}
+          >
+            {doc.sections.map((s, i) => (
+              <option key={s.id} value={s.id}>
+                {i + 1}. {s.title}
+              </option>
+            ))}
+          </StudioSelect>
+        </label>
+        <label>
+          Your question
+          <StudioTextarea
+            rows={3}
+            maxLength={1500}
+            value={question}
+            onValueChange={(nextValue) => setQuestion(nextValue)}
+            placeholder="What construction details should I confirm with the sample maker?"
+          />
+        </label>
+        <StudioButton
+          className="secondary"
+          disabled={
+            question.trim().length < 3 ||
+            !providers?.claude ||
+            dirty ||
+            changed ||
+            !affordable(budget, RESERVATIONS.assistant)
+          }
+          onClick={() =>
+            run("assistant", async () => {
+              const saved = doc;
+              setAdvice(null);
+              const reply = await api(`/techpacks/${saved.id}/assistant`, {
+                method: "POST",
+                body: { prompt: question, sectionId: assistantSection },
+              });
+              setAdvice({ ...reply, sectionId: assistantSection });
+            })
+          }
+        >
+          <Sparkles size={15} /> Ask Claude · reserve{" "}
+          {money(RESERVATIONS.assistant)}
+        </StudioButton>
+        {advice && (
+          <div className="tp-advice">
+            <p>{advice.answer}</p>
+            {advice.suggestedContent && (
+              <>
+                <h4>Proposed replacement notes</h4>
+                <p>{advice.suggestedContent}</p>
+                <StudioButton
+                  className="secondary"
+                  disabled={
+                    !doc.sections.some((s) => s.id === advice.sectionId)
+                  }
+                  onClick={() => {
+                    sectionEdit(advice.sectionId, {
+                      content: advice.suggestedContent,
+                    });
+                    setStatus(
+                      "Proposed notes applied locally. Save changes to keep them.",
+                    );
+                  }}
+                >
+                  Apply proposed notes (unsaved)
+                </StudioButton>
+              </>
+            )}
+          </div>
+        )}
+      </fieldset>
+    </StudioModal>
   );
 }

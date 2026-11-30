@@ -1,3 +1,4 @@
+import { StudioSelect } from "./studio-controls";
 import { Button as StudioButton } from "@ui-sdk/react/button";
 import { Textarea as StudioTextarea } from "@ui-sdk/react/textarea";
 import React, { useState } from "react";
@@ -110,10 +111,11 @@ export function VectorSketchPanel({
           light background. Check all construction details against the original.
         </p>
         <label htmlFor="vector-source">Source photo</label>
-        <select
+        <StudioSelect
+          label="Source photo"
           id="vector-source"
           value={sourceId}
-          onChange={(e) => setSourceId(e.target.value)}
+          onValueChange={(nextValue) => setSourceId(nextValue)}
           disabled={!!busy}
         >
           <option value="">Choose a saved garment image</option>
@@ -122,7 +124,7 @@ export function VectorSketchPanel({
               {a.title}
             </option>
           ))}
-        </select>
+        </StudioSelect>
         <label className="secondary vector-upload">
           <Upload size={15} /> Upload garment photo
           <input
@@ -145,23 +147,25 @@ export function VectorSketchPanel({
         <label htmlFor="vector-source-views">
           What does the source photo show?
         </label>
-        <select
+        <StudioSelect
+          label="What does the source photo show?"
           id="vector-source-views"
           value={backId ? "front" : sourceViews}
-          onChange={(e) => setSourceViews(e.target.value)}
+          onValueChange={(nextValue) => setSourceViews(nextValue)}
           disabled={!!busy || !!backId}
         >
           <option value="front-back">Front and back together</option>
           <option value="front">Front only</option>
           <option value="back">Back only</option>
-        </select>
+        </StudioSelect>
         <label htmlFor="vector-back">
           Separate back photo <span className="optional">optional</span>
         </label>
-        <select
+        <StudioSelect
+          label="Separate back photo"
           id="vector-back"
           value={backId}
-          onChange={(e) => setBackId(e.target.value)}
+          onValueChange={(nextValue) => setBackId(nextValue)}
           disabled={!!busy}
         >
           <option value="">No separate back photo</option>
@@ -172,7 +176,7 @@ export function VectorSketchPanel({
                 {a.title}
               </option>
             ))}
-        </select>
+        </StudioSelect>
         <label className="secondary vector-upload">
           <Upload size={15} /> Upload back photo
           <input
@@ -225,7 +229,7 @@ export function VectorSketchPanel({
         </StudioButton>
         <p className="info-note" role="status">
           {!providers.claude
-            ? "Photo conversion is unavailable until Claude is configured. Saved vectors remain downloadable."
+            ? "Photo conversion isn’t available right now. You can still download your saved vector sketches."
             : overBudget
               ? "Not enough API allowance for this conversion. Ask the studio owner."
               : mismatch

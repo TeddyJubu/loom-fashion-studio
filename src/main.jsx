@@ -1,10 +1,23 @@
+import {
+  confirmAction,
+  requestText,
+  StudioDialogHost,
+  StudioModal,
+  StudioNavigation,
+} from "./studio-dialogs";
+import {
+  StudioSelect,
+  StudioCheckbox,
+  StudioColorPicker,
+  StudioDisclosure,
+} from "./studio-controls";
 import { Card } from "./components/ui/card";
 import { Button as StudioButton } from "@ui-sdk/react/button";
 import { Textarea as StudioTextarea } from "@ui-sdk/react/textarea";
 import { Input as StudioInput } from "@ui-sdk/react/input";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { useDialogFocus, topDialog } from "./dialog-focus.js";
+
 import {
   ArrowUpRight,
   ArrowRight,
@@ -307,7 +320,6 @@ function Logo() {
   );
 }
 function App({ account, initialState }) {
-  useDialogFocus();
   const [draft] = useState(() => {
     try {
       return (
@@ -513,28 +525,7 @@ function App({ account, initialState }) {
       return () => clearTimeout(t);
     }
   }, [notice]);
-  useEffect(() => {
-    const handler = (e) => {
-      if (e.key === "Escape") {
-        const dialog = topDialog();
-        if (
-          dialog &&
-          !dialog.matches(
-            ".history-modal,.asset-modal,.tutorial-modal,.composition-modal,.sidebar.mobile-open",
-          )
-        )
-          return;
-        setTutorial(false);
-        setComposer(null);
-        setSelected(null);
-        setAssistant(false);
-        setMobileNav(false);
-        setShowHistory(false);
-      }
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, []);
+
   useEffect(() => {
     const desktop = matchMedia("(min-width: 901px)");
     const closeDrawer = () => {
@@ -810,13 +801,7 @@ function App({ account, initialState }) {
           e.target.value = "";
         }}
       />
-      <aside
-        id="workspace-navigation"
-        className={"sidebar " + (mobileNav ? "mobile-open" : "")}
-        role={mobileNav ? "dialog" : undefined}
-        aria-modal={mobileNav ? true : undefined}
-        aria-label="Workspace navigation"
-      >
+      <StudioNavigation open={mobileNav} onOpenChange={setMobileNav}>
         {mobileNav && (
           <StudioButton
             className="icon-button navigation-close"
@@ -880,31 +865,27 @@ function App({ account, initialState }) {
         </nav>
         <div className="sidebar-bottom">
           <div className="budget-card">
-            <div>
-              <span>Creative room</span>
-              <span>
-                {money(Math.max(0, state.budget.limit - state.budget.reserved))}
-              </span>
+            <p className="budget-caption">Test allowance remaining</p>
+            <strong className="budget-remaining">
+              {money(Math.max(0, state.budget.limit - state.budget.reserved))}
+              <span>left</span>
+            </strong>
+            <small>of {money(state.budget.limit)} total allowance</small>
+            <div className="budget-provider-list">
+              {Object.entries(state.budget.providers || {}).map(
+                ([provider, allowance]) => (
+                  <div key={provider}>
+                    <span>
+                      {provider === "anthropic" ? "Anthropic" : "fal.ai"}
+                    </span>
+                    <strong>
+                      {money(Math.max(0, allowance.limit - allowance.reserved))}{" "}
+                      left
+                    </strong>
+                  </div>
+                ),
+              )}
             </div>
-            <div className="meter">
-              <span
-                style={{
-                  width: `${Math.min(100, (state.budget.reserved / state.budget.limit) * 100 || 0)}%`,
-                }}
-              />
-            </div>
-            <small>
-              of {money(state.budget.limit)} test allowance remaining
-            </small>
-            {Object.entries(state.budget.providers || {}).map(
-              ([provider, allowance]) => (
-                <small key={provider}>
-                  {provider === "anthropic" ? "Anthropic" : "fal.ai"}:{" "}
-                  {money(Math.max(0, allowance.limit - allowance.reserved))}{" "}
-                  left
-                </small>
-              ),
-            )}
             <StudioButton onClick={() => go("usage")}>
               View usage <ArrowUpRight size={13} />
             </StudioButton>
@@ -928,14 +909,8 @@ function App({ account, initialState }) {
             Request changes <ArrowUpRight size={12} />
           </a>
         </div>
-      </aside>
-      {mobileNav && (
-        <div
-          className="navigation-backdrop"
-          aria-hidden="true"
-          onClick={() => setMobileNav(false)}
-        />
-      )}
+      </StudioNavigation>
+
       <div className="app-shell">
         <header className="topbar">
           <div>
@@ -1289,7 +1264,8 @@ function App({ account, initialState }) {
                     </div>
                     {!state.providers.claude && (
                       <p className="info-note">
-                        Writing tools are currently unavailable.
+                        Prompt suggestions aren’t available right now. You can
+                        still write and edit your brief.
                       </p>
                     )}
                     <ShotControls
@@ -1356,16 +1332,15 @@ function App({ account, initialState }) {
                     {reference && ["campaign", "catalog"].includes(mode) && (
                       <div className="background-edit-option">
                         <label>
-                          <input
-                            type="checkbox"
+                          <StudioCheckbox
                             checked={protectGarment}
                             disabled={
                               Object.values(references).some(Boolean) ||
                               operation !== "create" ||
                               effectiveOnModel
                             }
-                            onChange={(e) => {
-                              const enabled = e.target.checked;
+                            onCheckedChange={(checked) => {
+                              const enabled = checked;
                               setBackgroundOnly(enabled);
                               setPrompt((p) =>
                                 promptForProtection(mode, p, enabled),
@@ -1401,9 +1376,10 @@ function App({ account, initialState }) {
                     <div className="select-grid">
                       <label>
                         Art direction
-                        <select
+                        <StudioSelect
+                          label="Art direction"
                           value={style}
-                          onChange={(e) => setStyle(e.target.value)}
+                          onValueChange={(nextValue) => setStyle(nextValue)}
                         >
                           {[
                             "Quiet luxury",
@@ -1417,14 +1393,15 @@ function App({ account, initialState }) {
                           ].map((v) => (
                             <option key={v}>{v}</option>
                           ))}
-                        </select>
+                        </StudioSelect>
                       </label>
                       <label>
                         Aspect ratio
-                        <select
+                        <StudioSelect
+                          label="Aspect ratio"
                           value={aspect}
                           disabled={protectGarment}
-                          onChange={(e) => setAspect(e.target.value)}
+                          onValueChange={(nextValue) => setAspect(nextValue)}
                         >
                           {protectGarment && (
                             <option value={aspect}>
@@ -1438,18 +1415,21 @@ function App({ account, initialState }) {
                               <option value="landscape">Landscape · 4:3</option>
                             </>
                           )}
-                        </select>
+                        </StudioSelect>
                       </label>
                       <label>
                         Images
-                        <select
+                        <StudioSelect
+                          label="Images per request"
                           value={count}
-                          onChange={(e) => setCount(Number(e.target.value))}
+                          onValueChange={(nextValue) =>
+                            setCount(Number(nextValue))
+                          }
                         >
                           {[1, 2, 3, 4].map((n) => (
                             <option key={n}>{n}</option>
                           ))}
-                        </select>
+                        </StudioSelect>
                       </label>
                       <label>
                         Engine
@@ -1463,22 +1443,23 @@ function App({ account, initialState }) {
                       </label>
                       <label>
                         Output resolution
-                        <select
+                        <StudioSelect
                           aria-label="Output resolution"
                           value={resolution}
-                          onChange={(e) => setResolution(e.target.value)}
+                          onValueChange={(nextValue) =>
+                            setResolution(nextValue)
+                          }
                         >
                           <option value="1K">1K · draft</option>
                           <option value="2K">2K · detailed</option>
-                        </select>
+                        </StudioSelect>
                       </label>
                     </div>
                     {mode === "graphic" && (
                       <label className="check-label">
-                        <input
-                          type="checkbox"
+                        <StudioCheckbox
                           checked={transparent}
-                          onChange={(e) => setTransparent(e.target.checked)}
+                          onCheckedChange={(checked) => setTransparent(checked)}
                         />
                         Transparent PNG background
                       </label>
@@ -1886,13 +1867,9 @@ function App({ account, initialState }) {
                     "Signed-in accounts have separate private workspaces. The original guest studio remains intentionally shared. Share links expose chosen snapshots until expiry or revocation. Hosting access is still required; keep the session available while using the preview.",
                   ],
                 ].map(([q, a]) => (
-                  <details key={q}>
-                    <summary>
-                      {q}
-                      <Plus size={16} />
-                    </summary>
+                  <StudioDisclosure key={q} title={<>{q}</>}>
                     <p>{a}</p>
-                  </details>
+                  </StudioDisclosure>
                 ))}
               </Card>
               <Card className="panel workspace-reports gap-0 p-6">
@@ -1962,454 +1939,447 @@ function App({ account, initialState }) {
         />
       )}
       {showHistory && (
-        <div className="modal-backdrop" onClick={() => setShowHistory(false)}>
-          <section
-            className="modal history-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Generation history"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <StudioModal
+          label="Generation history"
+          className="modal history-modal"
+          onClose={() => setShowHistory(false)}
+        >
+          <div className="modal-heading">
+            <h2>On your cutting table</h2>
+            <StudioButton
+              className="icon-button"
+              aria-label="Close history"
+              onClick={() => setShowHistory(false)}
+            >
+              <X size={19} />
+            </StudioButton>
+          </div>
+          {state.jobs.some((j) =>
+            ["completed", "failed"].includes(j.status),
+          ) && (
+            <div className="inline-actions">
+              <StudioButton
+                data-agent-confirm="Removes saved studio content"
+                className="text-button danger"
+                disabled={!!busy}
+                onClick={async () => {
+                  if (
+                    await confirmAction(
+                      "Clear finished generation history? Saved designs, tech packs and spending totals stay unchanged. In-progress jobs are kept.",
+                    )
+                  )
+                    act("clear-history", async () => {
+                      await api("/history", { method: "DELETE" });
+                      await refresh();
+                      setNotice({
+                        text: "Finished history cleared. Your saved work and spending totals are unchanged.",
+                      });
+                    });
+                }}
+              >
+                <Trash2 size={14} /> Clear finished history
+              </StudioButton>
+            </div>
+          )}
+          {state.jobs.length ? (
+            state.jobs.map((j) => (
+              <div className="job-row" key={j.id}>
+                <span className={"job-status " + j.status}>
+                  {j.status === "running" ? (
+                    <LoaderCircle size={16} className="spin" />
+                  ) : j.status === "completed" ? (
+                    <Check size={16} />
+                  ) : j.status === "failed" ? (
+                    <X size={16} />
+                  ) : (
+                    <Clock size={16} />
+                  )}
+                </span>
+                <div>
+                  <strong>{j.prompt.slice(0, 90)}</strong>
+                  <small>
+                    {MODES[j.mode]?.name} · {date(j.createdAt)} · {j.status}
+                  </small>
+                  {j.error && <p>{j.error}</p>}
+                </div>
+                {j.assetIds?.some((id) =>
+                  state.assets.some((a) => a.id === id),
+                ) && (
+                  <StudioButton
+                    className="secondary"
+                    onClick={() => {
+                      const a = j.assetIds
+                        .map((id) => state.assets.find((a) => a.id === id))
+                        .find(Boolean);
+                      if (a) {
+                        setSelected(a);
+                        setShowHistory(false);
+                      }
+                    }}
+                  >
+                    Open
+                  </StudioButton>
+                )}
+              </div>
+            ))
+          ) : (
+            <div className="empty-state">
+              <Clock size={30} />
+              <h3>A fresh start.</h3>
+              <p>Your generation history will appear here.</p>
+            </div>
+          )}
+        </StudioModal>
+      )}
+      {selected && (
+        <StudioModal
+          label="Asset detail"
+          className="modal asset-modal"
+          onClose={() => setSelected(null)}
+        >
+          <div className="asset-preview">
+            {editPaint ? (
+              <canvas
+                ref={canvas}
+                onPointerDown={(e) => {
+                  painting.current = true;
+                  last.current = null;
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  paint(e);
+                }}
+                onPointerMove={paint}
+                onPointerUp={() => {
+                  painting.current = false;
+                  last.current = null;
+                }}
+                onPointerCancel={() => {
+                  painting.current = false;
+                  last.current = null;
+                }}
+              />
+            ) : (
+              <RotationViewer key={selected.id} asset={selected} />
+            )}
+          </div>
+          <div className="asset-detail">
             <div className="modal-heading">
-              <h2>On your cutting table</h2>
+              <span className="eyebrow">
+                {MODES[selected.mode]?.name || "REFERENCE"}
+              </span>
               <StudioButton
                 className="icon-button"
-                aria-label="Close history"
-                onClick={() => setShowHistory(false)}
+                aria-label="Close asset"
+                onClick={() => setSelected(null)}
               >
                 <X size={19} />
               </StudioButton>
             </div>
-            {state.jobs.some((j) =>
-              ["completed", "failed"].includes(j.status),
-            ) && (
-              <div className="inline-actions">
-                <StudioButton
-                  data-agent-confirm="Removes saved studio content"
-                  className="text-button danger"
-                  disabled={!!busy}
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        "Clear finished generation history? Saved designs, tech packs and spending totals stay unchanged. In-progress jobs are kept.",
-                      )
-                    )
-                      act("clear-history", async () => {
-                        await api("/history", { method: "DELETE" });
+            <h2>{selected.title}</h2>
+            <p className="muted">
+              {date(selected.createdAt)} · Saved in your workspace
+            </p>
+            {selected.backgroundOnly && (
+              <p className="info-note">
+                Background-only edit · original subject pixels retained inside
+                the cutout. Pose and garment are not regenerated.
+              </p>
+            )}
+            <label>
+              Design notes
+              <StudioTextarea rows={4} value={selected.prompt} readOnly />
+            </label>
+            <RevisionTrail
+              asset={selected}
+              assets={state.assets}
+              onSelect={(asset) => {
+                setSelected(asset);
+                setEditPaint(false);
+              }}
+            />
+            <div className="detail-actions">
+              {editPaint ? (
+                <>
+                  <label>
+                    Annotation color
+                    <StudioColorPicker
+                      label="Annotation color"
+                      value={paintColor}
+                      onValueChange={(nextValue) => setPaintColor(nextValue)}
+                    />
+                  </label>
+                  <StudioButton
+                    className="primary"
+                    disabled={!!busy}
+                    onClick={usePaint}
+                  >
+                    Use marked-up reference <ArrowRight size={15} />
+                  </StudioButton>
+                  <StudioButton className="secondary" onClick={startPaint}>
+                    <RotateCcw size={15} /> Clear marks
+                  </StudioButton>
+                  <StudioButton
+                    className="text-button"
+                    onClick={() => setEditPaint(false)}
+                  >
+                    Cancel annotation
+                  </StudioButton>
+                </>
+              ) : (
+                <>
+                  <StudioButton
+                    className="primary"
+                    onClick={() => {
+                      studio("mockup", "", selected);
+                      setSelected(null);
+                    }}
+                  >
+                    Use as reference <ArrowRight size={16} />
+                  </StudioButton>
+                  <StudioButton className="secondary" onClick={startPaint}>
+                    <Brush size={16} /> Annotate & edit
+                  </StudioButton>
+                  <StudioButton
+                    className="secondary"
+                    onClick={() => {
+                      setComposer(selected);
+                      setSelected(null);
+                    }}
+                  >
+                    Place graphics & text
+                  </StudioButton>
+                  <StudioButton
+                    className="secondary"
+                    onClick={() => {
+                      studio(
+                        "multiview",
+                        "Generate the four standard angles of this exact garment.",
+                        selected,
+                      );
+                      setSelected(null);
+                    }}
+                  >
+                    Create rotation views
+                  </StudioButton>
+                  <StudioButton
+                    className="secondary"
+                    onClick={() => {
+                      studio(
+                        "campaign",
+                        "Dress the model in the garment reference, keeping the original scene.",
+                        selected,
+                      );
+                      setOperation("change-outfit");
+                      setBackgroundOnly(false);
+                      setSelected(null);
+                    }}
+                  >
+                    Change outfit
+                  </StudioButton>
+                  <StudioButton
+                    className="secondary"
+                    onClick={() => {
+                      studio(
+                        "campaign",
+                        "Use the avatar reference for the model, retaining this outfit and scene.",
+                        selected,
+                      );
+                      setOperation("change-avatar");
+                      setBackgroundOnly(false);
+                      setSelected(null);
+                    }}
+                  >
+                    Change avatar
+                  </StudioButton>
+                  <StudioButton
+                    className="secondary"
+                    onClick={() =>
+                      act("avatar", async () => {
+                        await api("/assets/" + selected.id, {
+                          method: "PATCH",
+                          body: { kind: "avatar" },
+                        });
+                        setReferences((r) => ({ ...r, avatar: selected.id }));
+                        setMode("campaign");
+                        setOperation("create");
+                        setOnModel(false);
+                        setBackgroundOnly(false);
+                        setPrompt(
+                          "Create an editorial image using this avatar's appearance and the described garment.",
+                        );
+                        setSelected(null);
+                        go("studio");
                         await refresh();
                         setNotice({
-                          text: "Finished history cleared. Your saved work and spending totals are unchanged.",
+                          text: "Avatar saved for reuse. Choose a garment or describe the outfit.",
                         });
-                      });
-                  }}
-                >
-                  <Trash2 size={14} /> Clear finished history
-                </StudioButton>
-              </div>
-            )}
-            {state.jobs.length ? (
-              state.jobs.map((j) => (
-                <div className="job-row" key={j.id}>
-                  <span className={"job-status " + j.status}>
-                    {j.status === "running" ? (
-                      <LoaderCircle size={16} className="spin" />
-                    ) : j.status === "completed" ? (
-                      <Check size={16} />
-                    ) : j.status === "failed" ? (
-                      <X size={16} />
-                    ) : (
-                      <Clock size={16} />
-                    )}
-                  </span>
-                  <div>
-                    <strong>{j.prompt.slice(0, 90)}</strong>
-                    <small>
-                      {MODES[j.mode]?.name} · {date(j.createdAt)} · {j.status}
-                    </small>
-                    {j.error && <p>{j.error}</p>}
-                  </div>
-                  {j.assetIds?.some((id) =>
-                    state.assets.some((a) => a.id === id),
-                  ) && (
-                    <StudioButton
-                      className="secondary"
-                      onClick={() => {
-                        const a = j.assetIds
-                          .map((id) => state.assets.find((a) => a.id === id))
-                          .find(Boolean);
-                        if (a) {
-                          setSelected(a);
-                          setShowHistory(false);
-                        }
-                      }}
-                    >
-                      Open
-                    </StudioButton>
-                  )}
-                </div>
-              ))
-            ) : (
-              <div className="empty-state">
-                <Clock size={30} />
-                <h3>A fresh start.</h3>
-                <p>Your generation history will appear here.</p>
-              </div>
-            )}
-          </section>
-        </div>
-      )}
-      {selected && (
-        <div className="modal-backdrop" onClick={() => setSelected(null)}>
-          <section
-            className="modal asset-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Asset detail"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="asset-preview">
-              {editPaint ? (
-                <canvas
-                  ref={canvas}
-                  onPointerDown={(e) => {
-                    painting.current = true;
-                    last.current = null;
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    paint(e);
-                  }}
-                  onPointerMove={paint}
-                  onPointerUp={() => {
-                    painting.current = false;
-                    last.current = null;
-                  }}
-                  onPointerCancel={() => {
-                    painting.current = false;
-                    last.current = null;
-                  }}
-                />
-              ) : (
-                <RotationViewer key={selected.id} asset={selected} />
-              )}
-            </div>
-            <div className="asset-detail">
-              <div className="modal-heading">
-                <span className="eyebrow">
-                  {MODES[selected.mode]?.name || "REFERENCE"}
-                </span>
-                <StudioButton
-                  className="icon-button"
-                  aria-label="Close asset"
-                  onClick={() => setSelected(null)}
-                >
-                  <X size={19} />
-                </StudioButton>
-              </div>
-              <h2>{selected.title}</h2>
-              <p className="muted">
-                {date(selected.createdAt)} · Saved in your workspace
-              </p>
-              {selected.backgroundOnly && (
-                <p className="info-note">
-                  Background-only edit · original subject pixels retained inside
-                  the cutout. Pose and garment are not regenerated.
-                </p>
-              )}
-              <label>
-                Design notes
-                <StudioTextarea rows={4} value={selected.prompt} readOnly />
-              </label>
-              <RevisionTrail
-                asset={selected}
-                assets={state.assets}
-                onSelect={(asset) => {
-                  setSelected(asset);
-                  setEditPaint(false);
-                }}
-              />
-              <div className="detail-actions">
-                {editPaint ? (
-                  <>
-                    <label>
-                      Annotation color
-                      <input
-                        type="color"
-                        value={paintColor}
-                        onChange={(e) => setPaintColor(e.target.value)}
-                      />
-                    </label>
-                    <StudioButton
-                      className="primary"
-                      disabled={!!busy}
-                      onClick={usePaint}
-                    >
-                      Use marked-up reference <ArrowRight size={15} />
-                    </StudioButton>
-                    <StudioButton className="secondary" onClick={startPaint}>
-                      <RotateCcw size={15} /> Clear marks
-                    </StudioButton>
-                    <StudioButton
-                      className="text-button"
-                      onClick={() => setEditPaint(false)}
-                    >
-                      Cancel annotation
-                    </StudioButton>
-                  </>
-                ) : (
-                  <>
-                    <StudioButton
-                      className="primary"
-                      onClick={() => {
-                        studio("mockup", "", selected);
-                        setSelected(null);
-                      }}
-                    >
-                      Use as reference <ArrowRight size={16} />
-                    </StudioButton>
-                    <StudioButton className="secondary" onClick={startPaint}>
-                      <Brush size={16} /> Annotate & edit
-                    </StudioButton>
-                    <StudioButton
-                      className="secondary"
-                      onClick={() => {
-                        setComposer(selected);
-                        setSelected(null);
-                      }}
-                    >
-                      Place graphics & text
-                    </StudioButton>
-                    <StudioButton
-                      className="secondary"
-                      onClick={() => {
-                        studio(
-                          "multiview",
-                          "Generate the four standard angles of this exact garment.",
-                          selected,
-                        );
-                        setSelected(null);
-                      }}
-                    >
-                      Create rotation views
-                    </StudioButton>
-                    <StudioButton
-                      className="secondary"
-                      onClick={() => {
-                        studio(
-                          "campaign",
-                          "Dress the model in the garment reference, keeping the original scene.",
-                          selected,
-                        );
-                        setOperation("change-outfit");
-                        setBackgroundOnly(false);
-                        setSelected(null);
-                      }}
-                    >
-                      Change outfit
-                    </StudioButton>
-                    <StudioButton
-                      className="secondary"
-                      onClick={() => {
-                        studio(
-                          "campaign",
-                          "Use the avatar reference for the model, retaining this outfit and scene.",
-                          selected,
-                        );
-                        setOperation("change-avatar");
-                        setBackgroundOnly(false);
-                        setSelected(null);
-                      }}
-                    >
-                      Change avatar
-                    </StudioButton>
-                    <StudioButton
-                      className="secondary"
-                      onClick={() =>
-                        act("avatar", async () => {
-                          await api("/assets/" + selected.id, {
-                            method: "PATCH",
-                            body: { kind: "avatar" },
-                          });
-                          setReferences((r) => ({ ...r, avatar: selected.id }));
-                          setMode("campaign");
-                          setOperation("create");
-                          setOnModel(false);
-                          setBackgroundOnly(false);
-                          setPrompt(
-                            "Create an editorial image using this avatar's appearance and the described garment.",
+                      })
+                    }
+                  >
+                    Use as reusable avatar
+                  </StudioButton>
+                  <StudioButton
+                    className="secondary"
+                    onClick={() =>
+                      act("share", async () => {
+                        const link = new URL(selected.url, location.origin)
+                          .href;
+                        if (navigator.clipboard?.writeText)
+                          await navigator.clipboard.writeText(link);
+                        else
+                          await requestText(
+                            "Copy this workspace image link",
+                            link,
                           );
-                          setSelected(null);
-                          go("studio");
+                        setNotice({
+                          text: "Workspace image link ready. The recipient needs access to this workspace.",
+                        });
+                      })
+                    }
+                  >
+                    Copy image link
+                  </StudioButton>
+                  <StudioButton
+                    className="secondary"
+                    onClick={async () => {
+                      const message = await requestText(
+                        "Describe the image issue (saved for the workspace owner; not sent to a provider).",
+                      );
+                      if (message?.trim())
+                        act("report", async () => {
+                          await api("/reports", {
+                            method: "POST",
+                            body: { assetId: selected.id, message },
+                          });
                           await refresh();
                           setNotice({
-                            text: "Avatar saved for reuse. Choose a garment or describe the outfit.",
+                            text: "Issue saved. Find it under Help → Workspace image issues.",
                           });
-                        })
-                      }
-                    >
-                      Use as reusable avatar
-                    </StudioButton>
-                    <StudioButton
-                      className="secondary"
-                      onClick={() =>
-                        act("share", async () => {
-                          const link = new URL(selected.url, location.origin)
-                            .href;
-                          if (navigator.clipboard?.writeText)
-                            await navigator.clipboard.writeText(link);
-                          else
-                            window.prompt(
-                              "Copy this workspace image link",
-                              link,
-                            );
-                          setNotice({
-                            text: "Workspace image link ready. The recipient needs access to this workspace.",
-                          });
-                        })
-                      }
-                    >
-                      Copy image link
-                    </StudioButton>
-                    <StudioButton
-                      className="secondary"
-                      onClick={() => {
-                        const message = window.prompt(
-                          "Describe the image issue (saved for the workspace owner; not sent to a provider).",
-                        );
-                        if (message?.trim())
-                          act("report", async () => {
-                            await api("/reports", {
-                              method: "POST",
-                              body: { assetId: selected.id, message },
-                            });
-                            await refresh();
-                            setNotice({
-                              text: "Issue saved. Find it under Help → Workspace image issues.",
-                            });
-                          });
-                      }}
-                    >
-                      Report image issue
-                    </StudioButton>
-                    <StudioButton
-                      className="secondary"
-                      onClick={() => {
-                        setPackSource(selected);
-                        setSelected(null);
-                        go("techpack");
-                      }}
-                    >
-                      <FileText size={16} /> Make a tech pack
-                    </StudioButton>
-                    <StudioButton
-                      className="secondary"
-                      onClick={() => {
-                        studio(
-                          "campaign",
-                          SHOT_PROMPTS.campaign[
-                            backgroundOnly ? "protected" : "creative"
-                          ],
-                          selected,
-                        );
-                        setSelected(null);
-                      }}
-                    >
-                      <Image size={16} /> Create campaign
-                    </StudioButton>
-                    <StudioButton
-                      className="secondary"
-                      onClick={() => {
-                        studio(
-                          "catalog",
-                          SHOT_PROMPTS.catalog[
-                            backgroundOnly ? "protected" : "creative"
-                          ],
-                          selected,
-                        );
-                        setSelected(null);
-                      }}
-                    >
-                      <Shirt size={16} /> E-commerce shot
-                    </StudioButton>
-                    <StudioButton
-                      className="secondary"
-                      onClick={() => {
-                        setShareTarget({ type: "asset", id: selected.id });
-                        setSelected(null);
-                      }}
-                    >
-                      <ArrowUpRight size={16} /> Share snapshot
-                    </StudioButton>
-                    {selected.vectorUrl && (
-                      <a
-                        className="secondary button-link"
-                        href={selected.vectorUrl}
-                        download={`${selected.id}.svg`}
-                      >
-                        <Download size={16} /> Download editable SVG
-                      </a>
-                    )}
+                        });
+                    }}
+                  >
+                    Report image issue
+                  </StudioButton>
+                  <StudioButton
+                    className="secondary"
+                    onClick={() => {
+                      setPackSource(selected);
+                      setSelected(null);
+                      go("techpack");
+                    }}
+                  >
+                    <FileText size={16} /> Make a tech pack
+                  </StudioButton>
+                  <StudioButton
+                    className="secondary"
+                    onClick={() => {
+                      studio(
+                        "campaign",
+                        SHOT_PROMPTS.campaign[
+                          backgroundOnly ? "protected" : "creative"
+                        ],
+                        selected,
+                      );
+                      setSelected(null);
+                    }}
+                  >
+                    <Image size={16} /> Create campaign
+                  </StudioButton>
+                  <StudioButton
+                    className="secondary"
+                    onClick={() => {
+                      studio(
+                        "catalog",
+                        SHOT_PROMPTS.catalog[
+                          backgroundOnly ? "protected" : "creative"
+                        ],
+                        selected,
+                      );
+                      setSelected(null);
+                    }}
+                  >
+                    <Shirt size={16} /> E-commerce shot
+                  </StudioButton>
+                  <StudioButton
+                    className="secondary"
+                    onClick={() => {
+                      setShareTarget({ type: "asset", id: selected.id });
+                      setSelected(null);
+                    }}
+                  >
+                    <ArrowUpRight size={16} /> Share snapshot
+                  </StudioButton>
+                  {selected.vectorUrl && (
                     <a
                       className="secondary button-link"
-                      href={selected.url}
-                      download={`${selected.title.replace(/[^a-z0-9]/gi, "-")}.png`}
+                      href={selected.vectorUrl}
+                      download={`${selected.id}.svg`}
                     >
-                      <Download size={16} /> Download image
+                      <Download size={16} /> Download editable SVG
                     </a>
-                    <StudioButton
-                      className="secondary"
-                      onClick={() =>
-                        patch(selected, { favorite: !selected.favorite })
+                  )}
+                  <a
+                    className="secondary button-link"
+                    href={selected.url}
+                    download={`${selected.title.replace(/[^a-z0-9]/gi, "-")}.png`}
+                  >
+                    <Download size={16} /> Download image
+                  </a>
+                  <StudioButton
+                    className="secondary"
+                    onClick={() =>
+                      patch(selected, { favorite: !selected.favorite })
+                    }
+                  >
+                    <Heart
+                      size={16}
+                      fill={selected.favorite ? "currentColor" : "none"}
+                    />
+                    {selected.favorite ? "Favorited" : "Add favorite"}
+                  </StudioButton>
+                  <label>
+                    Add to collection
+                    <StudioSelect
+                      label="Add to collection"
+                      value={selected.collectionId || ""}
+                      onValueChange={(nextValue) =>
+                        patch(selected, {
+                          collectionId: nextValue || null,
+                        })
                       }
                     >
-                      <Heart
-                        size={16}
-                        fill={selected.favorite ? "currentColor" : "none"}
-                      />
-                      {selected.favorite ? "Favorited" : "Add favorite"}
-                    </StudioButton>
-                    <label>
-                      Add to collection
-                      <select
-                        value={selected.collectionId || ""}
-                        onChange={(e) =>
-                          patch(selected, {
-                            collectionId: e.target.value || null,
-                          })
-                        }
-                      >
-                        <option value="">Unfiled</option>
-                        {state.collections.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <StudioButton
-                      data-agent-confirm="Removes saved studio content"
-                      className="text-button danger"
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            "Remove this asset from the workspace? Saved tech pack text is kept.",
-                          )
+                      <option value="">Unfiled</option>
+                      {state.collections.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </StudioSelect>
+                  </label>
+                  <StudioButton
+                    data-agent-confirm="Removes saved studio content"
+                    className="text-button danger"
+                    onClick={async () => {
+                      if (
+                        await confirmAction(
+                          "Remove this asset from the workspace? Saved tech pack text is kept.",
                         )
-                          act("delete", async () => {
-                            await api("/assets/" + selected.id, {
-                              method: "DELETE",
-                            });
-                            setSelected(null);
-                            await refresh();
+                      )
+                        act("delete", async () => {
+                          await api("/assets/" + selected.id, {
+                            method: "DELETE",
                           });
-                      }}
-                    >
-                      <Trash2 size={14} /> Delete from workspace
-                    </StudioButton>
-                  </>
-                )}
-              </div>
+                          setSelected(null);
+                          await refresh();
+                        });
+                    }}
+                  >
+                    <Trash2 size={14} /> Delete from workspace
+                  </StudioButton>
+                </>
+              )}
             </div>
-          </section>
-        </div>
+          </div>
+        </StudioModal>
       )}
       {tutorial && (
         <TutorialModal
@@ -2486,11 +2456,9 @@ function App({ account, initialState }) {
         />
       )}
       {accountRecoveryCode && (
-        <div
-          className="recovery-gate"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Save account recovery code"
+        <StudioModal
+          label="Save account recovery code"
+          className="modal small-modal"
         >
           <RecoveryCode
             value={accountRecoveryCode}
@@ -2499,7 +2467,7 @@ function App({ account, initialState }) {
               location.reload();
             }}
           />
-        </div>
+        </StudioModal>
       )}
       {sessionChanged && (
         <section className="session-notice no-print" role="alert">
@@ -2649,5 +2617,6 @@ function Boot() {
 createRoot(document.getElementById("root")).render(
   <TooltipProvider>
     <Boot />
+    <StudioDialogHost />
   </TooltipProvider>,
 );

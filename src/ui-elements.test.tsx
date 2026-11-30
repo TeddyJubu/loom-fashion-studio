@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { JSDOM } from "jsdom";
 import React, { act, useState } from "react";
-import { createRoot } from "react-dom/client";
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", {
   url: "http://localhost/",
@@ -77,6 +76,7 @@ Object.assign(dom.window, {
   }),
 });
 
+const { createRoot } = await import("react-dom/client");
 const { createAgent } = await import("@ui-sdk/react/agent");
 const { StudioModes, DesignBrief } = await import("./studio-elements");
 const { Button } = await import("./components/ui/button");
@@ -93,6 +93,146 @@ async function actAsAgent(steps: Parameters<typeof agent.act>[0]["steps"]) {
   }
 }
 const Icon = () => <svg aria-hidden="true" />;
+
+test("SDK confirmations cancel safely and issue dialogs return the edited note", async () => {
+  const { StudioDialogHost, confirmAction, requestText } = await import(
+    "./studio-dialogs"
+  );
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<StudioDialogHost />));
+    let confirmation: Promise<boolean>;
+    await act(async () => {
+      confirmation = confirmAction(
+        "Delete this image? Saved packs keep their copies.",
+      );
+    });
+    const dialog = document.querySelector('[role="alertdialog"]');
+    assert.ok(dialog);
+    assert.match(dialog.textContent || "", /Saved packs keep their copies/);
+    const cancel = [...dialog.querySelectorAll("button")].find(
+      (button) => button.textContent === "Cancel",
+    )!;
+    await act(async () => cancel.click());
+    assert.equal(await confirmation!, false);
+    let note: Promise<string | null>;
+    await act(async () => {
+      note = requestText("Describe the image issue");
+    });
+    const changed = await actAsAgent([
+      {
+        ref: "Describe what needs fixing",
+        action: "setValue",
+        args: ["The cuff needs a seam."],
+      },
+    ]);
+    assert.equal(changed.ok, true, JSON.stringify(changed));
+    await act(async () =>
+      document
+        .querySelector('[role="dialog"] form')!
+        .dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true }),
+        ),
+    );
+    assert.equal(await note!, "The cuff needs a seam.");
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+  }
+});
+
+test("studio choices preserve controlled values, keyboard changes and agent actions", async () => {
+  const { StudioSelect, StudioCheckbox, StudioSlider } = await import(
+    "./studio-controls"
+  );
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  function Choices() {
+    const [source, setSource] = useState("");
+    const [checked, setChecked] = useState(false);
+    const [position, setPosition] = useState(30);
+    return (
+      <>
+        <StudioSelect
+          label="Source photo"
+          value={source}
+          onValueChange={setSource}
+        >
+          <option value="">No photo</option>
+          <>
+            <option value="jacket">Blue jacket</option>
+            <option value="missing" disabled>
+              Unavailable photo
+            </option>
+          </>
+        </StudioSelect>
+        <label>
+          <StudioCheckbox checked={checked} onCheckedChange={setChecked} />
+          Protect garment
+        </label>
+        <StudioSlider
+          label="Artwork position"
+          min={0}
+          max={100}
+          value={position}
+          onValueChange={setPosition}
+        />
+        <output>{JSON.stringify({ source, checked, position })}</output>
+      </>
+    );
+  }
+  try {
+    await act(async () => root.render(<Choices />));
+    assert.equal(container.querySelector("select"), null);
+    assert.match(
+      container.querySelector('[role="combobox"]')?.textContent || "",
+      /No photo/,
+    );
+    const selected = await actAsAgent([
+      { ref: "Source photo", action: "setValue", args: ["jacket"] },
+    ]);
+    assert.equal(selected.ok, true, JSON.stringify(selected));
+    assert.match(
+      container.querySelector('[role="combobox"]')?.textContent || "",
+      /Blue jacket/,
+    );
+    const checkbox = container.querySelector<HTMLElement>('[role="checkbox"]')!;
+    await act(async () => checkbox.click());
+    assert.equal(checkbox.getAttribute("aria-checked"), "true");
+    const thumb = container.querySelector<HTMLElement>('[role="slider"]')!;
+    await act(async () => {
+      thumb.focus();
+      thumb.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+      );
+    });
+    assert.match(
+      container.querySelector("output")?.textContent || "",
+      /"position":31/,
+    );
+    const source = agent
+      .snapshot()
+      .find((entry) => entry.label === "Source photo");
+    const empty = source?.items?.find((item) => item.label === "No photo");
+    assert.ok(empty);
+    assert.equal(
+      (
+        await actAsAgent([
+          { ref: "Source photo", action: "setValue", args: [empty.value] },
+        ])
+      ).ok,
+      true,
+    );
+    assert.match(
+      container.querySelector("output")?.textContent || "",
+      /"source":""/,
+    );
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+  }
+});
 
 test("an assistant chunk failure preserves edits and gives safe reload guidance", async () => {
   const { StudioAssistantHost } = await import("./assistant-loader");

@@ -137,9 +137,7 @@ export function StudioAssistant({
           </div>
           <div className="assistant-toolbar">
             <Badge variant="secondary">
-              {available
-                ? "Fashion advice · Claude"
-                : "Writing tools unavailable"}
+              {available ? "Fashion advice · Claude" : "Assistant offline"}
             </Badge>
             <Button
               type="button"
@@ -293,9 +291,16 @@ export function StudioAssistant({
             </p>
           )}
           <p className="assistant-reservation">
-            Each question is independent. $0.03 reserved per request.
-            <br />
-            Review advice before production.
+            {available ? (
+              <>
+                Each question is a fresh conversation. $0.03 is set aside per
+                answer.
+                <br />
+                Review advice before production.
+              </>
+            ) : (
+              "Fashion advice isn’t available right now. You can still organize references and edit your tech packs."
+            )}
           </p>
         </div>
       </DialogContent>
