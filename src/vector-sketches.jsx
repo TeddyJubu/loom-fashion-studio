@@ -68,8 +68,7 @@ export function VectorSketchPanel({
       if (back) {
         setBackId(asset.id);
         setSourceViews("front");
-      }
-      else setSourceId(asset.id);
+      } else setSourceId(asset.id);
     });
   }
   async function convert() {

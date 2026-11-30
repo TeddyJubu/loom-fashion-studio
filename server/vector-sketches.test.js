@@ -63,7 +63,11 @@ function garment() {
 }
 
 test("a separate back photo unambiguously identifies the first photo as front", () => {
-  const prompt = vectorPrompt({ backAssetId: "back", sourceViews: "front-back", notes: "" });
+  const prompt = vectorPrompt({
+    backAssetId: "back",
+    sourceViews: "front-back",
+    notes: "",
+  });
   assert.match(prompt, /primary photo shows FRONT\./);
   assert.match(prompt, /second photo provides the BACK/);
   assert.doesNotMatch(prompt, /primary photo shows FRONT AND BACK/);
@@ -95,9 +99,15 @@ test("vector exports contain editable geometry, escaped labels and explicitly in
 
 test("model geometry rejects executable payloads, oversized coordinates and missing views", () => {
   for (const change of [
-    (d) => { d.views[0].paths[0].d = "M0 0LZ"; },
-    (d) => { d.views[0].paths[0].d = "M0 0C1 2 3Z"; },
-    (d) => { d.views[0].paths[0].d = "M0 0A5 5 0 3 0 20 20Z"; },
+    (d) => {
+      d.views[0].paths[0].d = "M0 0LZ";
+    },
+    (d) => {
+      d.views[0].paths[0].d = "M0 0C1 2 3Z";
+    },
+    (d) => {
+      d.views[0].paths[0].d = "M0 0A5 5 0 3 0 20 20Z";
+    },
     (d) => {
       d.views[0].paths[0].d = 'M0 0"/><script>alert(1)</script>';
     },

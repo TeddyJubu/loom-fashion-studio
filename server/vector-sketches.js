@@ -8,7 +8,10 @@ import { parseModelJSON } from "./tech-packs.js";
 
 const text = (max) => z.string().trim().min(1).max(max);
 function validPath(d) {
-  const tokens = d.match(/[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g) || [];
+  const tokens =
+    d.match(
+      /[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g,
+    ) || [];
   if (tokens.join("") !== d.replace(/[\s,]/g, "")) return false;
   const arity = { m: 2, l: 2, h: 1, v: 1, c: 6, s: 4, q: 4, t: 2, a: 7, z: 0 };
   let i = 0;
@@ -16,13 +19,25 @@ function validPath(d) {
     const command = tokens[i++].toLowerCase();
     if (!(command in arity)) return false;
     const args = [];
-    while (i < tokens.length && !/^[a-z]$/i.test(tokens[i])) args.push(Number(tokens[i++]));
-    if (args.some((n) => !Number.isFinite(n) || Math.abs(n) > 4000)) return false;
+    while (i < tokens.length && !/^[a-z]$/i.test(tokens[i]))
+      args.push(Number(tokens[i++]));
+    if (args.some((n) => !Number.isFinite(n) || Math.abs(n) > 4000))
+      return false;
     const size = arity[command];
-    if (size === 0 ? args.length !== 0 : !args.length || args.length % size !== 0) return false;
-    if (command === "a") for (let n = 0; n < args.length; n += 7) {
-      if (args[n] < 0 || args[n + 1] < 0 || ![0, 1].includes(args[n + 3]) || ![0, 1].includes(args[n + 4])) return false;
-    }
+    if (
+      size === 0 ? args.length !== 0 : !args.length || args.length % size !== 0
+    )
+      return false;
+    if (command === "a")
+      for (let n = 0; n < args.length; n += 7) {
+        if (
+          args[n] < 0 ||
+          args[n + 1] < 0 ||
+          ![0, 1].includes(args[n + 3]) ||
+          ![0, 1].includes(args[n + 4])
+        )
+          return false;
+      }
   }
   return tokens.length > 0;
 }
@@ -228,12 +243,9 @@ export function installVectorSketches(
       ...(body.backAssetId ? [source(body.backAssetId)] : []),
     ];
     if (sources[0].id === sources[1]?.id)
-      return res
-        .status(400)
-        .json({
-          error:
-            "Choose a different back photo or use the combined-view option.",
-        });
+      return res.status(400).json({
+        error: "Choose a different back photo or use the combined-view option.",
+      });
     // Validate and read owned local inputs before reserving a provider call.
     const images = await Promise.all(sources.map(imageBlock));
     const id = randomUUID(),
