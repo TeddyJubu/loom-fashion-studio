@@ -360,3 +360,15 @@
   height: 100dvh;
   max-height: 100dvh;
 }
+@media print {
+  .studio-modal-content.tp-document {
+    position: static !important;
+    inset: auto !important;
+    transform: none !important;
+    width: 100% !important;
+    height: auto !important;
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+}
