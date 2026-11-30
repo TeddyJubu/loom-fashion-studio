@@ -372,6 +372,12 @@ main {
   color: var(--text-muted);
   margin: 10px 2px 0;
 }
+.attachment-note {
+  font-size: 11px;
+  line-height: 1.7;
+  margin-top: 10px;
+  color: var(--text-muted);
+}
 .home-reference {
   border: 1px solid var(--border);
   border-radius: 10px;

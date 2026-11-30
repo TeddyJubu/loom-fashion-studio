@@ -78,7 +78,7 @@ Object.assign(dom.window, {
 });
 
 const { createAgent } = await import("@ui-sdk/react/agent");
-const { StudioModes } = await import("./studio-elements");
+const { StudioModes, DesignBrief } = await import("./studio-elements");
 const { Button } = await import("./components/ui/button");
 const { Input } = await import("@ui-sdk/react/input");
 let approved = false;
@@ -93,6 +93,45 @@ async function actAsAgent(steps: Parameters<typeof agent.act>[0]["steps"]) {
   }
 }
 const Icon = () => <svg aria-hidden="true" />;
+
+test("pasted images cannot silently become unused brief attachments", async () => {
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  let submitted = false;
+  try {
+    await act(async () =>
+      root.render(
+        <DesignBrief
+          value="Summer jacket"
+          onChange={() => {}}
+          onContinue={() => {
+            submitted = true;
+          }}
+          onAttach={() => {}}
+          onTour={() => {}}
+          hasReference={false}
+        />,
+      ),
+    );
+    const event = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "clipboardData", {
+      value: { items: [{ kind: "file" }] },
+    });
+    await act(async () =>
+      container.querySelector("textarea")!.dispatchEvent(event),
+    );
+    assert.equal(event.defaultPrevented, true);
+    assert.match(
+      container.querySelector('[role="status"]')?.textContent || "",
+      /Use Add reference/,
+    );
+    assert.equal(submitted, false);
+    assert.equal(container.querySelector("textarea")?.value, "Summer jacket");
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+  }
+});
 
 test("UI SDK modes keep keyboard selection, app state and agent choices in sync", async () => {
   const container = document.body.appendChild(document.createElement("div"));

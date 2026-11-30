@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode } from "react";
+import { useState, type ComponentType, type ReactNode } from "react";
 import { ArrowRight, Paperclip, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -62,6 +62,9 @@ export function DesignBrief({
   hasReference: boolean;
   onTour: () => void;
 }) {
+  const [attachmentError, setAttachmentError] = useState("");
+  const attachmentHint =
+    "Images are not attached here. Use Add reference to select or upload a reference image.";
   return (
     <div className="design-brief ai-surface">
       <div className="brief-heading">
@@ -74,13 +77,27 @@ export function DesignBrief({
           <ArrowRight size={14} />
         </Button>
       </div>
-      <PromptInput onSubmit={() => onContinue()}>
+      <PromptInput
+        onSubmit={() => onContinue()}
+        maxFiles={0}
+        onError={() => setAttachmentError(attachmentHint)}
+      >
         <PromptInputBody>
           <PromptInputTextarea
             aria-label="Home design brief"
             value={value}
             onChange={(event) => onChange(event.target.value)}
             maxLength={2500}
+            onPaste={(event) => {
+              if (
+                Array.from(event.clipboardData.items).some(
+                  (item) => item.kind === "file",
+                )
+              ) {
+                event.preventDefault();
+                setAttachmentError(attachmentHint);
+              }
+            }}
             placeholder="A silhouette, a texture, a whole new collection. Start with an idea…"
             className="min-h-28 p-5 text-base"
           />
@@ -101,6 +118,11 @@ export function DesignBrief({
           </Button>
         </PromptInputFooter>
       </PromptInput>
+      {attachmentError && (
+        <p role="status" className="attachment-note">
+          {attachmentError}
+        </p>
+      )}
       <div className="brief-footnote">
         <span>Your brief stays saved in this browser.</span>
         <span>{value.length.toLocaleString()} / 2,500</span>

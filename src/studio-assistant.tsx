@@ -92,6 +92,9 @@ export function StudioAssistant({
   onSettled,
 }: Props) {
   const [input, setInput] = useState("");
+  const [attachmentError, setAttachmentError] = useState("");
+  const attachmentHint =
+    "Ask Bloom accepts text only. To use a garment image, add it as a reference in Design studio.";
   const transport = useMemo(() => createBloomTransport(api), [api]);
   const { messages, sendMessage, setMessages, status, error, clearError } =
     useChat({
@@ -241,6 +244,8 @@ export function StudioAssistant({
         </Conversation>
         <div className="assistant-composer">
           <PromptInput
+            maxFiles={0}
+            onError={() => setAttachmentError(attachmentHint)}
             onSubmit={async () => {
               const text = input.trim();
               if (blocked || text.length < 3) return;
@@ -255,6 +260,16 @@ export function StudioAssistant({
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
                 maxLength={3000}
+                onPaste={(event) => {
+                  if (
+                    Array.from(event.clipboardData.items).some(
+                      (item) => item.kind === "file",
+                    )
+                  ) {
+                    event.preventDefault();
+                    setAttachmentError(attachmentHint);
+                  }
+                }}
                 disabled={!available}
                 className="min-h-20 px-4 pt-4"
               />
@@ -271,6 +286,11 @@ export function StudioAssistant({
               />
             </PromptInputFooter>
           </PromptInput>
+          {attachmentError && (
+            <p role="status" className="attachment-note">
+              {attachmentError}
+            </p>
+          )}
           <p className="assistant-reservation">
             Each question is independent. $0.03 reserved per request.
             <br />
