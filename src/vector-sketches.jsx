@@ -234,7 +234,7 @@ export function VectorSketchPanel({
               ? "Not enough AI allowance for this conversion. Ask the studio owner."
               : mismatch
                 ? "Choose a different back photo or clear it to use the combined-view photo."
-                : "One Claude vision call; no fal image generation. No automatic paid retries. AI redraws can miss details—check against the photograph."}
+                : "Uses Anthropic only. No automatic retries. AI redraws can miss details—check against your photograph."}
         </p>
       </section>
       <Artifact

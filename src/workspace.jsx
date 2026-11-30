@@ -1502,7 +1502,7 @@ export function AccountSettings({ account, state, api, onRefresh, onAccount }) {
           </Card>
         </>
       )}
-      <Card className="panel gap-0 p-6">
+      <Card className="panel connected-tools gap-0 p-6">
         <h2>Connected tools</h2>
         <div className="list-row">
           <span>Images · MAI 2.7 Flash & Edit</span>
@@ -1615,10 +1615,10 @@ export function PlansPage({ state, api }) {
           remaining
         </p>
         <p>
-          {money(state.budget.reserved)} reserved of the owner's{" "}
-          {money(state.budget.limit)} combined allowance across all studios,
-          subject to each provider's separate limit. This is not a wallet,
-          purchased credits or a provider invoice.
+          {money(state.budget.reserved)} set aside from the owner's{" "}
+          {money(state.budget.limit)} total AI test allowance, shared across
+          every workspace. Each AI service has its own limit. These amounts are
+          not purchased credits or a final bill.
         </p>
         <p>
           No automatic retries. Failed or uncertain calls retain their
@@ -1640,7 +1640,7 @@ export function PlansPage({ state, api }) {
               </div>
             ))
           ) : (
-            <p>No provider reservations for this studio.</p>
+            <p>No amounts have been set aside for AI work in this workspace.</p>
           )}
         </StudioDisclosure>
       </Card>
@@ -1702,7 +1702,7 @@ const GUIDES = [
     "Edit without losing your source",
     [
       "Open an image and choose a reference or annotation action.",
-      "For scene changes, keep Protect garment on to preserve opaque subject pixels.",
+      "For a new background, keep Protect garment on to keep your original subject, pose and framing. Check the cutout edges and shadows.",
       "Use Versions to compare; generative edits can still change details.",
     ],
   ],

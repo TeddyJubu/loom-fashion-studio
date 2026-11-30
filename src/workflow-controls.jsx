@@ -232,7 +232,7 @@ const TOUR = [
   ],
   [
     "Refine without losing your trail",
-    "Open a result to annotate, place graphics or text, use it as another reference and compare revisions. Local composition does not call an AI provider.",
+    "Open a result to annotate, place graphics or text, use it as another reference and compare revisions. Placing graphics and text does not use your AI allowance.",
   ],
   [
     "Build a scene or explore angles",

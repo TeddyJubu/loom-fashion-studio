@@ -219,6 +219,20 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+.connected-tools .list-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+.connected-tools .list-row strong {
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .connected-tools .list-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .plan-card {
   display: flex;
   flex-direction: column;
