@@ -231,7 +231,7 @@ export function VectorSketchPanel({
           {!providers.claude
             ? "Photo conversion isn’t available right now. You can still download your saved vector sketches."
             : overBudget
-              ? "Not enough API allowance for this conversion. Ask the studio owner."
+              ? "Not enough AI allowance for this conversion. Ask the studio owner."
               : mismatch
                 ? "Choose a different back photo or clear it to use the combined-view photo."
                 : "One Claude vision call; no fal image generation. No automatic paid retries. AI redraws can miss details—check against the photograph."}

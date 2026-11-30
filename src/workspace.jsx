@@ -1282,23 +1282,11 @@ export function AccountSettings({ account, state, api, onRefresh, onAccount }) {
         </label>
         <div className="logo-control">
           {logo && <img src={logo.url} alt="Brand logo" />}
-          <label>
-            Brand logo
-            <StudioSelect
-              label="Brand logo"
-              value={form.logoAssetId || ""}
-              onValueChange={(nextValue) =>
-                edit("logoAssetId", nextValue || null)
-              }
-            >
-              <option value="">No logo</option>
-              {state.assets.map((a) => (
-                <option key={a.id} value={a.id} data-preview={a.url}>
-                  {a.title}
-                </option>
-              ))}
-            </StudioSelect>
-          </label>
+          <div className="logo-description">
+            <strong>Brand logo</strong>
+            <p>{logo ? logo.title : "No logo selected."}</p>
+            <small>Upload your logo as a PNG, JPEG or WebP under 8 MB.</small>
+          </div>
           <input
             ref={logoInput}
             type="file"
@@ -1338,8 +1326,18 @@ export function AccountSettings({ account, state, api, onRefresh, onAccount }) {
             disabled={task.busy}
             onClick={() => logoInput.current.click()}
           >
-            Upload logo image
+            {logo ? "Replace logo" : "Upload logo"}
           </StudioButton>
+          {form.logoAssetId && (
+            <StudioButton
+              className="text-button"
+              type="button"
+              disabled={task.busy}
+              onClick={() => edit("logoAssetId", null)}
+            >
+              Remove logo
+            </StudioButton>
+          )}
         </div>
         <StudioButton type="submit" className="primary" disabled={task.busy}>
           Save profile
@@ -1677,7 +1675,7 @@ export function PlansPage({ state, api }) {
                     type: "topup",
                     subject: "Top-up interest",
                     message:
-                      "Please share information about future additional API allowance. No purchase or budget change is authorized.",
+                      "Please share information about future additional AI allowance. No purchase or budget change is authorized.",
                   }),
                 "Interest saved locally. No credits added, payment taken or budget changed.",
               )
@@ -1930,8 +1928,9 @@ export function MorePage({ state, api, onRefresh, onNavigate }) {
             <p>
               Prompts and selected images are sent to fal.ai or Anthropic only
               when you explicitly request their features. Those providers have
-              their own terms and retention. API keys remain server-side. This
-              preview does not load analytics or advertising trackers.
+              their own terms and retention. Connection keys are never sent to
+              your browser. This preview does not load analytics or advertising
+              trackers.
             </p>
             <p>
               A necessary HTTP-only session cookie keeps you signed in for up to
@@ -2015,9 +2014,10 @@ export function MorePage({ state, api, onRefresh, onNavigate }) {
           </p>
           <p>
             Plan selections express preferences only. No subscription, credit
-            purchase, payment method or tax invoice is created. API reservations
-            enforce the owner's shared testing allowance and are not a customer
-            bill. Access depends on the hosting session being available.
+            purchase, payment method or tax invoice is created. Amounts set
+            aside for AI work enforce the owner's shared testing allowance and
+            are not a customer bill. Access depends on the hosting session being
+            available.
           </p>
           <p>
             For questions, use Contact & feedback above. Review these preview

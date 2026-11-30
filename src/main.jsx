@@ -1432,7 +1432,7 @@ function App({ account, initialState }) {
                         </StudioSelect>
                       </label>
                       <label>
-                        Engine
+                        Image model
                         <div className="static-field">
                           {protectGarment
                             ? "MAI 2.7 Edit · protected"
@@ -1511,8 +1511,8 @@ function App({ account, initialState }) {
                           ? "Your reference guides the image. Fine details can change."
                           : `Prompt-only generation · ${resolution} output.`}
                       <br />
-                      Reservations are conservative ceilings, not provider
-                      invoices.
+                      The amount shown is set aside before starting. Actual AI
+                      charges can be lower.
                     </small>
                   </section>
                   <section className="output-panel">
@@ -1598,12 +1598,13 @@ function App({ account, initialState }) {
                     <p>Use an image as your starting point.</p>
                     {state.assets.length ? (
                       <div className="shelf-grid">
-                        {state.assets.slice(0, 16).map((a) => (
+                        {state.assets.slice(0, 16).map((a, index) => (
                           <StudioButton
                             key={a.id}
                             className={reference?.id === a.id ? "selected" : ""}
+                            aria-label={`Use ${a.title} (shelf image ${index + 1})`}
                             onClick={() => setReference(a)}
-                            title={a.title}
+                            title={`${a.title} (shelf image ${index + 1})`}
                           >
                             <img src={a.url} alt={a.title} />
                             {reference?.id === a.id && (
@@ -1742,25 +1743,22 @@ function App({ account, initialState }) {
                   <h1>Creative freedom. A clear limit.</h1>
                   <p>
                     No subscriptions, credit packs or checkout. Your connected
-                    APIs power this workspace.
+                    AI tools power this workspace.
                   </p>
                 </div>
               </div>
               <div className="usage-grid">
                 <Card className="panel gap-0 p-6">
-                  <span className="eyebrow">WORKSPACE API CAP</span>
+                  <span className="eyebrow">AI ALLOWANCE</span>
                   <h2 className="big-number">{money(state.budget.limit)}</h2>
-                  <p>
-                    Hard reservation limit. Increased only with owner
-                    permission.
-                  </p>
+                  <p>Only the owner can raise this limit.</p>
                 </Card>
                 <Card className="panel gap-0 p-6">
                   <span className="eyebrow">RESERVED SO FAR</span>
                   <h2 className="big-number">{money(state.budget.reserved)}</h2>
                   <p>
-                    Conservative ceilings, including failed or uncertain
-                    requests.
+                    Amounts set aside for AI work, including failed or
+                    incomplete requests.
                   </p>
                 </Card>
                 <Card className="panel gap-0 p-6">
@@ -1770,23 +1768,23 @@ function App({ account, initialState }) {
                       Math.max(0, state.budget.limit - state.budget.reserved),
                     )}
                   </h2>
-                  <p>Remaining allowance for all connected API features.</p>
+                  <p>Remaining allowance for all connected AI tools.</p>
                 </Card>
               </div>
               <ProviderBudgets budget={state.budget} />
               <Card className="panel gap-0 p-6">
-                <h2>How reservations work</h2>
+                <h2>How amounts are set aside</h2>
                 <p>
-                  Before every paid request, Bloom reserves a conservative
-                  amount in a persistent, atomic ledger. No automatic retries.
-                  If the request fails or the server restarts, the reservation
-                  remains to avoid accidental overspending.
+                  Before each paid request, Bloom sets aside an estimated
+                  maximum charge to protect your spending limit. This amount
+                  stays set aside if the request fails or the server restarts.
+                  Failed requests are never retried automatically.
                 </p>
                 <table>
                   <thead>
                     <tr>
                       <th>Workflow</th>
-                      <th>Reservation ceiling</th>
+                      <th>Amount set aside</th>
                     </tr>
                   </thead>
                   <tbody>

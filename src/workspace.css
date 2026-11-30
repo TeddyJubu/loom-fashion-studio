@@ -209,11 +209,15 @@
   border: 1px solid var(--border);
   border-radius: 8px;
 }
-.logo-control > label {
+.logo-control > .logo-description {
   flex: 1;
   min-width: 180px;
   display: grid;
   gap: 8px;
+}
+.logo-description p {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 .plan-card {
   display: flex;
