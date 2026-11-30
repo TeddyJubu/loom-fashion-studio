@@ -94,6 +94,49 @@ async function actAsAgent(steps: Parameters<typeof agent.act>[0]["steps"]) {
 }
 const Icon = () => <svg aria-hidden="true" />;
 
+test("an assistant chunk failure preserves unsaved studio inputs and offers retry", async () => {
+  const { StudioAssistantHost } = await import("./assistant-loader");
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container, { onCaughtError() {} });
+  let attempts = 0;
+  const load = async () => {
+    if (++attempts === 1) throw new Error("Offline chunk");
+    return { StudioAssistant: () => <p>Assistant ready</p> };
+  };
+  try {
+    await act(async () =>
+      root.render(
+        <>
+          <input
+            aria-label="Unsaved studio title"
+            defaultValue="Keep my jacket notes"
+          />
+          <StudioAssistantHost open onOpenChange={() => {}} load={load} />
+        </>,
+      ),
+    );
+    assert.equal(
+      container.querySelector("input")?.value,
+      "Keep my jacket notes",
+    );
+    assert.match(container.textContent || "", /assistant could not load/);
+    const retry = [...container.querySelectorAll("button")].find(
+      (button) => button.textContent === "Try again",
+    );
+    assert.ok(retry);
+    await act(async () => retry.click());
+    assert.match(container.textContent || "", /Assistant ready/);
+    assert.equal(attempts, 2);
+    assert.equal(
+      container.querySelector("input")?.value,
+      "Keep my jacket notes",
+    );
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+  }
+});
+
 test("pasted images cannot silently become unused brief attachments", async () => {
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);

@@ -56,11 +56,7 @@ import { VectorSketchPanel } from "./vector-sketches.jsx";
 import { ProviderBudgets } from "./provider-budgets.jsx";
 import { TechPackBuilder, TechPackDocument } from "./techpacks.jsx";
 import { studioStorage, setStorageScope, getStorageScope } from "./storage.js";
-const StudioAssistant = React.lazy(() =>
-  import("./studio-assistant").then((module) => ({
-    default: module.StudioAssistant,
-  })),
-);
+import { StudioAssistantHost } from "./assistant-loader";
 import {
   LibraryPage,
   WorkspaceGallery,
@@ -1952,29 +1948,19 @@ function App({ account, initialState }) {
           </StudioButton>
         </div>
       )}
-      <React.Suspense
-        fallback={
-          <div className="toast" role="status">
-            Opening your studio partner…
-          </div>
-        }
-      >
-        {assistantMounted && (
-          <StudioAssistant
-            open={assistant}
-            onOpenChange={setAssistant}
-            api={api}
-            available={!!state.providers.claude}
-            busy={busy}
-            setBusy={setBusy}
-            onSettled={() =>
-              refresh().catch((e) =>
-                setNotice({ error: true, text: e.message }),
-              )
-            }
-          />
-        )}
-      </React.Suspense>
+      {assistantMounted && (
+        <StudioAssistantHost
+          open={assistant}
+          onOpenChange={setAssistant}
+          api={api}
+          available={!!state.providers.claude}
+          busy={busy}
+          setBusy={setBusy}
+          onSettled={() =>
+            refresh().catch((e) => setNotice({ error: true, text: e.message }))
+          }
+        />
+      )}
       {showHistory && (
         <div className="modal-backdrop" onClick={() => setShowHistory(false)}>
           <section
