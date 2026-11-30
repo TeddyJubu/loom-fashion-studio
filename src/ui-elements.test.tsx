@@ -122,7 +122,7 @@ test("an assistant chunk failure preserves edits and gives safe reload guidance"
       "Keep my jacket notes",
     );
     assert.match(container.textContent || "", /assistant could not load/);
-    assert.match(container.textContent || "", /Save your edits, then refresh/);
+    assert.match(container.textContent || "", /Save or copy any unsaved work/);
     const dismiss = [...container.querySelectorAll("button")].find(
       (button) => button.textContent === "Dismiss",
     );
