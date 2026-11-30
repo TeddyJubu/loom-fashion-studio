@@ -945,6 +945,21 @@ function App({ account, initialState }) {
           </div>
           <div className="topbar-actions">
             <StudioButton
+              className="assistant-launcher"
+              id="bloom-assistant-launcher"
+              aria-label="Ask Bloom"
+              title="Ask Bloom"
+              aria-haspopup="dialog"
+              aria-expanded={assistant}
+              onClick={() => {
+                setAssistantMounted(true);
+                setAssistant(!assistant);
+              }}
+            >
+              <Sparkles size={17} />
+              <span>Ask Bloom</span>
+            </StudioButton>
+            <StudioButton
               className="text-button"
               onClick={() => setTutorial(true)}
             >
@@ -1901,19 +1916,6 @@ function App({ account, initialState }) {
           )}
         </main>
       </div>
-      <StudioButton
-        className="assistant-launcher"
-        id="bloom-assistant-launcher"
-        aria-haspopup="dialog"
-        aria-expanded={assistant}
-        onClick={() => {
-          setAssistantMounted(true);
-          setAssistant(!assistant);
-        }}
-      >
-        <Sparkles size={17} />
-        <span>Ask Bloom</span>
-      </StudioButton>
       {notice && (
         <div className={"toast " + (notice.error ? "error" : "")} role="status">
           {notice.error ? <CircleHelp size={18} /> : <Check size={18} />}

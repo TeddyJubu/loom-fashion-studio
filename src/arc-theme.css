@@ -154,7 +154,25 @@ select:focus {
   font-size: 11px;
 }
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  gap: 16px;
   height: 64px;
+}
+.topbar > div:first-child,
+.breadcrumb,
+.breadcrumb strong {
+  min-width: 0;
+}
+.breadcrumb strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.topbar-actions,
+.mobile-menu {
+  flex-shrink: 0;
 }
 main {
   padding-top: 40px;
@@ -367,10 +385,15 @@ select,
   border-bottom-color: transparent;
 }
 .assistant-launcher {
+  position: static;
+  min-width: 40px;
+  height: 40px;
+  padding: 8px 12px;
+  border-radius: 8px;
   background: var(--primary-action);
   color: var(--primary-action-fg);
   border-color: var(--control-border);
-  box-shadow: var(--shadow);
+  box-shadow: none;
 }
 .navigation-backdrop,
 .studio-dialog-backdrop,
@@ -402,6 +425,12 @@ select,
     --page-gutter: 28px;
   }
 }
+@media (max-width: 1100px) {
+  .topbar .provider-status,
+  .topbar .text-button {
+    display: none;
+  }
+}
 @media (max-width: 900px) {
   :root {
     --page-gutter: 22px;
@@ -417,10 +446,17 @@ select,
   .hero h2 {
     font-size: 36px;
   }
-  .hero-copy > small {
-    display: flex;
-    max-width: calc(100% - 128px);
-    white-space: normal;
+  .topbar-actions {
+    gap: 8px;
+  }
+  .assistant-launcher {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    flex-shrink: 0;
+  }
+  .assistant-launcher > span {
+    display: none;
   }
   .page-intro h1 {
     font-size: 32px;
