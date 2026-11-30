@@ -67,7 +67,6 @@ export function VectorSketchPanel({
       await refresh();
       if (back) {
         setBackId(asset.id);
-        setSourceViews("front");
       } else setSourceId(asset.id);
     });
   }
@@ -137,7 +136,7 @@ export function VectorSketchPanel({
         </label>
         <select
           id="vector-source-views"
-          value={sourceViews}
+          value={backId ? "front" : sourceViews}
           onChange={(e) => setSourceViews(e.target.value)}
           disabled={!!busy || !!backId}
         >
@@ -151,10 +150,7 @@ export function VectorSketchPanel({
         <select
           id="vector-back"
           value={backId}
-          onChange={(e) => {
-            setBackId(e.target.value);
-            if (e.target.value) setSourceViews("front");
-          }}
+          onChange={(e) => setBackId(e.target.value)}
           disabled={!!busy}
         >
           <option value="">No separate back photo</option>
