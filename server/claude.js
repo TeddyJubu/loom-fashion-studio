@@ -39,7 +39,13 @@ const failure = (message, status = 502) =>
 
 export function createClaudeRequester({ client, model, reserve }) {
   let busy = false;
-  return async function askClaude(content, maxTokens, reservation, schema) {
+  return async function askClaude(
+    content,
+    maxTokens,
+    reservation,
+    schema,
+    effort,
+  ) {
     if (!client) throw failure("Claude is not configured on the server.", 503);
     if (busy) throw failure("Claude is busy. Try again in a moment.", 429);
     busy = true;
@@ -49,9 +55,16 @@ export function createClaudeRequester({ client, model, reserve }) {
         : null;
       const input = {
         model,
-        thinking: { type: "disabled" },
+        thinking: { type: effort ? "adaptive" : "disabled" },
         messages: [{ role: "user", content }],
-        ...(format ? { output_config: { format } } : {}),
+        ...(format || effort
+          ? {
+              output_config: {
+                ...(format ? { format } : {}),
+                ...(effort ? { effort } : {}),
+              },
+            }
+          : {}),
       };
       const options = format
         ? { headers: { "anthropic-version": "2026-10-21" } }

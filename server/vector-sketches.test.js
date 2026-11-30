@@ -18,6 +18,8 @@ import {
   renderVectorSketch,
   vectorDocumentSchema,
   vectorPrompt,
+  generatedDocumentSchema,
+  applySourceGuides,
 } from "./vector-sketches.js";
 
 function garment() {
@@ -61,6 +63,50 @@ function garment() {
     notes: ["Confirm hidden construction with the maker."],
   };
 }
+
+test("plain source-guided garments need no invented internal details or callouts", () => {
+  const response = garment();
+  for (const view of response.views) {
+    view.paths = [];
+    view.callouts = [];
+    view.sourceGuide = "left";
+  }
+  assert.equal(generatedDocumentSchema.safeParse(response).success, true);
+  for (const view of response.views) {
+    delete view.sourceGuide;
+    view.paths.push({
+      label: "Source contour",
+      role: "panel",
+      d: "M50 50L350 50L350 300L50 300Z",
+      fill: "fabric",
+    });
+  }
+  assert.equal(vectorDocumentSchema.safeParse(response).success, true);
+  assert.match(renderVectorSketch(response, "technical"), /Source contour/);
+});
+
+test("combined-photo guide positions are independent of front/back view names", () => {
+  const response = garment();
+  response.views[0].sourceGuide = "right";
+  response.views[1].sourceGuide = "left";
+  const front = "M50 50L350 50L350 300L50 300Z";
+  const back = "M75 50L325 50L325 280L75 280Z";
+  const guides = [
+    { name: "left", d: back },
+    { name: "right", d: front },
+  ];
+  const { doc, sourceContourViews } = applySourceGuides(response, guides);
+  assert.equal(doc.views[0].paths[0].d, front);
+  assert.equal(doc.views[1].paths[0].d, back);
+  assert.deepEqual(sourceContourViews, ["front", "back"]);
+  assert.equal(
+    doc.views[0].paths[1].fill,
+    "fabric",
+    "An overlapping folded component keeps its occluding fill",
+  );
+  response.views[1].sourceGuide = "right";
+  assert.throws(() => applySourceGuides(response, guides), /view mapping/);
+});
 
 test("a separate back photo unambiguously identifies the first photo as front", () => {
   const prompt = vectorPrompt({
@@ -276,6 +322,9 @@ test("conversion saves a private vector pair, exports SVGs and reserves exactly 
   const result = await converted.json();
   assert.equal(result.assets.length, 2);
   assert.equal(calls, 1);
+  assert.equal(requests[0].thinking.type, "adaptive");
+  assert.equal(requests[0].output_config.effort, "high");
+  assert.equal(requests[0].max_tokens, 20000);
   assert.equal(counted, 1);
   assert.equal(
     requests[0].messages[0].content.filter((c) => c.type === "image").length,

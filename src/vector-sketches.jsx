@@ -98,6 +98,10 @@ export function VectorSketchPanel({
           black-and-white construction sketch. Both contain editable vector
           paths.
         </p>
+        <p className="muted">
+          For the closest outline match, use clear product photos on a plain
+          light background. Check all construction details against the original.
+        </p>
         <label htmlFor="vector-source">Source photo</label>
         <select
           id="vector-source"

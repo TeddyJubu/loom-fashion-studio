@@ -12,12 +12,14 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.71.2",
     "cookie": "1.0.2",
+    "d3-contour": "^4.0.2",
     "express": "^5.1.0",
     "fflate": "0.8.2",
     "lucide-react": "^0.468.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "sharp": "^0.35.5",
+    "simplify-js": "^1.2.4",
     "svg-path-parser": "1.1.0",
     "zod": "^4.6.7"
   },
