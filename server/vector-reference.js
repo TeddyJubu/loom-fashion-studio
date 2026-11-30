@@ -118,10 +118,29 @@ async function frame(block, region, name) {
     )
     .jpeg({ quality: 95 })
     .toBuffer();
+  const lowerRegion = { left: 0, top: 260, width: 400, height: 240 };
+  const lower = await sharp(highResolution)
+    .extract(
+      Object.fromEntries(
+        Object.entries(lowerRegion).map(([k, v]) => [k, v * 4]),
+      ),
+    )
+    .resize(1200, 720)
+    .jpeg({ quality: 95 })
+    .toBuffer();
   return {
     name,
     d,
     detailRegion,
+    lowerRegion,
+    lowerImage: {
+      type: "image",
+      source: {
+        type: "base64",
+        media_type: "image/jpeg",
+        data: lower.toString("base64"),
+      },
+    },
     detailImage: {
       type: "image",
       source: {
