@@ -152,7 +152,7 @@ export function LibraryPage({ api, onUse, onSaved }) {
           </StudioSelect>
         )}
       </div>
-      <div className="mode-tabs compact-tabs help-tabs">
+      <div className="mode-tabs compact-tabs">
         <StudioButton
           className={category === "all" ? "active" : ""}
           onClick={() => setCategory("all")}
@@ -1735,7 +1735,7 @@ export function MorePage({ state, api, onRefresh, onNavigate }) {
         title="Help & more"
         description="Guides, updates, feedback and your privacy choices."
       />
-      <div className="mode-tabs compact-tabs">
+      <div className="mode-tabs compact-tabs help-tabs">
         {[
           ["guides", "Guides"],
           ["updates", "What's new"],
