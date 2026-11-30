@@ -417,6 +417,11 @@ select,
   .hero h2 {
     font-size: 36px;
   }
+  .hero-copy > small {
+    display: flex;
+    max-width: calc(100% - 128px);
+    white-space: normal;
+  }
   .page-intro h1 {
     font-size: 32px;
   }
