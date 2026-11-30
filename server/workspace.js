@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { zipSync, strToU8 } from "fflate";
 import { z } from "zod";
@@ -12,6 +13,13 @@ const fail = (status, message) => {
 };
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const now = () => new Date().toISOString();
+const modelPhotoDir = fileURLToPath(
+  new URL("../assets/model-references/", import.meta.url),
+);
+const resourceInput = (item) =>
+  item.file
+    ? path.join(modelPhotoDir, item.file)
+    : Buffer.from(librarySvg(item));
 const ids = z
   .array(z.string().min(1).max(100))
   .min(1)
@@ -58,10 +66,20 @@ export function installWorkspace(app, { db, ledger, store, dataDir }) {
   });
   app.get("/api/library/:id/image", (req, res) => {
     res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
-    res.type("image/svg+xml").send(librarySvg(resource(req.params.id)));
+    const item = resource(req.params.id);
+    if (item.file)
+      return res
+        .type("image/jpeg")
+        .sendFile(path.join(modelPhotoDir, item.file));
+    res.type("image/svg+xml").send(librarySvg(item));
   });
   app.get("/api/library/:id/download", async (req, res) => {
     const item = resource(req.params.id);
+    if (item.file)
+      return res
+        .attachment(item.file)
+        .type("image/jpeg")
+        .sendFile(path.join(modelPhotoDir, item.file));
     if (item.category === "brushes") {
       const files = { "LICENSE.txt": strToU8(license) };
       for (let i = 0; i < 3; i++)
@@ -109,7 +127,7 @@ export function installWorkspace(app, { db, ledger, store, dataDir }) {
   app.post("/api/library/:id/use", async (req, res) => {
     const item = resource(req.params.id),
       id = randomUUID();
-    await sharp(Buffer.from(librarySvg(item)))
+    await sharp(resourceInput(item))
       .png()
       .toFile(path.join(dataDir, "media", `${id}.png`));
     res.status(201).json(
@@ -128,6 +146,14 @@ export function installWorkspace(app, { db, ledger, store, dataDir }) {
         url: `/media/${id}.png`,
         libraryId: item.id,
         license: item.license,
+        ...(item.sourceUrl
+          ? {
+              sourceUrl: item.sourceUrl,
+              photographer: item.photographer,
+              photographerUrl: item.photographerUrl,
+              licenseUrl: item.licenseUrl,
+            }
+          : {}),
         prompt: item.prompt,
         createdAt: now(),
       }),
@@ -185,6 +211,14 @@ export function installWorkspace(app, { db, ledger, store, dataDir }) {
         license:
           a.license ||
           "Check your source and provider terms before commercial use.",
+        ...(a.sourceUrl
+          ? {
+              sourceUrl: a.sourceUrl,
+              photographer: a.photographer,
+              photographerUrl: a.photographerUrl,
+              licenseUrl: a.licenseUrl,
+            }
+          : {}),
       });
     }
     files["manifest.json"] = strToU8(JSON.stringify(manifest, null, 2));

@@ -1,3 +1,5 @@
+import modelPhotos from "./assets/model-references/manifest.json" with { type: "json" };
+
 export const LIBRARY_CATEGORIES = {
   cad: "CAD",
   mockup: "Mockups",
@@ -26,22 +28,36 @@ const names = {
     "Tailor marking shapes",
   ],
 };
-export const LIBRARY = Object.entries(names).flatMap(([category, titles]) =>
-  titles.map((title, variant) => ({
-    id: `${category}-${variant + 1}`,
-    category,
-    title,
-    variant,
-    format: category === "brushes" ? "PNG shape-source ZIP" : "PNG / SVG",
-    license: "CC0 — original Bloom sample artwork",
-    description:
-      category === "brushes"
-        ? "Original monochrome shape sources. Import and configure manually in a brush editor; not a native .brushset."
-        : "Original vector illustration for creative reference, not a photograph or production CAD.",
-    prompt: `${title}, original fashion concept; develop the reference into a refined ${LIBRARY_CATEGORIES[category].toLowerCase()} design.`,
-    mode: ["brushes", "graphic"].includes(category) ? "graphic" : category,
-  })),
-);
+export const LIBRARY = Object.entries(names)
+  .flatMap(([category, titles]) =>
+    titles.map((title, variant) => ({
+      id: `${category}-${variant + 1}`,
+      category,
+      title,
+      variant,
+      format: category === "brushes" ? "PNG shape-source ZIP" : "PNG / SVG",
+      license: "CC0 — original Bloom sample artwork",
+      description:
+        category === "brushes"
+          ? "Original monochrome shape sources. Import and configure manually in a brush editor; not a native .brushset."
+          : "Original vector illustration for creative reference, not a photograph or production CAD.",
+      prompt: `${title}, original fashion concept; develop the reference into a refined ${LIBRARY_CATEGORIES[category].toLowerCase()} design.`,
+      mode: ["brushes", "graphic"].includes(category) ? "graphic" : category,
+    })),
+  )
+  .concat(
+    modelPhotos.map((photo) => ({
+      ...photo,
+      category: "avatar",
+      format: "JPEG photo",
+      description:
+        "Full-body model photo for garment mockups. Complete original framing, with a 2048px longest edge.",
+      prompt:
+        "Full-body fashion mockup. Use the avatar reference for the model's appearance and pose, with a clean studio background.",
+      mode: "mockup",
+      referenceRole: "avatar",
+    })),
+  );
 const colors = ["#b97858", "#4c6676", "#87977e"];
 export function librarySvg(item, shape = 0) {
   const v = item.variant,
