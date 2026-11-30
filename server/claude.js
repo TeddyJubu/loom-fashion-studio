@@ -39,13 +39,7 @@ const failure = (message, status = 502) =>
 
 export function createClaudeRequester({ client, model, reserve }) {
   let busy = false;
-  return async function askClaude(
-    content,
-    maxTokens,
-    reservation,
-    schema,
-    policy = {},
-  ) {
+  return async function askClaude(content, maxTokens, reservation, schema) {
     if (!client) throw failure("Claude is not configured on the server.", 503);
     if (busy) throw failure("Claude is busy. Try again in a moment.", 429);
     busy = true;
@@ -54,27 +48,14 @@ export function createClaudeRequester({ client, model, reserve }) {
         ? { type: "json_schema", schema: outputSchema(z.toJSONSchema(schema)) }
         : null;
       const input = {
-        model: policy.model || model,
-        thinking: { type: policy.effort ? "adaptive" : "disabled" },
+        model,
+        thinking: { type: "disabled" },
         messages: [{ role: "user", content }],
-        ...(format || policy.effort
-          ? {
-              output_config: {
-                ...(format ? { format } : {}),
-                ...(policy.effort ? { effort: policy.effort } : {}),
-              },
-            }
-          : {}),
+        ...(format ? { output_config: { format } } : {}),
       };
-      const options =
-        format || policy.timeout
-          ? {
-              ...(format
-                ? { headers: { "anthropic-version": "2026-10-21" } }
-                : {}),
-              ...(policy.timeout ? { timeout: policy.timeout } : {}),
-            }
-          : undefined;
+      const options = format
+        ? { headers: { "anthropic-version": "2026-10-21" } }
+        : undefined;
       const count = await client.messages.countTokens(input, options);
       if (count.input_tokens > 16000)
         throw failure(

@@ -27,7 +27,6 @@ Use environment variables or a secret manager; do not commit keys. For local dev
 - Campaign/Catalog support explicit Change outfit and Change avatar actions with validated role inputs; Catalog also has On model. Save uploaded/generated images as reusable avatar references. AI appearance and garment fidelity are best-effort, not identity locks. Protected background edits accept only one source, no swaps/on-model action.
 - Multi-view requires a garment reference and generates an explicit 2×2 angle sheet, saved as four independent frames for a drag/click/keyboard turntable. The original sheet remains available. Result links require workspace access; image issue notes are saved in Help for the workspace owner, not sent to a provider/helpdesk.
 - Claude Haiku 5.5 (`claude-haiku-5-5`) prompt refinement, fashion advice, and vision-assisted draft tech packs. See the tech-pack workflow below.
-- Claude Sonnet 5.5 (`claude-sonnet-5-5`) with adaptive reasoning for photo-to-vector construction geometry. The same $0.20 reservation covers at most 16k input and 14k total output/reasoning tokens ($0.172 at the [documented $2/$10 per million token rates](https://platform.claude.com/docs/en/about-claude/pricing)); no extra provider request or automatic retry is introduced.
 - Private account workspaces alongside the explicitly shared guest studio, brand profiles/logos, scoped device preferences, security/recovery, sharing, plans preview and help.
 
 ## Tech packs

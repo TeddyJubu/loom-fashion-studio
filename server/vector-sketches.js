@@ -330,10 +330,9 @@ export function installVectorSketches(
             g.image,
           ]),
         ],
-        14000,
+        10000,
         RESERVATIONS.vectorSketch,
         generatedDocumentSchema,
-        { model: MODELS.vector, effort: "high", timeout: 180000 },
       );
       const { doc, sourceContourViews } = applySourceGuides(
         parseModelJSON(answer, generatedDocumentSchema),
@@ -384,7 +383,7 @@ export function installVectorSketches(
           },
           referenceId: body.assetId,
           prompt: body.notes || "Photo-grounded editable vector redraw",
-          model: MODELS.vector,
+          model: MODELS.text,
           favorite: false,
           createdAt,
         });

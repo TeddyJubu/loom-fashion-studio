@@ -317,8 +317,6 @@ test("conversion saves a private vector pair, exports SVGs and reserves exactly 
   const result = await converted.json();
   assert.equal(result.assets.length, 2);
   assert.equal(calls, 1);
-  assert.equal(requests[0].model, "claude-sonnet-5-5");
-  assert.equal(requests[0].output_config.effort, "high");
   assert.equal(counted, 1);
   assert.equal(
     requests[0].messages[0].content.filter((c) => c.type === "image").length,
