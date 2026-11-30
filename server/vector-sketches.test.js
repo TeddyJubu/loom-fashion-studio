@@ -71,7 +71,8 @@ test("vector exports contain editable geometry, escaped labels and explicitly in
   assert.doesNotMatch(technical, /fill="#61818b"/);
   assert.match(colored, /BACK — INFERRED, CONFIRM/);
   assert.doesNotMatch(technical, /INFERRED, CONFIRM/);
-  assert.match(technical, /&lt;image href=/);
+  assert.match(technical, /&lt;image/);
+  assert.match(technical, /href=&quot;/);
   assert.match(colored, /&lt;script&gt;/);
   assert.doesNotMatch(
     colored + technical,
