@@ -1917,30 +1917,59 @@ export function MorePage({ state, api, onRefresh, onNavigate }) {
       )}
       {tab === "privacy" && (
         <>
-          <Card className="panel gap-0 p-6">
+          <Card className="panel privacy-copy p-6">
             <h2>Privacy in this preview</h2>
-            <p>
-              Private account records and media are scoped to your account. The
-              guest studio is intentionally shared among people with app access.
-              Signing up does not transfer or claim guest data. Share links
-              expose only chosen snapshots until expiry or revocation.
-            </p>
-            <p>
-              Prompts and selected images are sent to fal.ai or Anthropic only
-              when you explicitly request their features. Those providers have
-              their own terms and retention. Connection keys are never sent to
-              your browser. This preview does not load analytics or advertising
-              trackers.
-            </p>
-            <p>
-              A necessary HTTP-only session cookie keeps you signed in for up to
-              seven days. Your email is not verified and no recovery email is
-              sent; keep your offline recovery code. Account export/deletion is
-              in Settings. Deletion removes live private records and media;
-              underlying hosting backups and provider records are outside this
-              app's deletion controls. Spending totals remain without an active
-              account to preserve the cap.
-            </p>
+            <section>
+              <h3>Your account and the guest studio</h3>
+              <p>
+                Work saved in your account is private to you. The guest studio
+                is shared with everyone who can open this app. Creating an
+                account does not move guest work into it.
+              </p>
+            </section>
+            <section>
+              <h3>What happens when you share</h3>
+              <p>
+                Anyone with a share link can see the snapshot you chose, not
+                your whole workspace. Access ends when the link expires or you
+                turn it off.
+              </p>
+            </section>
+            <section>
+              <h3>When AI services see your work</h3>
+              <p>
+                Bloom sends your prompt and selected images to fal.ai or
+                Anthropic only when you ask to use their features. Each service
+                has its own rules for how long it keeps that information.
+                Connection keys stay on the server, not in your browser.
+              </p>
+            </section>
+            <section>
+              <h3>Signing in and recovering access</h3>
+              <p>
+                A small, necessary cookie keeps you signed in for up to seven
+                days. Bloom does not verify your email or send password-reset
+                emails. Keep your recovery code somewhere safe and offline.
+              </p>
+            </section>
+            <section>
+              <h3>Exporting or deleting your account</h3>
+              <p>
+                Open Settings to export your work or delete your account.
+                Deletion removes your private work and images from the running
+                app. Copies may remain in hosting backups or with AI services;
+                Bloom cannot delete those copies. Spending records stay so the
+                studio cannot exceed its AI allowance.
+              </p>
+            </section>
+            <section>
+              <h3>No advertising or analytics trackers</h3>
+              <p>
+                This preview does not load advertising or analytics trackers.
+                Fonts are served by Bloom, not requested from a font service
+                when you open the app.
+              </p>
+            </section>
           </Card>
           <Card className="panel gap-0 p-6">
             <h2>On this device</h2>

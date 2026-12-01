@@ -1,5 +1,5 @@
 @layer ui-sdk;
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700&family=Manrope:wght@400;500;600;650;700;750;800&display=swap");
+@import "./fonts.css";
 @layer theme, base, bloom, components, utilities;
 @import "tailwindcss";
 @import "./style.css" layer(bloom);
@@ -8,6 +8,7 @@
 @import "./techpacks.css" layer(bloom);
 @import "./redesign.css" layer(bloom);
 @import "./studio-controls.css" layer(bloom);
+@import "./arc-theme.css" layer(bloom);
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
@@ -29,9 +30,9 @@
   --color-destructive: #b33430;
   --color-border: var(--border);
   --color-input: var(--border);
-  --color-ring: var(--primary-action);
-  --radius-sm: 0.5rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 1rem;
-  --radius-xl: 1.25rem;
+  --color-ring: var(--focus-ring);
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 2rem;
 }

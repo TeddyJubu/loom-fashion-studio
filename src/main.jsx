@@ -924,7 +924,8 @@ function App({ account, initialState }) {
               <Menu size={20} />
             </StudioButton>
             <span className="breadcrumb">
-              Workspace <ChevronRight size={12} />
+              <span className="breadcrumb-root">Workspace</span>
+              <ChevronRight size={12} />
               <strong>
                 {page === "studio"
                   ? MODES[mode].name
@@ -945,10 +946,28 @@ function App({ account, initialState }) {
           </div>
           <div className="topbar-actions">
             <StudioButton
-              className="text-button"
+              className="assistant-launcher"
+              id="bloom-assistant-launcher"
+              aria-label="Ask Bloom"
+              title="Ask Bloom"
+              aria-haspopup="dialog"
+              aria-expanded={assistant}
+              onClick={() => {
+                setAssistantMounted(true);
+                setAssistant(!assistant);
+              }}
+            >
+              <Sparkles size={17} />
+              <span>Ask Bloom</span>
+            </StudioButton>
+            <StudioButton
+              className="text-button quick-start-trigger"
+              aria-label="Quick start"
+              title="Quick start"
               onClick={() => setTutorial(true)}
             >
-              Quick start
+              <CircleHelp size={17} />
+              <span>Quick start</span>
             </StudioButton>
             <span className="provider-status">
               <i /> {account ? "Private studio" : "Shared guest studio"}
@@ -980,7 +999,10 @@ function App({ account, initialState }) {
                   <h1>A new day. A new collection.</h1>
                   <p>A considered space for everything you’re imagining.</p>
                 </div>
-                <Badge variant="outline" className="edition">
+                <Badge
+                  variant="outline"
+                  className="edition hidden min-[1201px]:inline-flex"
+                >
                   THE STUDIO EDIT / 01
                 </Badge>
               </div>
@@ -1006,6 +1028,9 @@ function App({ account, initialState }) {
                       go("studio");
                     }}
                   >
+                    <span className="hero-cta-icon" aria-hidden="true">
+                      <Sparkles size={24} />
+                    </span>
                     Create a design <ArrowUpRight size={17} />
                   </StudioButton>
                   <small>
@@ -1898,19 +1923,6 @@ function App({ account, initialState }) {
           )}
         </main>
       </div>
-      <StudioButton
-        className="assistant-launcher"
-        id="bloom-assistant-launcher"
-        aria-haspopup="dialog"
-        aria-expanded={assistant}
-        onClick={() => {
-          setAssistantMounted(true);
-          setAssistant(!assistant);
-        }}
-      >
-        <Sparkles size={17} />
-        <span>Ask Bloom</span>
-      </StudioButton>
       {notice && (
         <div className={"toast " + (notice.error ? "error" : "")} role="status">
           {notice.error ? <CircleHelp size={18} /> : <Check size={18} />}
