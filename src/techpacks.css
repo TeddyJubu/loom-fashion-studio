@@ -1,17 +1,17 @@
 .tp-builder {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 24px;
+  gap: var(--space-lg);
   align-items: start;
-  margin-bottom: 36px;
+  margin-bottom: var(--space-xl);
 }
 .tp-builder .panel {
   min-width: 0;
-  padding: 26px;
+  padding: var(--space-lg);
 }
 .tp-builder h2 {
-  font-size: 19px;
-  margin-bottom: 12px;
+  font-size: var(--text-lead);
+  margin-bottom: var(--space-sm);
 }
 .tp-builder p,
 .tp-document p {
@@ -21,10 +21,10 @@
 .tp-document label {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  font-size: 12px;
+  gap: var(--space-xs);
+  font-size: var(--text-sm);
   font-weight: 500;
-  margin: 14px 0;
+  margin: var(--space-sm) 0;
   min-width: 0;
 }
 .tp-builder fieldset,
@@ -39,7 +39,7 @@
   margin: 0;
 }
 .tp-builder button.full {
-  margin-top: 12px;
+  margin-top: var(--space-sm);
 }
 .tp-builder input,
 .tp-builder textarea,
@@ -63,8 +63,8 @@
 .tp-images {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  margin: 20px 0;
+  gap: var(--space-sm);
+  margin: var(--space-md) 0;
 }
 .tp-sources figure,
 .tp-images figure {
@@ -78,23 +78,23 @@
   object-fit: contain;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: var(--radius);
 }
 .tp-sources figcaption,
 .tp-images figcaption {
-  font-size: 11px;
+  font-size: var(--text-xs);
   line-height: 1.6;
-  margin-top: 8px;
+  margin-top: var(--space-xs);
   overflow-wrap: anywhere;
 }
 .tp-inventory h3 {
-  margin-top: 22px;
+  margin-top: var(--space-lg);
 }
 .tp-item {
-  padding: 15px;
+  padding: var(--space-md);
   border: 1px solid var(--border);
-  border-radius: 6px;
-  margin: 14px 0;
+  border-radius: var(--radius);
+  margin: var(--space-sm) 0;
   background: var(--surface);
 }
 .tp-item .inline-actions {
@@ -108,15 +108,15 @@
 }
 .tp-document .modal-heading {
   position: sticky;
-  top: 0;
+  inset-block-start: 0;
   background: var(--surface);
   z-index: 2;
-  padding-bottom: 15px;
-  gap: 15px;
+  padding-bottom: var(--space-md);
+  gap: var(--space-md);
   flex-wrap: wrap;
 }
 .tp-document .modal-heading h2 {
-  font-size: 16px;
+  font-size: var(--text-md);
 }
 .tp-document .inline-actions {
   flex-wrap: wrap;
@@ -138,24 +138,24 @@
   color: var(--text);
 }
 .tp-inventory-editor {
-  margin: 20px 0;
+  margin: var(--space-md) 0;
 }
 .tp-visual-settings {
   background: var(--surface);
-  padding: 20px;
+  padding: var(--space-md);
   border: 1px solid var(--border);
-  border-radius: 6px;
-  margin: 25px 0;
+  border-radius: var(--radius);
+  margin: var(--space-lg) 0;
 }
 .tp-section > .tp-controls {
   white-space: normal;
   line-height: normal;
 }
 .tp-section .tp-controls {
-  margin-top: 18px;
+  margin-top: var(--space-md);
 }
 .tp-section .tp-controls .secondary {
-  margin-top: 10px;
+  margin-top: var(--space-xs);
 }
 .tp-section > .tp-images {
   white-space: normal;
@@ -172,7 +172,7 @@
   max-width: 100%;
   white-space: normal !important;
   border: 1px solid var(--border);
-  margin-bottom: 14px;
+  margin-bottom: var(--space-sm);
 }
 .tp-spec-table {
   width: 100%;
@@ -183,39 +183,39 @@
 .tp-spec-table th,
 .tp-spec-table td {
   border: 1px solid var(--border);
-  padding: 6px;
+  padding: var(--space-2xs);
   vertical-align: top;
 }
 .tp-spec-table th {
   background: var(--surface);
-  font-size: 11px;
+  font-size: var(--text-xs);
   min-width: 115px;
 }
 .tp-spec-table input {
-  font-size: 11px;
-  padding: 7px 5px;
+  font-size: var(--text-xs);
+  padding: var(--space-xs) var(--space-2xs);
 }
 .tp-spec-table th .text-button {
   display: block;
-  margin-top: 8px;
-  font-size: 10px;
+  margin-top: var(--space-xs);
+  font-size: var(--text-xs);
 }
 .tp-footer {
-  padding: 25px 35px !important;
+  padding: var(--space-lg) var(--space-xl) !important;
   border-top: 1px solid var(--border) !important;
   background: var(--surface);
 }
 .tp-advice {
-  padding: 18px;
+  padding: var(--space-md);
   background: var(--surface);
   border: 1px solid var(--border);
-  margin-top: 20px;
+  margin-top: var(--space-md);
 }
 .tp-advice p,
 .tp-notes {
   white-space: pre-wrap;
   line-height: 1.8;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .print-only {
   display: none;
@@ -230,24 +230,24 @@
 }
 @media (max-width: 600px) {
   .tp-builder .panel {
-    padding: 18px;
+    padding: var(--space-md);
   }
   .tp-document {
-    padding: 14px;
-    width: calc(100vw - 20px);
+    padding: var(--space-sm);
+    width: calc(100dvw - 20px);
   }
   .tp-document .print-pack {
-    padding: 10px;
+    padding: var(--space-xs);
   }
   .tp-document .modal-heading .inline-actions {
-    gap: 7px;
+    gap: var(--space-xs);
   }
   .tp-document .modal-heading button {
-    font-size: 10px;
-    padding: 9px;
+    font-size: var(--text-xs);
+    padding: var(--space-xs);
   }
   .tp-footer {
-    padding: 18px 10px !important;
+    padding: var(--space-md) var(--space-xs) !important;
   }
   .tp-sources img {
     height: 120px;
@@ -280,8 +280,8 @@
   }
   .tp-document .tp-sources img {
     height: 55mm;
-    background: white;
-    border-color: #ddd;
+    background: var(--surface);
+    border-color: var(--border);
   }
   .tp-document .tp-images img {
     max-height: 90mm;
@@ -297,11 +297,11 @@
   }
   .tp-document .tp-spec-table th,
   .tp-document .tp-spec-table td {
-    background: white;
+    background: var(--surface);
     min-width: 0;
-    padding: 5px;
-    font-size: 9px;
-    color: black;
+    padding: var(--space-2xs);
+    font-size: var(--text-xs);
+    color: var(--text);
     overflow-wrap: anywhere;
     white-space: pre-wrap;
   }
@@ -313,7 +313,7 @@
     break-inside: avoid;
   }
   .tp-document .tp-inventory-print p {
-    font-size: 11px;
+    font-size: var(--text-xs);
     line-height: 1.6;
   }
 }

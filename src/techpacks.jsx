@@ -88,7 +88,7 @@ function Inventory({
               aria-label={`Remove garment ${i + 1}`}
               onClick={() => onChange(garments.filter((_, j) => i !== j))}
             >
-              <X size={15} />
+              <X aria-hidden="true" size={15} />
             </StudioButton>
           </div>
           <label>
@@ -150,7 +150,7 @@ function Inventory({
           ])
         }
       >
-        <Plus size={15} /> Add garment
+        <Plus aria-hidden="true" size={15} /> Add garment
       </StudioButton>
     </div>
   );
@@ -253,7 +253,7 @@ export function TechPackBuilder({
           disabled={!!busy || draft.ids.length >= 4}
           onClick={onUpload}
         >
-          <Upload size={15} /> Upload a source
+          <Upload aria-hidden="true" size={15} /> Upload a source
         </StudioButton>
         <div className="tp-sources">
           {selected.map((a) => (
@@ -331,9 +331,9 @@ export function TechPackBuilder({
           }
         >
           {busy === "analysis" ? (
-            <LoaderCircle className="spin" size={15} />
+            <LoaderCircle aria-hidden="true" className="spin" size={15} />
           ) : (
-            <Sparkles size={15} />
+            <Sparkles aria-hidden="true" size={15} />
           )}{" "}
           Analyze garments ·{" "}
           {providers?.claude ? `reserve ${money(cost)}` : "unavailable"}
@@ -527,7 +527,7 @@ export function TechPackBuilder({
             )
           }
         >
-          <FileText size={16} />
+          <FileText aria-hidden="true" size={16} />
           {busy === "local" ? "Creating…" : "Start editable pack · free"}
         </StudioButton>
         {error && (
@@ -550,9 +550,9 @@ export function TechPackBuilder({
           }
         >
           {busy === "draft" ? (
-            <LoaderCircle className="spin" size={16} />
+            <LoaderCircle aria-hidden="true" className="spin" size={16} />
           ) : (
-            <Sparkles size={16} />
+            <Sparkles aria-hidden="true" size={16} />
           )}{" "}
           Draft with Claude ·{" "}
           {providers?.claude ? `reserve ${money(cost)}` : "unavailable"}
@@ -654,7 +654,7 @@ function SpecTable({ table, onChange, title }) {
                       })
                     }
                   >
-                    <X size={14} />
+                    <X aria-hidden="true" size={14} />
                   </StudioButton>
                 </td>
               </tr>
@@ -697,7 +697,7 @@ function SpecTable({ table, onChange, title }) {
             )
           }
         >
-          <Download size={14} /> CSV
+          <Download aria-hidden="true" size={14} /> CSV
         </StudioButton>
       </div>
     </>
@@ -852,7 +852,7 @@ export function TechPackDocument({
               })
             }
           >
-            <Save size={15} /> Save changes
+            <Save aria-hidden="true" size={15} /> Save changes
           </StudioButton>
           <StudioButton
             className="secondary"
@@ -864,10 +864,10 @@ export function TechPackDocument({
               )
             }
           >
-            <Download size={15} /> JSON
+            <Download aria-hidden="true" size={15} /> JSON
           </StudioButton>
           <StudioButton className="primary" onClick={() => window.print()}>
-            <FileText size={15} /> Print / PDF
+            <FileText aria-hidden="true" size={15} /> Print / PDF
           </StudioButton>
           <StudioButton
             className="icon-button"
@@ -881,7 +881,7 @@ export function TechPackDocument({
                 onClose();
             }}
           >
-            <X size={18} />
+            <X aria-hidden="true" size={18} />
           </StudioButton>
         </div>
       </div>
@@ -914,8 +914,8 @@ export function TechPackDocument({
       )}
       <fieldset disabled={!!busy} className="tp-fields">
         <div className="print-pack">
-          <p className="eyebrow">
-            BLOOM / {profile.brand} / PRODUCTION DRAFT /{" "}
+          <p className="document-meta">
+            Bloom / {profile.brand} / Production draft /{" "}
             {new Date(doc.createdAt).toLocaleDateString()}
           </p>
           <h1 className="print-only">{doc.title}</h1>
@@ -994,8 +994,8 @@ export function TechPackDocument({
           </div>
           <div className="print-only tp-notes">
             <p>
-              Fit: {doc.config?.fit || "TBD"} · Sample size:{" "}
-              {doc.config?.sampleSize || "TBD"} · Market:{" "}
+              Fit: {doc.config?.fit || "TBD"}, sample size:{" "}
+              {doc.config?.sampleSize || "TBD"}, market:{" "}
               {doc.config?.market || "TBD"}
             </p>
             <h3>Factory notes</h3>
@@ -1093,8 +1093,8 @@ export function TechPackDocument({
           </div>
           {doc.sections.map((s, i) => (
             <section className="pack-section tp-section" key={s.id}>
-              <p className="eyebrow">
-                SECTION {String(i + 1).padStart(2, "0")}
+              <p className="document-meta">
+                Section {String(i + 1).padStart(2, "0")}
                 {s.garmentId
                   ? ` · ${doc.garments.find((g) => g.id === s.garmentId)?.name || ""}`
                   : ""}
@@ -1285,7 +1285,7 @@ export function TechPackDocument({
                       })
                     }
                   >
-                    <Sparkles size={15} />
+                    <Sparkles aria-hidden="true" size={15} />
                     {pending(s.id)
                       ? "Illustration running…"
                       : `Generate ${s.title.toLowerCase()} · reserve ${money(cost)}`}
@@ -1330,7 +1330,7 @@ export function TechPackDocument({
               }))
             }
           >
-            <Plus size={15} /> Add section
+            <Plus aria-hidden="true" size={15} /> Add section
           </StudioButton>
         </div>
         {relatedJobs.slice(0, 4).map((j) => (
@@ -1389,7 +1389,7 @@ export function TechPackDocument({
             })
           }
         >
-          <Sparkles size={15} /> Ask Claude · reserve{" "}
+          <Sparkles aria-hidden="true" size={15} /> Ask Claude · reserve{" "}
           {money(RESERVATIONS.assistant)}
         </StudioButton>
         {advice && (

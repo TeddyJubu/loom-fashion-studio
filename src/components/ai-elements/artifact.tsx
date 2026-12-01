@@ -57,7 +57,7 @@ export const ArtifactClose = ({
     variant={variant}
     {...props}
   >
-    {children ?? <XIcon className="size-4" />}
+    {children ?? <XIcon aria-hidden="true" className="size-4" />}
     <span className="sr-only">Close</span>
   </Button>
 );
@@ -116,7 +116,7 @@ export const ArtifactAction = ({
       variant={variant}
       {...props}
     >
-      {Icon ? <Icon className="size-4" /> : children}
+      {Icon ? <Icon aria-hidden="true" className="size-4" /> : children}
       <span className="sr-only">{label || tooltip}</span>
     </Button>
   );

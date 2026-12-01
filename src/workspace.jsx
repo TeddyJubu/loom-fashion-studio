@@ -124,7 +124,7 @@ export function LibraryPage({ api, onUse, onSaved }) {
       </Intro>
       <div className="filter-bar workspace-filters">
         <label className="search-field">
-          <Search size={16} />
+          <Search aria-hidden="true" size={16} />
           <StudioInput
             aria-label="Search library"
             placeholder="Search the library"
@@ -194,6 +194,7 @@ export function LibraryPage({ api, onUse, onSaved }) {
                 }
               >
                 <Heart
+                  aria-hidden="true"
                   size={17}
                   fill={data.favorites.includes(i.id) ? "currentColor" : "none"}
                 />
@@ -250,7 +251,7 @@ export function LibraryPage({ api, onUse, onSaved }) {
                     })
                   }
                 >
-                  <Download size={15} />{" "}
+                  <Download aria-hidden="true" size={15} />{" "}
                   {data.owned.includes(i.id) ? "Download again" : "Get free"}
                 </StudioButton>
               </div>
@@ -260,7 +261,7 @@ export function LibraryPage({ api, onUse, onSaved }) {
       </div>
       {!items.length && !task.busy && (
         <div className="empty-state">
-          <BookOpen />
+          <BookOpen aria-hidden="true" />
           <h2>No matching resources.</h2>
           <p>Try another search or shelf.</p>
           <StudioButton
@@ -301,7 +302,7 @@ export function ShareDialog({ target, api, onClose, onRefresh }) {
           aria-label="Close share dialog"
           onClick={onClose}
         >
-          <X />
+          <X aria-hidden="true" />
         </StudioButton>
       </div>
       <p>
@@ -343,7 +344,11 @@ export function ShareDialog({ target, api, onClose, onRefresh }) {
             })
           }
         >
-          {task.busy ? <LoaderCircle className="spin" /> : <Share2 size={16} />}{" "}
+          {task.busy ? (
+            <LoaderCircle aria-hidden="true" className="spin" />
+          ) : (
+            <Share2 aria-hidden="true" size={16} />
+          )}{" "}
           Create link
         </StudioButton>
       )}
@@ -363,15 +368,15 @@ export function SharedView({ token, api }) {
   return (
     <main className="shared-page">
       <a className="text-button" href="/#home">
-        Bloom · Open studio
+        Bloom: open studio
       </a>
       <Status task={task} />
       {data && (
         <>
-          <p className="eyebrow">
-            READ-ONLY SNAPSHOT · EXPIRES {date(data.expiresAt)}
-          </p>
           <h1>{data.title}</h1>
+          <p className="snapshot-meta">
+            Read-only snapshot, expires {date(data.expiresAt)}
+          </p>
           <p>{data.summary}</p>
           {data.type === "pack" && (
             <p className="info-note">
@@ -525,13 +530,13 @@ export function WorkspaceGallery({
             Upload
           </StudioButton>
           <StudioButton className="primary" onClick={onCreate}>
-            <Plus size={16} /> Create
+            <Plus aria-hidden="true" size={16} /> Create
           </StudioButton>
         </div>
       </Intro>
       <div className="workspace-filters">
         <label className="search-field">
-          <Search size={16} />
+          <Search aria-hidden="true" size={16} />
           <StudioInput
             aria-label="Search my work"
             placeholder="Search your work"
@@ -644,7 +649,7 @@ export function WorkspaceGallery({
                     aria-label={`Share ${c.name}`}
                     onClick={() => onShare({ type: "collection", id: c.id })}
                   >
-                    <Share2 size={16} />
+                    <Share2 aria-hidden="true" size={16} />
                   </StudioButton>
                   <StudioButton
                     className="icon-button"
@@ -652,7 +657,7 @@ export function WorkspaceGallery({
                     aria-label={`Move ${c.name} up`}
                     onClick={() => reorder(collections.indexOf(c), -1)}
                   >
-                    <ArrowUp size={16} />
+                    <ArrowUp aria-hidden="true" size={16} />
                   </StudioButton>
                   <StudioButton
                     className="icon-button"
@@ -663,7 +668,7 @@ export function WorkspaceGallery({
                     aria-label={`Move ${c.name} down`}
                     onClick={() => reorder(collections.indexOf(c), 1)}
                   >
-                    <ArrowDown size={16} />
+                    <ArrowDown aria-hidden="true" size={16} />
                   </StudioButton>
                   <StudioButton
                     data-agent-confirm="Removes saved studio content"
@@ -686,7 +691,7 @@ export function WorkspaceGallery({
                       })
                     }
                   >
-                    <Trash2 size={16} />
+                    <Trash2 aria-hidden="true" size={16} />
                   </StudioButton>
                 </div>
               </Card>
@@ -727,7 +732,7 @@ export function WorkspaceGallery({
                 className="text-button"
                 onClick={() => onShare({ type: "pack", id: p.id })}
               >
-                <Share2 size={15} /> Share snapshot
+                <Share2 aria-hidden="true" size={15} /> Share snapshot
               </StudioButton>
             </Card>
           ))}
@@ -832,7 +837,7 @@ export function WorkspaceGallery({
               aria-pressed={favorites}
               onClick={() => setFavorites(!favorites)}
             >
-              <Heart size={15} /> Favorites
+              <Heart aria-hidden="true" size={15} /> Favorites
             </StudioButton>
             <StudioButton
               className="secondary"
@@ -1003,7 +1008,7 @@ export function RecoveryCode({ value, onDone }) {
         }
       }}
     >
-      <Lock />
+      <Lock aria-hidden="true" />
       <h2>Save your recovery code</h2>
       <p>
         This is shown once. Keep it somewhere private; email recovery is not
@@ -1097,8 +1102,9 @@ export function AccountPage({
       ) : account ? (
         <Card className="panel gap-0 p-6">
           <p>
-            <Lock size={16} /> Your new work is private to this account unless
-            you create a share link. The original guest studio remains shared.
+            <Lock aria-hidden="true" size={16} /> Your new work is private to
+            this account unless you create a share link. The original guest
+            studio remains shared.
           </p>
           <StudioButton
             className="secondary"
@@ -1448,7 +1454,7 @@ export function AccountSettings({ account, state, api, onRefresh, onAccount }) {
                 )
               }
             >
-              <Download size={15} /> Export account data
+              <Download aria-hidden="true" size={15} /> Export account data
             </StudioButton>
             <StudioDisclosure
               className="danger-zone"
@@ -1598,7 +1604,7 @@ export function PlansPage({ state, api }) {
               {data?.preference.plan === id &&
               data?.preference.period === period ? (
                 <>
-                  <Check size={15} /> Saved preference
+                  <Check aria-hidden="true" size={15} /> Saved preference
                 </>
               ) : (
                 "Save preference"
