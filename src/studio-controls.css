@@ -253,6 +253,16 @@
 .studio-color-popup [data-slot="color-picker-slider-thumb"] {
   top: 50%;
 }
+/* SDK thumbs use inset-inline-start; center from the right in RTL. */
+.studio-slider
+  [data-slot="slider-thumb"][data-orientation="horizontal"]:dir(rtl),
+.studio-color-popup [data-slot="color-picker-area-thumb"]:dir(rtl),
+.studio-color-popup
+  [data-slot="color-picker-slider-thumb"][data-orientation="horizontal"]:dir(
+    rtl
+  ) {
+  transform: translate(50%, -50%);
+}
 .studio-color-popup [data-slot="color-picker-slider"][data-channel="hue"] {
   background: linear-gradient(
     to right in hsl longer hue,
