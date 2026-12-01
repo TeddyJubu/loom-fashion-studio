@@ -27,6 +27,8 @@
   --color-scrim: oklch(20% 0.02 52 / 0.45);
   --color-shadow: oklch(25% 0.02 52 / 0.14);
   --color-clear: transparent;
+  /* A saturated reference for the functional hue control, even at gray. */
+  --color-hue-reference: hsl(0 100% 50%);
   --font-display: "Newsreader", Georgia, serif;
   --font-body: "Hanken Grotesk", system-ui, sans-serif;
   --font-brand: "Manrope", system-ui, sans-serif;

@@ -253,6 +253,21 @@
 .studio-color-popup [data-slot="color-picker-slider-thumb"] {
   top: 50%;
 }
+.studio-color-popup [data-slot="color-picker-slider"][data-channel="hue"] {
+  background: linear-gradient(
+    to right in hsl longer hue,
+    var(--color-hue-reference),
+    var(--color-hue-reference)
+  );
+}
+.studio-color-popup
+  [data-slot="color-picker-slider"][data-channel="hue"]:dir(rtl) {
+  background: linear-gradient(
+    to left in hsl longer hue,
+    var(--color-hue-reference),
+    var(--color-hue-reference)
+  );
+}
 .studio-color-popup [data-slot="color-picker-input"] {
   width: 100%;
   padding: var(--space-xs) var(--space-xs);
