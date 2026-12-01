@@ -251,7 +251,7 @@ export const MessageBranchPrevious = ({
       variant="ghost"
       {...props}
     >
-      {children ?? <ChevronLeftIcon size={14} />}
+      {children ?? <ChevronLeftIcon aria-hidden="true" size={14} />}
     </Button>
   );
 };
@@ -275,7 +275,7 @@ export const MessageBranchNext = ({
       variant="ghost"
       {...props}
     >
-      {children ?? <ChevronRightIcon size={14} />}
+      {children ?? <ChevronRightIcon aria-hidden="true" size={14} />}
     </Button>
   );
 };
@@ -364,7 +364,7 @@ export function MessageAttachment({
               type="button"
               variant="ghost"
             >
-              <XIcon />
+              <XIcon aria-hidden="true" />
               <span className="sr-only">Remove</span>
             </Button>
           )}
@@ -374,7 +374,7 @@ export function MessageAttachment({
           <Tooltip>
             <TooltipTrigger asChild>
               <div className="flex size-full shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                <PaperclipIcon className="size-4" />
+                <PaperclipIcon aria-hidden="true" className="size-4" />
               </div>
             </TooltipTrigger>
             <TooltipContent>
@@ -392,7 +392,7 @@ export function MessageAttachment({
               type="button"
               variant="ghost"
             >
-              <XIcon />
+              <XIcon aria-hidden="true" />
               <span className="sr-only">Remove</span>
             </Button>
           )}

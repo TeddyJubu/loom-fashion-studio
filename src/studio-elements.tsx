@@ -37,7 +37,7 @@ export function StudioModes({
     >
       {Object.entries(modes).map(([id, { name, icon: Icon }]) => (
         <SegmentedControlItem key={id} value={id}>
-          <Icon size={16} />
+          <Icon aria-hidden="true" size={16} />
           {name}
         </SegmentedControlItem>
       ))}
@@ -69,12 +69,12 @@ export function DesignBrief({
     <div className="design-brief ai-surface">
       <div className="brief-heading">
         <div>
-          <Sparkles size={18} />
+          <Sparkles aria-hidden="true" size={18} />
           <h2>What would you like to create?</h2>
         </div>
         <Button type="button" variant="ghost" size="sm" onClick={onTour}>
           Studio tour
-          <ArrowRight size={14} />
+          <ArrowRight aria-hidden="true" size={14} />
         </Button>
       </div>
       <PromptInput
@@ -105,7 +105,7 @@ export function DesignBrief({
         <PromptInputFooter className="px-4 pb-4">
           <PromptInputTools>
             <PromptInputButton type="button" onClick={onAttach}>
-              <Paperclip size={16} />
+              <Paperclip aria-hidden="true" size={16} />
               Add reference
             </PromptInputButton>
             {tools}
@@ -114,7 +114,7 @@ export function DesignBrief({
             {value || hasReference
               ? "Continue this brief"
               : "Open Design studio"}
-            <ArrowRight size={16} />
+            <ArrowRight aria-hidden="true" size={16} />
           </Button>
         </PromptInputFooter>
       </PromptInput>

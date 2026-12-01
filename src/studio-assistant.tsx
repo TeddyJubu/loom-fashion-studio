@@ -76,7 +76,11 @@ function CopyAnswer({ text }: { text: string }) {
         }
       }}
     >
-      {copied ? <Check size={14} /> : <Copy size={14} />}
+      {copied ? (
+        <Check aria-hidden="true" size={14} />
+      ) : (
+        <Copy aria-hidden="true" size={14} />
+      )}
       {copied ? "Copied" : "Copy"}
     </Button>
   );
@@ -126,7 +130,7 @@ export function StudioAssistant({
         <DialogHeader className="border-b px-6 py-5 text-left">
           <div className="assistant-heading">
             <span className="assistant-symbol">
-              <Sparkles size={20} />
+              <Sparkles aria-hidden="true" size={20} />
             </span>
             <div>
               <DialogTitle>Meet your studio partner</DialogTitle>
@@ -150,7 +154,7 @@ export function StudioAssistant({
               }}
               aria-label="Clear conversation"
             >
-              <Trash2 size={14} />
+              <Trash2 aria-hidden="true" size={14} />
               Clear
             </Button>
           </div>
@@ -159,12 +163,12 @@ export function StudioAssistant({
           <ConversationContent className="gap-6 p-6">
             {!messages.length && (
               <ConversationEmptyState
-                icon={<Sparkles size={28} />}
+                icon={<Sparkles aria-hidden="true" size={28} />}
                 title="A fresh pair of eyes."
                 description="Explore silhouettes, find the right fabric, or shape your next collection."
               >
                 <div className="assistant-empty-symbol">
-                  <Sparkles size={28} />
+                  <Sparkles aria-hidden="true" size={28} />
                 </div>
                 <h3>A fresh pair of eyes.</h3>
                 <p>
@@ -184,7 +188,7 @@ export function StudioAssistant({
                       onClick={setInput}
                     >
                       <span>{suggestion}</span>
-                      <ArrowUpRight size={15} />
+                      <ArrowUpRight aria-hidden="true" size={15} />
                     </Suggestion>
                   ))}
                 </div>
@@ -220,7 +224,11 @@ export function StudioAssistant({
             ))}
             {pending && (
               <div role="status" className="assistant-thinking">
-                <LoaderCircle size={16} className="animate-spin" />
+                <LoaderCircle
+                  aria-hidden="true"
+                  size={16}
+                  className="animate-spin"
+                />
                 Finding your next direction…
               </div>
             )}

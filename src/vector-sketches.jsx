@@ -97,8 +97,8 @@ export function VectorSketchPanel({
     <div className="vector-workbench">
       <section className="composer vector-composer">
         <div className="panel-heading">
-          <span>01 / YOUR GARMENT</span>
-          <Scissors size={16} />
+          <span>Your garment</span>
+          <Scissors aria-hidden="true" size={16} />
         </div>
         <h2>Photo to vector sketch</h2>
         <p>
@@ -126,7 +126,7 @@ export function VectorSketchPanel({
           ))}
         </StudioSelect>
         <label className="secondary vector-upload">
-          <Upload size={15} /> Upload garment photo
+          <Upload aria-hidden="true" size={15} /> Upload garment photo
           <input
             type="file"
             accept="image/png,image/jpeg,image/webp"
@@ -178,7 +178,7 @@ export function VectorSketchPanel({
             ))}
         </StudioSelect>
         <label className="secondary vector-upload">
-          <Upload size={15} /> Upload back photo
+          <Upload aria-hidden="true" size={15} /> Upload back photo
           <input
             type="file"
             accept="image/png,image/jpeg,image/webp"
@@ -191,7 +191,7 @@ export function VectorSketchPanel({
         </label>
         <small>
           Use clear, straight-on photos. A missing view will be marked
-          “inferred, confirm”—not treated as observed construction.
+          “inferred, confirm” (not treated as observed construction).
         </small>
         <label htmlFor="vector-notes">
           Construction notes <span className="optional">optional</span>
@@ -218,14 +218,14 @@ export function VectorSketchPanel({
           }
         >
           {busy === "vector-sketch" ? (
-            <LoaderCircle size={16} className="spin" />
+            <LoaderCircle aria-hidden="true" size={16} className="spin" />
           ) : (
-            <Scissors size={16} />
+            <Scissors aria-hidden="true" size={16} />
           )}
           {busy === "vector-sketch"
             ? "Drawing your garment…"
             : "Convert to vector sketches"}
-          <ArrowRight size={16} />
+          <ArrowRight aria-hidden="true" size={16} />
         </StudioButton>
         <p className="info-note" role="status">
           {!providers.claude
@@ -243,8 +243,8 @@ export function VectorSketchPanel({
         aria-live="polite"
       >
         <ArtifactHeader className="panel-heading">
-          <ArtifactTitle>02 / BEFORE & AFTER</ArtifactTitle>
-          <span>SVG + PNG</span>
+          <ArtifactTitle>Before and after</ArtifactTitle>
+          <span>SVG vectors and PNG previews</span>
         </ArtifactHeader>
         {results.length ? (
           <>
@@ -256,7 +256,7 @@ export function VectorSketchPanel({
                     src={original.url}
                     alt="Before: original garment photograph"
                   />
-                  <figcaption>Before · Original photograph</figcaption>
+                  <figcaption>Before: original photograph</figcaption>
                 </figure>
               )}
               {results.map((a) => (
@@ -276,7 +276,7 @@ export function VectorSketchPanel({
                       href={a.vectorUrl}
                       download={`${a.vectorSketch.variant}-flat.svg`}
                     >
-                      <Download size={14} /> Editable SVG
+                      <Download aria-hidden="true" size={14} /> Editable SVG
                     </a>
                     <a
                       className="text-button"
@@ -297,7 +297,7 @@ export function VectorSketchPanel({
           </>
         ) : (
           <div className="vector-empty">
-            <Scissors size={36} />
+            <Scissors aria-hidden="true" size={36} />
             <h2>Your garment, drawn in detail</h2>
             <p>
               Upload a photograph and preserve its silhouette, collar, pockets,

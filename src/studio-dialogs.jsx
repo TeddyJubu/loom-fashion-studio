@@ -141,7 +141,7 @@ function TextEntry({ payload }) {
           rows={4}
         />
         {!payload?.copy && (
-          <FieldDescription>5–2,000 characters.</FieldDescription>
+          <FieldDescription>5 to 2,000 characters.</FieldDescription>
         )}
       </Field>
       <div className="studio-dialog-actions">

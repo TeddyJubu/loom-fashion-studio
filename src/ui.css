@@ -1,3 +1,5 @@
+/* Hallmark · shape: app screen · genre: editorial · theme: Atelier · job: create a garment · imagery: the product · signature: a garment study beside a working brief · posture: restrained · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: S, retained Bloom's garment studies and made the brief the working surface instead of a marketing hero */
 @layer ui-sdk;
 @import "./fonts.css";
 @layer theme, base, bloom, components, utilities;
@@ -8,7 +10,7 @@
 @import "./techpacks.css" layer(bloom);
 @import "./redesign.css" layer(bloom);
 @import "./studio-controls.css" layer(bloom);
-@import "./arc-theme.css" layer(bloom);
+@import "./hallmark-theme.css";
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
@@ -27,7 +29,7 @@
   --color-muted-foreground: var(--text-muted);
   --color-accent: var(--bg);
   --color-accent-foreground: var(--text);
-  --color-destructive: #b33430;
+  --color-destructive: var(--danger);
   --color-border: var(--border);
   --color-input: var(--border);
   --color-ring: var(--focus-ring);

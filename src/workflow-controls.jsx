@@ -70,7 +70,11 @@ export function DictationButton({ onText, onError }) {
           : "Use your browser's speech recognition"
       }
     >
-      {listening ? <MicOff size={15} /> : <Mic size={15} />}
+      {listening ? (
+        <MicOff aria-hidden="true" size={15} />
+      ) : (
+        <Mic aria-hidden="true" size={15} />
+      )}
       {listening ? "Stop dictation" : "Dictate"}
     </StudioButton>
   );
@@ -135,7 +139,7 @@ export function ReferenceInputs({
                 <option value="">No {role} reference</option>
                 {references[role] && !chosen && (
                   <option value={references[role]}>
-                    Unavailable — choose another
+                    Unavailable. Choose another.
                   </option>
                 )}
                 {options.map((a) => (
@@ -151,7 +155,7 @@ export function ReferenceInputs({
               aria-label={`Upload ${role} reference`}
               onClick={() => onUpload(role)}
             >
-              <Upload size={16} />
+              <Upload aria-hidden="true" size={16} />
             </StudioButton>
             {chosen && (
               <img src={chosen.url} alt={`${role} reference preview`} />
@@ -248,15 +252,15 @@ export function TutorialModal({ onClose, onStart }) {
       onClose={onClose}
     >
       <div className="modal-heading">
-        <span className="eyebrow">
-          BLOOM QUICK START · {step + 1}/{TOUR.length}
+        <span className="tutorial-step">
+          Bloom quick start, {step + 1}/{TOUR.length}
         </span>
         <StudioButton
           className="icon-button"
           aria-label="Close tutorial"
           onClick={onClose}
         >
-          <X size={20} />
+          <X aria-hidden="true" size={20} />
         </StudioButton>
       </div>
       <h2>{TOUR[step][0]}</h2>
@@ -281,7 +285,7 @@ export function TutorialModal({ onClose, onStart }) {
         </StudioButton>
         {step < TOUR.length - 1 ? (
           <StudioButton className="primary" onClick={() => setStep(step + 1)}>
-            Next <ChevronRight size={16} />
+            Next <ChevronRight aria-hidden="true" size={16} />
           </StudioButton>
         ) : (
           <StudioButton className="primary" onClick={onStart}>
@@ -344,7 +348,7 @@ export function RotationViewer({ asset }) {
           aria-label="Previous angle"
           onClick={() => move(-1)}
         >
-          <ChevronLeft size={20} />
+          <ChevronLeft aria-hidden="true" size={20} />
         </StudioButton>
         <strong aria-live="polite">{frames[index]?.angle}°</strong>
         <StudioButton
@@ -352,7 +356,7 @@ export function RotationViewer({ asset }) {
           aria-label="Next angle"
           onClick={() => move(1)}
         >
-          <ChevronRight size={20} />
+          <ChevronRight aria-hidden="true" size={20} />
         </StudioButton>
       </div>
       <div className="angle-tabs">
@@ -622,7 +626,7 @@ export function CompositionEditor({
           onClick={close}
           aria-label="Close placement editor"
         >
-          <X size={20} />
+          <X aria-hidden="true" size={20} />
         </StudioButton>
       </div>
       <div className="composition-layout">

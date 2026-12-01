@@ -58,7 +58,6 @@ import {
 } from "lucide-react";
 import "./ui.css";
 import { TooltipProvider } from "./components/ui/tooltip";
-import { Badge } from "./components/ui/badge";
 import { StudioModes, DesignBrief } from "./studio-elements";
 import {
   SegmentedControl,
@@ -306,7 +305,7 @@ function Art({ type = "jacket", className = "" }) {
 function Logo() {
   return (
     <div className="logo">
-      <svg viewBox="0 0 32 32" fill="none">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
         <path
           d="M16 16C6 16 3 10 7 6C11 3 16 6 16 16ZM16 16C16 6 22 3 26 7C29 11 26 16 16 16ZM16 16C26 16 29 22 25 26C21 29 16 26 16 16ZM16 16C16 26 10 29 6 25C3 21 6 16 16 16Z"
           stroke="currentColor"
@@ -400,6 +399,9 @@ function App({ account, initialState }) {
   );
   const effectiveOnModel = mode === "catalog" && onModel;
   const compositionAssets = [...state.assets];
+  const featuredStudy = state.assets.find((asset) =>
+    ["mockup", "cad"].includes(asset.mode),
+  );
   for (const layer of Object.values(composer?.compositionSources || {})) {
     if (layer && !compositionAssets.some((a) => a.id === layer.id))
       compositionAssets.push(layer);
@@ -752,7 +754,7 @@ function App({ account, initialState }) {
   );
   const ButtonIcon = ({ icon: Icon, children, ...props }) => (
     <StudioButton {...props}>
-      <Icon size={16} />
+      <Icon aria-hidden="true" size={16} />
       {children}
     </StudioButton>
   );
@@ -772,7 +774,11 @@ function App({ account, initialState }) {
         aria-label={a.favorite ? "Remove favorite" : "Add favorite"}
         onClick={() => patch(a, { favorite: !a.favorite })}
       >
-        <Heart size={16} fill={a.favorite ? "currentColor" : "none"} />
+        <Heart
+          aria-hidden="true"
+          size={16}
+          fill={a.favorite ? "currentColor" : "none"}
+        />
       </StudioButton>
       <div className="asset-info">
         <span>
@@ -808,7 +814,7 @@ function App({ account, initialState }) {
             aria-label="Close navigation"
             onClick={() => setMobileNav(false)}
           >
-            <X size={18} />
+            <X aria-hidden="true" size={18} />
           </StudioButton>
         )}
         <StudioButton className="brand-button" onClick={() => go("home")}>
@@ -832,9 +838,9 @@ function App({ account, initialState }) {
             <strong>{state.profile.brand || "Bloom studio"}</strong>
             <small>{account ? "Private studio" : "Shared guest studio"}</small>
           </div>
-          <ChevronRight size={14} />
+          <ChevronRight aria-hidden="true" size={14} />
         </div>
-        <p className="nav-label">WORKSPACE</p>
+        <p className="nav-label">Workspace</p>
         <nav>
           {nav.map(([id, label, Icon]) => (
             <StudioButton
@@ -857,9 +863,9 @@ function App({ account, initialState }) {
                 } else go(id);
               }}
             >
-              <Icon size={18} />
+              <Icon aria-hidden="true" size={18} />
               <span>{label}</span>
-              {id === "studio" && <span className="nav-new">NEW</span>}
+              {id === "studio" && <span className="nav-new">New</span>}
             </StudioButton>
           ))}
         </nav>
@@ -887,18 +893,18 @@ function App({ account, initialState }) {
               )}
             </div>
             <StudioButton onClick={() => go("usage")}>
-              View usage <ArrowUpRight size={13} />
+              View usage <ArrowUpRight aria-hidden="true" size={13} />
             </StudioButton>
           </div>
           <StudioButton onClick={() => go("plans")}>
-            <Wallet size={17} /> Plans & usage
+            <Wallet aria-hidden="true" size={17} /> Plans & usage
           </StudioButton>
           <StudioButton onClick={() => go("settings")}>
-            <Settings size={17} />
+            <Settings aria-hidden="true" size={17} />
             Studio settings
           </StudioButton>
           <StudioButton onClick={() => go("more")}>
-            <CircleHelp size={17} />
+            <CircleHelp aria-hidden="true" size={17} />
             Help & more
           </StudioButton>
           <a
@@ -906,7 +912,7 @@ function App({ account, initialState }) {
             target="_blank"
             rel="noreferrer"
           >
-            Request changes <ArrowUpRight size={12} />
+            Request changes <ArrowUpRight aria-hidden="true" size={12} />
           </a>
         </div>
       </StudioNavigation>
@@ -921,11 +927,11 @@ function App({ account, initialState }) {
               aria-controls="workspace-navigation"
               onClick={() => setMobileNav(!mobileNav)}
             >
-              <Menu size={20} />
+              <Menu aria-hidden="true" size={20} />
             </StudioButton>
             <span className="breadcrumb">
               <span className="breadcrumb-root">Workspace</span>
-              <ChevronRight size={12} />
+              <ChevronRight aria-hidden="true" size={12} />
               <strong>
                 {page === "studio"
                   ? MODES[mode].name
@@ -957,7 +963,7 @@ function App({ account, initialState }) {
                 setAssistant(!assistant);
               }}
             >
-              <Sparkles size={17} />
+              <Sparkles aria-hidden="true" size={17} />
               <span>Ask Bloom</span>
             </StudioButton>
             <StudioButton
@@ -966,7 +972,7 @@ function App({ account, initialState }) {
               title="Quick start"
               onClick={() => setTutorial(true)}
             >
-              <CircleHelp size={17} />
+              <CircleHelp aria-hidden="true" size={17} />
               <span>Quick start</span>
             </StudioButton>
             <span className="provider-status">
@@ -977,7 +983,11 @@ function App({ account, initialState }) {
               onClick={() => setTheme(theme === "light" ? "dark" : "light")}
               aria-label="Toggle theme"
             >
-              {theme === "light" ? <Moon size={17} /> : <Sun size={17} />}
+              {theme === "light" ? (
+                <Moon aria-hidden="true" size={17} />
+              ) : (
+                <Sun aria-hidden="true" size={17} />
+              )}
             </StudioButton>
             <StudioButton
               className="avatar"
@@ -995,31 +1005,17 @@ function App({ account, initialState }) {
             <div className="home-page">
               <div className="page-intro">
                 <div>
-                  <p className="eyebrow">THE BLOOM WORKSPACE</p>
-                  <h1>A new day. A new collection.</h1>
-                  <p>A considered space for everything you’re imagining.</p>
+                  <h1>Your studio</h1>
+                  <p>
+                    Garment photos, editable flats and your next collection.
+                  </p>
                 </div>
-                <Badge
-                  variant="outline"
-                  className="edition hidden min-[1201px]:inline-flex"
-                >
-                  THE STUDIO EDIT / 01
-                </Badge>
               </div>
               <section className="hero">
                 <div className="hero-copy">
-                  <span className="overline">
-                    FROM YOUR FIRST SPARK TO YOUR NEXT SIGNATURE
-                  </span>
-                  <h2>
-                    An idea today.
-                    <br />
-                    Your next <em>signature.</em>
-                  </h2>
+                  <h2>From idea to garment.</h2>
                   <p>
-                    Explore the silhouette. Find the texture.
-                    <br className="desktop-only" /> Give your next collection a
-                    place to begin.
+                    Explore a silhouette, add a reference and make it yours.
                   </p>
                   <StudioButton
                     className="primary light"
@@ -1028,29 +1024,30 @@ function App({ account, initialState }) {
                       go("studio");
                     }}
                   >
-                    <span className="hero-cta-icon" aria-hidden="true">
-                      <Sparkles size={24} />
-                    </span>
-                    Create a design <ArrowUpRight size={17} />
+                    Create a design{" "}
+                    <ArrowUpRight aria-hidden="true" size={17} />
                   </StudioButton>
-                  <small>
-                    <span /> Your ideas. Your aesthetic. Your studio.
-                  </small>
                 </div>
-                <div className="hero-art">
-                  <span className="art-caption">
-                    STUDY 001
-                    <br />
-                    UTILITY / REIMAGINED
-                  </span>
-                  <Art />
-                  <div className="material-tag">
-                    <i /> COTTON TWILL
-                    <br />
-                    <span>Form meets everyday function</span>
-                  </div>
-                  <span className="hero-index">01 — 04</span>
-                </div>
+                <figure className="hero-art">
+                  {featuredStudy ? (
+                    <img
+                      src={featuredStudy.url}
+                      alt=""
+                      width="400"
+                      height="440"
+                    />
+                  ) : (
+                    <Art />
+                  )}
+                  <figcaption className="print-label">
+                    <span>{featuredStudy?.title || TEMPLATES[0].title}</span>
+                    <small>
+                      {featuredStudy
+                        ? "From your workspace"
+                        : "Original concept study"}
+                    </small>
+                  </figcaption>
+                </figure>
               </section>
               <section className="home-composer">
                 <DesignBrief
@@ -1078,15 +1075,14 @@ function App({ account, initialState }) {
                       aria-label="Clear Home reference"
                       onClick={() => setReference(null)}
                     >
-                      <X size={15} />
+                      <X aria-hidden="true" size={15} />
                     </StudioButton>
                   </div>
                 )}
               </section>
               <section className="quick-start">
                 <div className="section-heading">
-                  <h2>What are we making today?</h2>
-                  <span>One idea. Endless directions.</span>
+                  <h2>Start with a tool</h2>
                 </div>
                 <div className="tool-grid">
                   {[
@@ -1121,9 +1117,13 @@ function App({ account, initialState }) {
                       onClick={() => (id === "techpack" ? go(id) : studio(id))}
                     >
                       <span className="tool-icon">
-                        <Icon size={21} />
+                        <Icon aria-hidden="true" size={21} />
                       </span>
-                      <ArrowUpRight className="tool-arrow" size={17} />
+                      <ArrowUpRight
+                        aria-hidden="true"
+                        className="tool-arrow"
+                        size={17}
+                      />
                       <h3>{title}</h3>
                       <p>{desc}</p>
                     </StudioButton>
@@ -1133,7 +1133,7 @@ function App({ account, initialState }) {
               <section>
                 <div className="section-heading">
                   <div>
-                    <h2>A starting point, not a finish line</h2>
+                    <h2>Original concept studies</h2>
                     <p>
                       Original concept studies to get your imagination moving.
                     </p>
@@ -1142,7 +1142,8 @@ function App({ account, initialState }) {
                     className="text-button"
                     onClick={() => go("library")}
                   >
-                    Explore the library <ArrowRight size={15} />
+                    Explore the library{" "}
+                    <ArrowRight aria-hidden="true" size={15} />
                   </StudioButton>
                 </div>
                 <div className="inspiration-grid">
@@ -1158,10 +1159,10 @@ function App({ account, initialState }) {
                       >
                         <Art type={t.art} />
                         <span>
-                          <ArrowUpRight size={17} />
+                          <ArrowUpRight aria-hidden="true" size={17} />
                         </span>
                       </div>
-                      <small>{t.kind.toUpperCase()} / CONCEPT STUDY</small>
+                      <small>{t.kind}, concept study</small>
                       <h3>{t.title}</h3>
                     </StudioButton>
                   ))}
@@ -1175,7 +1176,7 @@ function App({ account, initialState }) {
                       className="text-button"
                       onClick={() => go("area")}
                     >
-                      View workspace <ArrowRight size={15} />
+                      View workspace <ArrowRight aria-hidden="true" size={15} />
                     </StudioButton>
                   </div>
                   <div className="asset-grid">
@@ -1194,14 +1195,13 @@ function App({ account, initialState }) {
             <div className="studio-page">
               <div className="page-intro compact">
                 <div>
-                  <p className="eyebrow">THE CREATIVE WORKBENCH</p>
                   <h1>{MODES[mode].label}</h1>
                 </div>
                 <StudioButton
                   className="secondary"
                   onClick={() => setShowHistory(true)}
                 >
-                  <Clock size={16} /> History{" "}
+                  <Clock aria-hidden="true" size={16} /> History{" "}
                   {state.jobs.length > 0 && `(${state.jobs.length})`}
                 </StudioButton>
               </div>
@@ -1245,8 +1245,8 @@ function App({ account, initialState }) {
                 <div className="workbench">
                   <section className="composer">
                     <div className="panel-heading">
-                      <span>01 / THE IDEA</span>
-                      <Sparkles size={16} />
+                      <span>Your brief</span>
+                      <Sparkles aria-hidden="true" size={16} />
                     </div>
                     <label htmlFor="design-prompt">
                       {protectGarment
@@ -1279,9 +1279,13 @@ function App({ account, initialState }) {
                         data-agent-confirm="Reserves $0.03 of the Anthropic allowance to enhance this brief"
                       >
                         {busy === "enhance" ? (
-                          <LoaderCircle className="spin" size={14} />
+                          <LoaderCircle
+                            aria-hidden="true"
+                            className="spin"
+                            size={14}
+                          />
                         ) : (
-                          <WandSparkles size={14} />
+                          <WandSparkles aria-hidden="true" size={14} />
                         )}{" "}
                         Refine with Claude
                       </StudioButton>
@@ -1330,7 +1334,7 @@ function App({ account, initialState }) {
                           aria-label="Remove reference"
                           onClick={() => setReference(null)}
                         >
-                          <X size={15} />
+                          <X aria-hidden="true" size={15} />
                         </StudioButton>
                       </div>
                     ) : (
@@ -1338,7 +1342,7 @@ function App({ account, initialState }) {
                         className="upload-zone"
                         onClick={() => chooseUpload()}
                       >
-                        <Upload size={21} />
+                        <Upload aria-hidden="true" size={21} />
                         <strong>Bring your own reference</strong>
                         <small>PNG, JPG or WebP · up to 8 MB</small>
                       </StudioButton>
@@ -1435,9 +1439,9 @@ function App({ account, initialState }) {
                           )}
                           {!protectGarment && (
                             <>
-                              <option value="portrait">Portrait · 3:4</option>
-                              <option value="square">Square · 1:1</option>
-                              <option value="landscape">Landscape · 4:3</option>
+                              <option value="portrait">Portrait (3:4)</option>
+                              <option value="square">Square (1:1)</option>
+                              <option value="landscape">Landscape (4:3)</option>
                             </>
                           )}
                         </StudioSelect>
@@ -1475,8 +1479,8 @@ function App({ account, initialState }) {
                             setResolution(nextValue)
                           }
                         >
-                          <option value="1K">1K · draft</option>
-                          <option value="2K">2K · detailed</option>
+                          <option value="1K">1K, draft</option>
+                          <option value="2K">2K, detailed</option>
                         </StudioSelect>
                       </label>
                     </div>
@@ -1515,12 +1519,16 @@ function App({ account, initialState }) {
                       data-agent-confirm="Reserves provider allowance and generates images from this brief"
                     >
                       {busy === "generate" ? (
-                        <LoaderCircle className="spin" size={16} />
+                        <LoaderCircle
+                          aria-hidden="true"
+                          className="spin"
+                          size={16}
+                        />
                       ) : (
-                        <Sparkles size={16} />
+                        <Sparkles aria-hidden="true" size={16} />
                       )}{" "}
                       Generate {count > 1 ? `${count} images` : "design"}{" "}
-                      <ArrowRight size={16} />
+                      <ArrowRight aria-hidden="true" size={16} />
                     </StudioButton>
                     {formError && <p className="info-note">{formError}</p>}
                     {!state.providers.fal && (
@@ -1542,7 +1550,7 @@ function App({ account, initialState }) {
                   </section>
                   <section className="output-panel">
                     <div className="panel-heading">
-                      <span>02 / THE POSSIBILITIES</span>
+                      <span>Design results</span>
                       <StudioButton
                         className="text-button"
                         disabled={state.assets.length < 2}
@@ -1553,7 +1561,11 @@ function App({ account, initialState }) {
                     </div>
                     {active.some((j) => j.mode === mode) && (
                       <div className="generating">
-                        <LoaderCircle className="spin" size={22} />
+                        <LoaderCircle
+                          aria-hidden="true"
+                          className="spin"
+                          size={22}
+                        />
                         <div>
                           <strong>Shaping your idea…</strong>
                           <span>
@@ -1591,10 +1603,7 @@ function App({ account, initialState }) {
                             }
                           />
                         </div>
-                        <span className="eyebrow">
-                          A LITTLE SPACE FOR SOMETHING NEW
-                        </span>
-                        <h2>Your next idea goes here.</h2>
+                        <h2>Your garment preview</h2>
                         <p>
                           Describe it, add a reference if you like,
                           <br />
@@ -1604,20 +1613,21 @@ function App({ account, initialState }) {
                           className="text-button"
                           onClick={() => setPrompt(startingPrompt)}
                         >
-                          Try a starting prompt <ArrowRight size={14} />
+                          Try a starting prompt{" "}
+                          <ArrowRight aria-hidden="true" size={14} />
                         </StudioButton>
                       </div>
                     )}
                   </section>
                   <aside className="reference-shelf">
                     <div className="panel-heading">
-                      <span>YOUR SHELF</span>
+                      <span>Your shelf</span>
                       <StudioButton
                         className="icon-button"
                         aria-label="Upload to shelf"
                         onClick={() => chooseUpload()}
                       >
-                        <Plus size={16} />
+                        <Plus aria-hidden="true" size={16} />
                       </StudioButton>
                     </div>
                     <p>Use an image as your starting point.</p>
@@ -1634,7 +1644,7 @@ function App({ account, initialState }) {
                             <img src={a.url} alt={a.title} />
                             {reference?.id === a.id && (
                               <span>
-                                <Check size={12} />
+                                <Check aria-hidden="true" size={12} />
                               </span>
                             )}
                           </StudioButton>
@@ -1642,7 +1652,7 @@ function App({ account, initialState }) {
                       </div>
                     ) : (
                       <div className="shelf-empty">
-                        <Layers size={25} />
+                        <Layers aria-hidden="true" size={25} />
                         <p>Your uploads and generations will live here.</p>
                       </div>
                     )}
@@ -1650,7 +1660,8 @@ function App({ account, initialState }) {
                       className="text-button"
                       onClick={() => go("library")}
                     >
-                      Browse concepts <ArrowUpRight size={14} />
+                      Browse concepts{" "}
+                      <ArrowUpRight aria-hidden="true" size={14} />
                     </StudioButton>
                   </aside>
                 </div>
@@ -1695,7 +1706,6 @@ function App({ account, initialState }) {
             <>
               <div className="page-intro">
                 <div>
-                  <p className="eyebrow">FROM IDEA TO CONVERSATION</p>
                   <h1>Give your design a little direction.</h1>
                   <p>
                     Build an editable production draft with Claude. Verify every
@@ -1709,7 +1719,7 @@ function App({ account, initialState }) {
                     setTab("techpacks");
                   }}
                 >
-                  <FolderOpen size={16} /> Saved packs
+                  <FolderOpen aria-hidden="true" size={16} /> Saved packs
                 </StudioButton>
               </div>
               <TechPackBuilder
@@ -1764,8 +1774,7 @@ function App({ account, initialState }) {
             <>
               <div className="page-intro">
                 <div>
-                  <p className="eyebrow">A LITTLE CLARITY</p>
-                  <h1>Creative freedom. A clear limit.</h1>
+                  <h1>AI allowance and usage</h1>
                   <p>
                     No subscriptions, credit packs or checkout. Your connected
                     AI tools power this workspace.
@@ -1774,12 +1783,12 @@ function App({ account, initialState }) {
               </div>
               <div className="usage-grid">
                 <Card className="panel gap-0 p-6">
-                  <span className="eyebrow">AI ALLOWANCE</span>
+                  <span className="stat-label">AI allowance</span>
                   <h2 className="big-number">{money(state.budget.limit)}</h2>
                   <p>Only the owner can raise this limit.</p>
                 </Card>
                 <Card className="panel gap-0 p-6">
-                  <span className="eyebrow">RESERVED SO FAR</span>
+                  <span className="stat-label">Reserved so far</span>
                   <h2 className="big-number">{money(state.budget.reserved)}</h2>
                   <p>
                     Amounts set aside for AI work, including failed or
@@ -1787,7 +1796,7 @@ function App({ account, initialState }) {
                   </p>
                 </Card>
                 <Card className="panel gap-0 p-6">
-                  <span className="eyebrow">ROOM TO EXPLORE</span>
+                  <span className="stat-label">Remaining allowance</span>
                   <h2 className="big-number">
                     {money(
                       Math.max(0, state.budget.limit - state.budget.reserved),
@@ -1854,8 +1863,7 @@ function App({ account, initialState }) {
             <>
               <div className="page-intro">
                 <div>
-                  <p className="eyebrow">A GOOD PLACE TO START</p>
-                  <h1>Make something only you would make.</h1>
+                  <h1>Help with your studio</h1>
                   <p>A few things to know about your independent studio.</p>
                 </div>
               </div>
@@ -1925,13 +1933,17 @@ function App({ account, initialState }) {
       </div>
       {notice && (
         <div className={"toast " + (notice.error ? "error" : "")} role="status">
-          {notice.error ? <CircleHelp size={18} /> : <Check size={18} />}
+          {notice.error ? (
+            <CircleHelp aria-hidden="true" size={18} />
+          ) : (
+            <Check aria-hidden="true" size={18} />
+          )}
           <span>{notice.text}</span>
           <StudioButton
             aria-label="Dismiss notification"
             onClick={() => setNotice(null)}
           >
-            <X size={15} />
+            <X aria-hidden="true" size={15} />
           </StudioButton>
         </div>
       )}
@@ -1961,7 +1973,7 @@ function App({ account, initialState }) {
               aria-label="Close history"
               onClick={() => setShowHistory(false)}
             >
-              <X size={19} />
+              <X aria-hidden="true" size={19} />
             </StudioButton>
           </div>
           {state.jobs.some((j) =>
@@ -1987,7 +1999,7 @@ function App({ account, initialState }) {
                     });
                 }}
               >
-                <Trash2 size={14} /> Clear finished history
+                <Trash2 aria-hidden="true" size={14} /> Clear finished history
               </StudioButton>
             </div>
           )}
@@ -1996,13 +2008,17 @@ function App({ account, initialState }) {
               <div className="job-row" key={j.id}>
                 <span className={"job-status " + j.status}>
                   {j.status === "running" ? (
-                    <LoaderCircle size={16} className="spin" />
+                    <LoaderCircle
+                      aria-hidden="true"
+                      size={16}
+                      className="spin"
+                    />
                   ) : j.status === "completed" ? (
-                    <Check size={16} />
+                    <Check aria-hidden="true" size={16} />
                   ) : j.status === "failed" ? (
-                    <X size={16} />
+                    <X aria-hidden="true" size={16} />
                   ) : (
-                    <Clock size={16} />
+                    <Clock aria-hidden="true" size={16} />
                   )}
                 </span>
                 <div>
@@ -2034,7 +2050,7 @@ function App({ account, initialState }) {
             ))
           ) : (
             <div className="empty-state">
-              <Clock size={30} />
+              <Clock aria-hidden="true" size={30} />
               <h3>A fresh start.</h3>
               <p>Your generation history will appear here.</p>
             </div>
@@ -2051,6 +2067,8 @@ function App({ account, initialState }) {
             {editPaint ? (
               <canvas
                 ref={canvas}
+                role="img"
+                aria-label="Image annotation canvas"
                 onPointerDown={(e) => {
                   painting.current = true;
                   last.current = null;
@@ -2073,15 +2091,15 @@ function App({ account, initialState }) {
           </div>
           <div className="asset-detail">
             <div className="modal-heading">
-              <span className="eyebrow">
-                {MODES[selected.mode]?.name || "REFERENCE"}
+              <span className="asset-kind">
+                {MODES[selected.mode]?.name || "Reference"}
               </span>
               <StudioButton
                 className="icon-button"
                 aria-label="Close asset"
                 onClick={() => setSelected(null)}
               >
-                <X size={19} />
+                <X aria-hidden="true" size={19} />
               </StudioButton>
             </div>
             <h2>{selected.title}</h2>
@@ -2122,10 +2140,11 @@ function App({ account, initialState }) {
                     disabled={!!busy}
                     onClick={usePaint}
                   >
-                    Use marked-up reference <ArrowRight size={15} />
+                    Use marked-up reference{" "}
+                    <ArrowRight aria-hidden="true" size={15} />
                   </StudioButton>
                   <StudioButton className="secondary" onClick={startPaint}>
-                    <RotateCcw size={15} /> Clear marks
+                    <RotateCcw aria-hidden="true" size={15} /> Clear marks
                   </StudioButton>
                   <StudioButton
                     className="text-button"
@@ -2143,10 +2162,10 @@ function App({ account, initialState }) {
                       setSelected(null);
                     }}
                   >
-                    Use as reference <ArrowRight size={16} />
+                    Use as reference <ArrowRight aria-hidden="true" size={16} />
                   </StudioButton>
                   <StudioButton className="secondary" onClick={startPaint}>
-                    <Brush size={16} /> Annotate & edit
+                    <Brush aria-hidden="true" size={16} /> Annotate & edit
                   </StudioButton>
                   <StudioButton
                     className="secondary"
@@ -2277,7 +2296,7 @@ function App({ account, initialState }) {
                       go("techpack");
                     }}
                   >
-                    <FileText size={16} /> Make a tech pack
+                    <FileText aria-hidden="true" size={16} /> Make a tech pack
                   </StudioButton>
                   <StudioButton
                     className="secondary"
@@ -2292,7 +2311,7 @@ function App({ account, initialState }) {
                       setSelected(null);
                     }}
                   >
-                    <Image size={16} /> Create campaign
+                    <Image aria-hidden="true" size={16} /> Create campaign
                   </StudioButton>
                   <StudioButton
                     className="secondary"
@@ -2307,7 +2326,7 @@ function App({ account, initialState }) {
                       setSelected(null);
                     }}
                   >
-                    <Shirt size={16} /> E-commerce shot
+                    <Shirt aria-hidden="true" size={16} /> E-commerce shot
                   </StudioButton>
                   <StudioButton
                     className="secondary"
@@ -2316,7 +2335,7 @@ function App({ account, initialState }) {
                       setSelected(null);
                     }}
                   >
-                    <ArrowUpRight size={16} /> Share snapshot
+                    <ArrowUpRight aria-hidden="true" size={16} /> Share snapshot
                   </StudioButton>
                   {selected.vectorUrl && (
                     <a
@@ -2324,7 +2343,8 @@ function App({ account, initialState }) {
                       href={selected.vectorUrl}
                       download={`${selected.id}.svg`}
                     >
-                      <Download size={16} /> Download editable SVG
+                      <Download aria-hidden="true" size={16} /> Download
+                      editable SVG
                     </a>
                   )}
                   <a
@@ -2332,7 +2352,7 @@ function App({ account, initialState }) {
                     href={selected.url}
                     download={`${selected.title.replace(/[^a-z0-9]/gi, "-")}.png`}
                   >
-                    <Download size={16} /> Download image
+                    <Download aria-hidden="true" size={16} /> Download image
                   </a>
                   <StudioButton
                     className="secondary"
@@ -2341,6 +2361,7 @@ function App({ account, initialState }) {
                     }
                   >
                     <Heart
+                      aria-hidden="true"
                       size={16}
                       fill={selected.favorite ? "currentColor" : "none"}
                     />
@@ -2383,7 +2404,8 @@ function App({ account, initialState }) {
                         });
                     }}
                   >
-                    <Trash2 size={14} /> Delete from workspace
+                    <Trash2 aria-hidden="true" size={14} /> Delete from
+                    workspace
                   </StudioButton>
                 </>
               )}
@@ -2555,7 +2577,7 @@ function SettingsForm({ profile, busy, onSave }) {
         />
       </label>
       <StudioButton type="submit" className="primary" disabled={!!busy}>
-        <Check size={16} /> Save studio profile
+        <Check aria-hidden="true" size={16} /> Save studio profile
       </StudioButton>
     </form>
   );
@@ -2569,24 +2591,24 @@ function PackList({ packs, open, create }) {
           key={p.id}
           onClick={() => open(p)}
         >
-          <FileText size={28} />
+          <FileText aria-hidden="true" size={28} />
           <h3>{p.title}</h3>
           <p>
             {p.sections.length} sections · {date(p.createdAt)}
           </p>
           <span className="text-button">
-            Open draft <ArrowRight size={14} />
+            Open draft <ArrowRight aria-hidden="true" size={14} />
           </span>
         </StudioButton>
       ))}
     </div>
   ) : (
     <div className="empty-state">
-      <FileText size={30} />
+      <FileText aria-hidden="true" size={30} />
       <h2>Your design has a story to tell.</h2>
       <p>Turn a garment image into your first production draft.</p>
       <StudioButton className="primary" onClick={create}>
-        Build a tech pack <ArrowRight size={16} />
+        Build a tech pack <ArrowRight aria-hidden="true" size={16} />
       </StudioButton>
     </div>
   );
