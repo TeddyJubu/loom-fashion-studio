@@ -287,7 +287,7 @@ button:active:not(:disabled) {
 .topbar {
   position: sticky;
   top: 0;
-  z-index: 200;
+  z-index: 20;
   height: var(--space-3xl);
   gap: var(--space-md);
   padding-inline: var(--page-gutter);
