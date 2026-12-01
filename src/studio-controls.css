@@ -180,7 +180,7 @@
   top: 50%;
   width: 17px;
   height: 17px;
-  transform: translate(-50%, -50%);
+  /* SDK inline insets, margins and translate already center this thumb. */
   border: 2px solid var(--surface);
   border-radius: 50%;
   background: var(--primary-action);
@@ -253,9 +253,7 @@
 .studio-color-popup [data-slot="color-picker-slider-thumb"] {
   top: 50%;
 }
-/* SDK thumbs use inset-inline-start; center from the right in RTL. */
-.studio-slider
-  [data-slot="slider-thumb"][data-orientation="horizontal"]:dir(rtl),
+/* Color thumbs use inset-inline-start; center from the right in RTL. */
 .studio-color-popup [data-slot="color-picker-area-thumb"]:dir(rtl),
 .studio-color-popup
   [data-slot="color-picker-slider-thumb"][data-orientation="horizontal"]:dir(
